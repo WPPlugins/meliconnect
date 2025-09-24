@@ -1,0 +1,447 @@
+<?php
+
+namespace Meliconnect\Meliconnect\Core;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly
+}
+
+use Meliconnect\Meliconnect\Core\Helpers\Helper;
+use Meliconnect\Meliconnect\Core\Models\Process;
+use Meliconnect\Meliconnect\Core\Models\ProcessItems;
+use Meliconnect\Meliconnect\Core\Models\Template;
+use Meliconnect\Meliconnect\Modules\Exporter\Models\ProductToExport;
+use Meliconnect\Meliconnect\Modules\Exporter\Services\MercadoLibreListingAdapter;
+use Meliconnect\Meliconnect\Modules\Exporter\Services\ListingDataFacade;
+
+use Meliconnect\Meliconnect\Modules\Importer\Models\UserListingToImport;
+use Meliconnect\Meliconnect\Modules\Importer\Services\ProductDataFacade;
+use Meliconnect\Meliconnect\Modules\Importer\Services\WooCommerceProductAdapter;
+use Meliconnect\Meliconnect\Modules\Importer\Services\WooCommerceProductCreationService;
+
+class CronManager {
+
+
+	private $last_export_import_timestamp_option = 'meliconnect_last_export_import_timestamp';
+	private $last_sync_timestamp_option          = 'meliconnect_last_sync_timestamp';
+
+	private $interval = 'every_minute';
+
+	private $import_hook             = 'meliconnect_process_import_tasks_event';
+	private $import_lock_option_name = 'meliconnect_import_lock';
+
+	private $export_hook             = 'meliconnect_process_export_tasks_event';
+	private $export_lock_option_name = 'meliconnect_export_lock';
+
+	private $sync_hook             = 'meliconnect_process_sync_tasks_event';
+	private $sync_lock_option_name = 'meliconnect_sync_lock';
+
+	private $import_custom_hook             = 'meliconnect_process_user_custom_import';
+	private $custom_import_lock_option_name = 'meliconnect_custom_import_lock';
+
+	private $export_custom_hook             = 'meliconnect_process_user_custom_export';
+	private $custom_export_lock_option_name = 'meliconnect_custom_export_lock';
+
+
+
+	private $settings;
+
+	public function __construct() {
+		add_action( 'init', array( $this, 'registerFiltersAndActions' ) );
+		add_action( 'init', array( $this, 'registerCrons' ) );
+
+		$this->settings = Helper::getMeliconnectOptions( 'all' );
+	}
+
+
+
+	public function registerFiltersAndActions() {
+		add_filter(
+			'cron_schedules',
+			function ( $schedules ) {
+				if ( ! isset( $schedules[ $this->interval ] ) ) {
+					$schedules[ $this->interval ] = array(
+						'interval' => 60,
+						'display'  => esc_html__( 'Every Minute', 'meliconnect' ),
+					);
+				}
+				return $schedules;
+			}
+		);
+	}
+
+	public function registerCrons() {
+		if ( isset( $this->settings['meliconnect_import_is_disabled'] ) && $this->settings['meliconnect_import_is_disabled'] === 'true' ) {
+			Helper::logData( 'Import cron not registered because it is disabled.', 'cron_generals' );
+		} else {
+			$this->scheduleCronEvent( $this->import_hook, 'Import cron registered.' );
+		}
+
+		if ( isset( $this->settings['meliconnect_export_is_disabled'] ) && $this->settings['meliconnect_export_is_disabled'] === 'true' ) {
+			// Helper::logData('Export cron not registered because it is disabled.', 'cron_generals');
+		} else {
+			$this->scheduleCronEvent( $this->export_hook, 'Export cron registered.' );
+		}
+
+		$this->scheduleCronEvent( $this->sync_hook, 'Sync cron registered.' );
+		$this->scheduleCronEvent( $this->import_custom_hook, 'User custom Import cron registered.' );
+		$this->scheduleCronEvent( $this->export_custom_hook, 'User custom Export cron registered.' );
+	}
+
+	private function scheduleCronEvent( $hook, $logMessage ) {
+		if ( ! wp_next_scheduled( $hook ) ) {
+			wp_schedule_event( time(), $this->interval, $hook );
+			Helper::logData( $logMessage, 'cron_generals' );
+		}
+	}
+
+	public function handleCronExecution() {
+		if ( wp_doing_cron() ) {
+			add_action( $this->import_hook, array( $this, 'processImportTasks' ) );
+			add_action( $this->export_hook, array( $this, 'processExportTasks' ) );
+			add_action( $this->sync_hook, array( $this, 'processSyncTasks' ) );
+			add_action( $this->import_custom_hook, array( $this, 'processUserCustomImport' ) );
+			add_action( $this->export_custom_hook, array( $this, 'processUserCustomExport' ) );
+		}
+	}
+
+	public function processUserCustomImport() {
+		global $wpdb;
+		$meli_listing_ids_arr = array();
+
+		$lock = get_option( $this->custom_import_lock_option_name );
+
+		if ( $lock ) {
+			Helper::logData( 'Custom import is in process. Aborting.', 'custom-import' );
+			return;
+		}
+
+		// Update lock
+		update_option( $this->custom_import_lock_option_name, time() );
+
+		try {
+			// 1- Get pending items from process items table
+			$items_to_process = $this->get_pending_items_to_process( 'custom-import' );
+
+			if ( empty( $items_to_process ) ) {
+				return;
+			}
+
+			Helper::logData( 'Items to process: ' . count( $items_to_process ), 'custom-import' );
+
+			// Create instances of the dependencies needed for ProductDataFacade
+			$wooCommerceAdapter     = new WooCommerceProductAdapter();
+			$productCreationService = new WooCommerceProductCreationService();
+			$productDataFacade      = new ProductDataFacade( $wooCommerceAdapter, $productCreationService );
+
+			foreach ( $items_to_process as $item ) {
+				// Verificar si se ha solicitado la cancelación
+				$cancel_requested = get_option( 'meliconnect_import_cancel_requested' );
+
+				Helper::logData( 'Cancel requested: ' . $cancel_requested, 'custom-import' );
+				if ( $cancel_requested ) {
+
+					Helper::logData( 'Custom import canceled by user. Exiting process.', 'custom-import' );
+
+					UserListingToImport::update_processing_listings( 'canceled' );
+
+					throw new \Exception( 'Custom import canceled by user.' );
+				}
+
+				Helper::logData( 'Processing listing id: ' . $item->meli_listing_id . ' - Status: ' . $item->process_status, 'custom-import' );
+
+				try {
+					// Iniciar la transacción para el ítem actual
+					$wpdb->query( 'START TRANSACTION' );
+
+					// 2- Format items data to send, Send data to API server and Get response and process response creating or updating items in WooCommerce
+					$productDataFacade->importAndCreateProduct( $item->meli_listing_id, $item->meli_user_id, $item->template_id, $item->woo_product_id );
+
+					// 3- Update process and process items table
+					$process = ProcessItems::updateProcessedItemStatus( $item->id, 'processed', $item->process_id );
+
+					Helper::logData( 'Process: ' . wp_json_encode( $process ), 'custom-import' );
+
+					$meli_listing_ids_arr = array_merge( $meli_listing_ids_arr, array( $item->meli_listing_id ) );
+
+					UserListingToImport::update_user_listing_item_import_status( array( $item->meli_listing_id ), 'finished' );
+
+					// Commit the transaction if everything is successful for this item
+					$wpdb->query( 'COMMIT' );
+				} catch ( \Exception $itemException ) {
+					// Log individual item error and rollback transaction
+					Helper::logData( 'Error processing listing id ' . $item->meli_listing_id . ': ' . $itemException->getMessage(), 'custom-import' );
+
+					// Rollback the transaction for the current item
+					$wpdb->query( 'ROLLBACK' );
+				}
+			}
+		} catch ( \Exception $e ) {
+			// Log the error message
+			Helper::logData( 'Error during custom import: ' . $e->getMessage(), 'custom-import' );
+		} finally {
+
+			UserListingToImport::update_vinculated_product_ids( $meli_listing_ids_arr );
+			// When cron finishes, remove lock
+			delete_option( $this->custom_import_lock_option_name );
+
+			// Helper::logData('Custom import process finished. Deleting meliconnect_import_cancel_requested', 'custom-import');
+
+			// Remove the cancel request flag
+			delete_option( 'meliconnect_import_cancel_requested' );
+		}
+	}
+
+	public function processUserCustomExport() {
+		global $wpdb;
+
+		$lock = get_option( $this->custom_export_lock_option_name );
+
+		if ( $lock ) {
+			Helper::logData( 'Custom export is in process. Aborting.', 'custom-export' );
+			return;
+		}
+
+		// Update lock
+		update_option( $this->custom_export_lock_option_name, time() );
+
+		try {
+			// 1- Get pending items from process items table
+			$items_to_process = $this->get_pending_items_to_process( 'custom-export' );
+
+			if ( empty( $items_to_process ) ) {
+				return;
+			}
+
+			Helper::logData( 'Items to process: ' . count( $items_to_process ), 'custom-export' );
+
+			// Create instances of the dependencies needed for ProductDataFacade
+			$meliListingAdapter = new MercadoLibreListingAdapter();
+			$listingDataFacade  = new ListingDataFacade( $meliListingAdapter );
+
+			foreach ( $items_to_process as $item ) {
+				// Verificar si se ha solicitado la cancelación
+				$cancel_requested = get_option( 'meliconnect_export_cancel_requested' );
+
+				if ( $cancel_requested ) {
+
+					Helper::logData( 'Custom export canceled by user. Exiting process.', 'custom-export' );
+
+					// TO CHANGE
+					// UserListingToImport::update_processing_listings('canceled');
+
+					throw new \Exception( 'Custom export canceled by user.' );
+				}
+
+				Helper::logData( 'Processing woo product id: ' . $item->woo_product_id . ' - Status: ' . $item->process_status, 'custom-export' );
+
+				try {
+					if ( ! isset( $item->template_id ) || empty( $item->template_id ) || ! isset( $item->woo_product_id ) || empty( $item->woo_product_id ) ) {
+						Helper::logData( 'No template id  or woo product id found for item: ' . wp_json_encode( $item ), 'custom-export' );
+						continue;
+					}
+
+					if ( isset( $item->meli_user_id ) && ! empty( $item->meli_user_id ) ) {
+						$meli_user_id = $item->meli_user_id;
+					} else {
+						$custom_template_data = Template::selectCustomTemplateData( $item->template_id, array( 'seller_meli_id' ) );
+
+						if ( ! isset( $custom_template_data['seller_meli_id'] ) || empty( $custom_template_data['seller_meli_id'] ) ) {
+							Helper::logData( 'User id not found in template: ' . $item->template_id, 'custom-export' );
+						}
+
+						$meli_user_id = $custom_template_data['seller_meli_id'];
+						Helper::logData( 'Using Seller id: ' . $meli_user_id . ' from template: ' . $item->template_id, 'custom-export' );
+					}
+
+					// Iniciar la transacción para el ítem actual
+					$wpdb->query( 'START TRANSACTION' );
+
+					// 2- Format items data to send, Send data to API server and Get response and process response creating or updating items in WooCommerce
+					$listingDataFacade->getAndExportListing( $meli_user_id, $item->woo_product_id, $item->template_id, $item->meli_listing_id );
+
+					// 3- Update process and process items table
+					$process = ProcessItems::updateProcessedItemStatus( $item->id, 'processed', $item->process_id );
+
+					Helper::logData( 'Process: ' . wp_json_encode( $process ), 'custom-export' );
+
+					// Commit the transaction if everything is successful for this item
+					$wpdb->query( 'COMMIT' );
+				} catch ( \Exception $itemException ) {
+					// Log individual item error and rollback transaction
+					Helper::logData( 'Error processing woo product with id ' . $item->woo_product_id . ': ' . $itemException->getMessage(), 'custom-export' );
+
+					// Rollback the transaction for the current item
+					$wpdb->query( 'ROLLBACK' );
+				}
+			}
+		} catch ( \Exception $e ) {
+			// Log the error message
+			Helper::logData( 'Error during custom export: ' . $e->getMessage(), 'custom-export' );
+		} finally {
+
+			// TO CHANGE
+			// UserListingToImport::update_vinculated_product_ids($meli_listing_ids_arr);
+			// ProductToExport::update_vinculated_product_ids($woo_products_ids_arr);
+
+			// When cron finishes, remove lock
+			delete_option( $this->custom_export_lock_option_name );
+			// Helper::logData('Custom export process finished. Deleting meliconnect_export_cancel_requested', 'custom-export');
+			// Remove the cancel request flag
+			delete_option( 'meliconnect_export_cancel_requested' );
+		}
+	}
+
+
+
+
+	public function processImportTasks() {
+		$this->processTasks( 'import', $this->last_export_import_timestamp_option, 'cron_import' );
+	}
+
+	public function processExportTasks() {
+		$this->processTasks( 'export', $this->last_export_import_timestamp_option, 'cron_export' );
+	}
+
+	public function processSyncTasks() {
+		$this->processTasks( 'sync', $this->last_sync_timestamp_option, 'cron_sync' );
+	}
+
+	private function processTasks( $taskType, $timestampOption, $logPrefix ) {
+
+		// Verificar el estado de habilitación de la sincronización general o específica
+		$isActive = true;
+
+		switch ( $taskType ) {
+			case 'import':
+			case 'export':
+				$isActive = $this->settings['meliconnect_general_sync_type'] == $taskType && $this->settings[ 'meliconnect_' . $taskType . '_is_disabled' ] != 'true' && $this->settings['meliconnect_general_sync_method'] === 'WordPress';
+				break;
+			case 'sync':
+				$isActive = $this->settings['meliconnect_sync_cron_status'] === 'active' && $this->settings['meliconnect_sync_cron_method'] === 'WordPress';
+				break;
+		}
+
+		if ( $isActive ) {
+			$last_export_timestamp   = get_option( $timestampOption, 0 );
+			$current_time            = current_time( 'timestamp' );
+			$time_difference_minutes = ( $current_time - $last_export_timestamp ) / 60;
+
+			if ( $time_difference_minutes >= $this->settings['meliconnect_general_sync_frecuency_minutes'] || $last_export_timestamp == 0 ) {
+				Helper::logData( 'Last export timestamp: ' . $last_export_timestamp, $logPrefix );
+				Helper::logData( 'Current time: ' . $current_time, $logPrefix );
+				Helper::logData( 'Difference: ' . $time_difference_minutes, $logPrefix );
+				Helper::logData( 'Se ejecutó la función de ' . $taskType, $logPrefix );
+
+				switch ( $taskType ) {
+					case 'import':
+						$this->do_import();
+						break;
+					case 'export':
+						$this->do_export();
+						break;
+					case 'sync':
+						$this->do_sync();
+						break;
+				}
+
+				update_option( $timestampOption, $current_time );
+			} else {
+				Helper::logData( 'Por diff time. NO se ejecutó la función de ' . $taskType, $logPrefix );
+
+				Helper::logData( 'Last export timestamp: ' . $last_export_timestamp, $logPrefix );
+				Helper::logData( 'Current time: ' . $current_time, $logPrefix );
+				Helper::logData( 'Difference: ' . $time_difference_minutes, $logPrefix );
+			}
+		} else {
+			// Helper::logData('La sincronización ' . $taskType . ' NO se encuentra activa.', $logPrefix);
+
+			/*
+			Helper::logData('Export/import options ', $logPrefix);
+			Helper::logData('meliconnect_' . $taskType . '_is_disabled: ' . $this->settings['meliconnect_' . $taskType . '_is_disabled'], $logPrefix);
+			Helper::logData('meliconnect_general_sync_type: ' . $this->settings['meliconnect_general_sync_type'], $logPrefix);
+			Helper::logData('meliconnect_general_sync_method: ' . $this->settings['meliconnect_general_sync_method'], $logPrefix);
+
+			Helper::logData('Sync options ', $logPrefix);
+			Helper::logData('meliconnect_sync_cron_status: ' . $this->settings['meliconnect_sync_cron_status'], $logPrefix);
+			Helper::logData('meliconnect_sync_cron_method: ' . $this->settings['meliconnect_sync_cron_method'], $logPrefix); */
+		}
+	}
+
+
+	public function do_import() {
+		$lock = get_option( $this->import_lock_option_name );
+
+		if ( $lock ) {
+			Helper::logData( 'Import is in process. Aborting.', 'cron_import' );
+			return;
+		}
+
+		// Update lock
+		update_option( $this->import_lock_option_name, time() );
+
+		// Do cron process .....
+
+		// 1- Get pending items from process items table
+		$items_to_process = $this->get_pending_items_to_process( 'import' );
+
+		foreach ( $items_to_process as $item ) {
+
+			// 2- Format items data to send
+
+			// 3- Send data to API server
+
+			// 4 - Get response and process response creating or updating items in woocommerce
+
+			// 5- Update process items table
+
+			// 6- Update Process table if there is no more items to process
+		}
+
+		// End cron process
+		// When cron finish remove lock
+		delete_option( $this->import_lock_option_name );
+	}
+
+	public function do_export() {}
+
+	public function do_sync() {}
+
+	private function get_pending_items_to_process( $taskType ) {
+		// Get total items per batch. used in automatic export, import and sync
+		$total_items_per_batch = ( $taskType == 'sync' ) ? $this->settings['meliconnect_sync_cron_items_batch'] : $this->settings['meliconnect_general_sync_items_batch'];
+
+		$current_items_to_process = array();
+
+		$current_process = Process::getCurrentProcessData( $taskType, array( 'processing', 'pending' ) );
+
+		if ( ! $current_process ) {
+			if ( $taskType == 'import' || $taskType == 'export' || $taskType == 'sync' ) {
+
+				// TODO if is import export o sync get total items to process
+				$current_process_id = Process::createProcess( $taskType, array() );
+			} else {
+				// If is custom import or custom export and there is no current process, return empty array
+				return array();
+			}
+		} else {
+			$current_process_id    = $current_process->process_id;
+			$total_items_per_batch = 100;
+		}
+
+		$current_items_to_process = ProcessItems::getProcessItems( $current_process_id, $total_items_per_batch, 'pending' );
+
+		return $current_items_to_process;
+	}
+
+
+
+	public static function deactivate() {
+		$self = new self();
+		wp_clear_scheduled_hook( $self->import_hook );
+		wp_clear_scheduled_hook( $self->export_hook );
+		wp_clear_scheduled_hook( $self->sync_hook );
+		wp_clear_scheduled_hook( $self->import_custom_hook );
+		wp_clear_scheduled_hook( $self->export_custom_hook );
+	}
+}
