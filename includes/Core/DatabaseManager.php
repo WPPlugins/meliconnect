@@ -53,7 +53,11 @@ class DatabaseManager {
 			`bt1_link` varchar(250) DEFAULT NULL,
 			`bt2_text` varchar(250) DEFAULT NULL,
 			`bt2_link` varchar(250) DEFAULT NULL,
-			`from_version` float DEFAULT 4,
+			`from_version` varchar(50) DEFAULT NULL,
+            `to_version` varchar(50) DEFAULT NULL,
+            `type` varchar(100) DEFAULT NULL,
+            `priority` int(11) DEFAULT 0,
+            `meta` LONGTEXT DEFAULT NULL,
 			`date_from` timestamp NOT NULL DEFAULT current_timestamp(),
 			`status` enum('show','test','hide') NOT NULL DEFAULT 'hide',
 			`is_dismissed` tinyint(1) NOT NULL DEFAULT 0,
@@ -310,17 +314,29 @@ class DatabaseManager {
 
 			$db = new self();
 
-			$tables = array(
-				'user_connection' => array(
-					'add' => array(
-						'plan_type'           => "enum('free','pro','power') NOT NULL DEFAULT 'free'",
-						'active_connections'  => 'int(11) NOT NULL DEFAULT 0',
-						'pending_connections' => 'int(11) NOT NULL DEFAULT 0',
+			 $tables = array(
+                'user_connection' => array(
+                    'add' => array(
+                        'plan_type'           => "enum('free','pro','power') NOT NULL DEFAULT 'free'",
+                        'active_connections'  => 'int(11) NOT NULL DEFAULT 0',
+                        'pending_connections' => 'int(11) NOT NULL DEFAULT 0',
                         'connected_listing_ids' => 'LONGTEXT DEFAULT NULL',
-					),
-				),
+                    ),
+                ),
 
-			);
+                'notifications' => array(
+                    'add' => array(
+                        'to_version' => "varchar(50) DEFAULT NULL",
+                        'type'       => "varchar(100) DEFAULT NULL",
+                        'priority'   => "int(11) DEFAULT 0",
+                        'meta'       => "LONGTEXT DEFAULT NULL",
+                    ),
+                    'update' => array(
+                        // Cambio el tipo de dato
+                        'from_version' => "varchar(50) DEFAULT NULL",
+                    ),
+                ),
+            );
 
 			foreach ( $tables as $table_key => $changes ) {
 				$table_name = $db->prefix . $table_key;

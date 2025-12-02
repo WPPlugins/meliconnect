@@ -8,8 +8,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 use Meliconnect\Meliconnect\Core\Interfaces\ControllerInterface;
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
-use Meliconnect\Meliconnect\Core\Helpers\HubApi;
-use Meliconnect\Meliconnect\Core\Helpers\MeliconMeli;
 use Meliconnect\Meliconnect\Core\Models\UserConnection;
 
 class ConnectionController implements ControllerInterface {

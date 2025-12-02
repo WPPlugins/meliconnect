@@ -1171,11 +1171,7 @@ class ProductEdit {
 		$seller_ids_and_names = Helper::getSellersIdsAndNames();
 		$seller_meli_id       = isset( $template['seller_meli_id'] ) ? $template['seller_meli_id'] : '';
 
-		/*
-		echo PHP_EOL . '-------------------- $this->template_data --------------------' . PHP_EOL;
-		echo '<pre>' . wp_json_encode($this->template_data) . '</pre>';
-		echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL;
-		wp_die(); */
+
 
 		$mercadolibre_view_data = array(
 			'select_options'        => $this->select_options,

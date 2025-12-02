@@ -133,20 +133,29 @@ class Helper {
 	}
 
 	public static function getSellersIdsAndNames() {
-		// Obtener los usuarios vendedores
+
 		$sellers = UserConnection::getUser();
 
-		// Inicializar array de sellers
 		$sellersList = array();
 
-		// Verificar si hay vendedores disponibles
-		if ( ! empty( $sellers ) && is_array( $sellers ) ) {
-			// Recorrer cada vendedor y agregar al array
-			foreach ( $sellers as $seller ) {
-				// Asegurarse de que las propiedades existan antes de usarlas
-				if ( isset( $seller->user_id ) && isset( $seller->nickname ) ) {
-					$sellersList[ $seller->user_id ] = $seller->nickname;
-				}
+		if ( is_object( $sellers ) ) {
+			$sellers = array( $sellers );
+		}
+
+		if ( empty( $sellers ) || ! is_array( $sellers ) ) {
+			// return empty array
+			return $sellersList;
+		}
+
+		foreach ( $sellers as $seller ) {
+
+			// if is not object
+			if ( ! is_object( $seller ) ) {
+				continue;
+			}
+
+			if ( isset( $seller->user_id ) && isset( $seller->nickname ) ) {
+				$sellersList[ $seller->user_id ] = $seller->nickname;
 			}
 		}
 
@@ -487,6 +496,61 @@ class Helper {
 		} else {
 			return $output;
 		}
+	}
+
+	public static function handleDismissNotifications() {
+        global $wpdb;
+
+		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'meliconnect_notifications_nonce' ) ) {
+			wp_send_json_error( esc_html__( 'Invalid nonce', 'meliconnect' ) );
+			return;
+		}
+		$table_name = $wpdb->prefix . 'meliconnect_notifications';
+
+		$notification_id = isset( $_POST['notificationId'] )
+		? sanitize_text_field( wp_unslash( $_POST['notificationId'] ) )
+		: '';
+
+		if ( empty( $notification_id ) ) {
+			wp_send_json_error( array( 'message' => 'Notification ID missing' ) );
+		}
+
+		// hide all
+		if ( $notification_id === 'all' ) {
+
+			$updated = $wpdb->update(
+				$table_name,
+				array(
+					'status'     => 'hide',
+					'updated_at' => current_time( 'mysql' ),
+				),
+				array( 'status' => 'show' )  // Solo las visibles
+			);
+
+			wp_send_json_success(
+				array(
+					'notification_id' => 'all',
+					'updated'         => $updated,
+				)
+			);
+		}
+
+		// hide single
+		$updated = $wpdb->update(
+			$table_name,
+			array(
+				'status'     => 'hide',
+				'updated_at' => current_time( 'mysql' ),
+			),
+			array( 'unique_id' => $notification_id )
+		);
+
+		wp_send_json_success(
+			array(
+				'notification_id' => $notification_id,
+				'updated'         => $updated,
+			)
+		);
 	}
 
 	public static function handleLoadMeliCategories() {

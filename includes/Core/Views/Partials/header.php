@@ -19,11 +19,21 @@ $notifications = Notification::getNotifications();
 				<div class="upgrade-text">
 					<div>
 						<?php
-						$text = esc_html__( 'Check the available <strong>documentation</strong>. You can quickly clear up any questions', 'meliconnect' );
-						echo wp_kses( $text, array( 'strong' => array() ) );
-						?>
-						<a href="https://mercadolibre.meliconnect.com/" target="_blank" class="text-white">
-							<?php esc_html_e( 'Check now', 'meliconnect' ); ?>
+                            $text = __(
+                                'Check the available <a href="https://mercadolibre.meliconnect.com/tutoriales-meliconnect/tutoriales-meliconnect" target="_blank"><strong>documentation</strong></a>. You can quickly clear up any questions',
+                                'meliconnect'
+                            );
+
+                            echo wp_kses( $text, array(
+                                'strong' => array(),
+                                'a'      => array(
+                                    'href'   => array(),
+                                    'target' => array(),
+                                ),
+                            ) );
+                        ?>
+						<a href="https://wordpress.org/support/plugin/meliconnect/" target="_blank" class="text-white">
+							<?php esc_html_e( 'Click here', 'meliconnect' ); ?>
 						</a>
 					</div>
 				</div>
@@ -133,8 +143,7 @@ $notifications = Notification::getNotifications();
 											</div>
 										<?php } ?>
 										<div class="meliconnect-sidebar-inner-content-item-body-actions-link has-text-right">
-											<a href="#" class="meliconnect-sidebar-inner-content-item-body-actions-dismiss" onclick="dismissMessage(event, '<?php echo esc_js( $notification->unique_id ); ?>')"><?php esc_html_e( 'Dismiss', 'meliconnect' ); ?></a>
-
+											<a href="#" class="meliconnect-button  meliconnect-is-small meliconnect-is-danger meliconnect-is-light meliconnect-sidebar-inner-content-item-body-actions-dismiss" onclick="dismissMessage(event, '<?php echo esc_js( $notification->unique_id ); ?>')"><?php esc_html_e( 'Dismiss', 'meliconnect' ); ?></a>
 										</div>
 									</div>
 								</div>
@@ -168,7 +177,7 @@ $notifications = Notification::getNotifications();
 							<?php
 							if ( count( $notifications ) > 0 ) {
 								?>
-								<a onclick="dismissMessage(event, 'all')" class='meliconnect-sidebar-inner-footer-dismissAll'><?php esc_html_e( 'Dismiss All', 'meliconnect' ); ?></a>
+								<a onclick="dismissMessage(event, 'all')" class='meliconnect-sidebar-inner-footer-dismissAll meliconnect-button  meliconnect-is-small meliconnect-is-danger meliconnect-is-light'><?php esc_html_e( 'Dismiss All', 'meliconnect' ); ?></a>
 								<?php
 							}
 							?>

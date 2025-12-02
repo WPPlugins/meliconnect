@@ -77,7 +77,7 @@ jQuery(document).ready(function () {
         toggleSidebar();
     });
 
-    jQuery('.meliconnect-delete').on('click', function(){
+    jQuery('.meliconnect-delete').on('click', function () {
         jQuery(this).closest('.meliconnect-notification').fadeOut();
     });
 });
@@ -99,19 +99,28 @@ function dismissMessage(event, notificationId) {
         type: 'POST',
         data: {
             action: 'meliconnect_dismiss_message',
-            notificationId: notificationId // ID de notificación a eliminar, all en caso de que sean todas
+            notificationId: notificationId,
+            nonce: meliconnect_translations.meliconnect_notifications_nonce
         },
         success: function (response) {
             console.log(response);
 
-            if (response.status) {
-                if (response.notification_id == 'all') {
+            if (response.success) {
+                if (response.data.notification_id == 'all') {
                     jQuery('.meliconnect-sidebar-inner-content-item').remove();
                     jQuery('#meliconnect-total-notifications').hide();
+                    toggleSidebar();
                 } else {
-                    jQuery('.meliconnect-sidebar-inner-content-item[data-notificationId="' + response.notification_id + '"]').remove();
-                    //Se descuenta uno al total de notificaciones
-                    jQuery('#meliconnect-total-notifications').text(parseInt(jQuery('#meliconnect-total-notifications').text()) - 1);
+                    jQuery('.meliconnect-sidebar-inner-content-item[data-notificationId="' + response.data.notification_id + '"]').remove();
+
+                    // Updates the total number of notifications
+                    const totalEl = jQuery('#meliconnect-total-notifications');
+                    totalEl.text(parseInt(totalEl.text()) - 1);
+
+                    if (parseInt(totalEl.text()) <= 0) {
+                        totalEl.hide();
+                    }
+                    toggleSidebar();
                 }
 
             }

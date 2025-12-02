@@ -46,8 +46,7 @@ class Notification {
             ORDER BY date_from DESC
             ",
 				MELICONNECT_VERSION
-			),
-			ARRAY_A
+			)
 		);
         // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 

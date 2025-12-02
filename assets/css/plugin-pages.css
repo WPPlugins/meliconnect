@@ -443,7 +443,7 @@ body[class*="meliconnect"] #wpcontent {
 }
 
 .meliconnect-sidebar-inner-header{
-    background-color: #223F5A;
+    background-color: #2C3276;
     padding: 30px 20px 20px 20px;
 }
 
@@ -488,7 +488,6 @@ body[class*="meliconnect"] #wpcontent {
 }
 
 .meliconnect-sidebar-inner-content-item-body-actions-link{
-    margin-top: 10px;
 }
 
 .meliconnect-sidebar-inner-content-item-body-actions-link a{

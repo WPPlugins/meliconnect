@@ -7,9 +7,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
+use Meliconnect\Meliconnect\Core\Helpers\HubApi;
 use Meliconnect\Meliconnect\Core\Models\Process;
 use Meliconnect\Meliconnect\Core\Models\ProcessItems;
 use Meliconnect\Meliconnect\Core\Models\Template;
+use Meliconnect\Meliconnect\Core\Models\UserConnection;
 use Meliconnect\Meliconnect\Modules\Exporter\Models\ProductToExport;
 use Meliconnect\Meliconnect\Modules\Exporter\Services\MercadoLibreListingAdapter;
 use Meliconnect\Meliconnect\Modules\Exporter\Services\ListingDataFacade;
@@ -41,6 +43,9 @@ class CronManager {
 
 	private $export_custom_hook             = 'meliconnect_process_user_custom_export';
 	private $custom_export_lock_option_name = 'meliconnect_custom_export_lock';
+
+	private $notifications_hook        = 'meliconnect_sync_notifications';
+	private $notifications_lock_option = 'meliconnect_notifications_lock';
 
 
 
@@ -86,6 +91,7 @@ class CronManager {
 		$this->scheduleCronEvent( $this->sync_hook, 'Sync cron registered.' );
 		$this->scheduleCronEvent( $this->import_custom_hook, 'User custom Import cron registered.' );
 		$this->scheduleCronEvent( $this->export_custom_hook, 'User custom Export cron registered.' );
+		$this->scheduleCronEvent( $this->notifications_hook, 'Notifications sync cron registered.' );
 	}
 
 	private function scheduleCronEvent( $hook, $logMessage ) {
@@ -102,8 +108,126 @@ class CronManager {
 			add_action( $this->sync_hook, array( $this, 'processSyncTasks' ) );
 			add_action( $this->import_custom_hook, array( $this, 'processUserCustomImport' ) );
 			add_action( $this->export_custom_hook, array( $this, 'processUserCustomExport' ) );
+			add_action( $this->notifications_hook, array( $this, 'processNotificationsSync' ) );
+
 		}
 	}
+
+	public function processNotificationsSync() {
+		global $wpdb;
+
+		$lock = get_option( $this->notifications_lock_option );
+		if ( $lock ) {
+			Helper::logData( 'Notifications sync already running. Aborting.', 'notifications' );
+			return;
+		}
+
+		// Set lock
+		update_option( $this->notifications_lock_option, time() );
+
+		try {
+			$domain = get_site_url();
+
+			// Get connected users
+			$connected_users = UserConnection::getConnectedUsers();
+			//Helper::logData( 'Connected users: ' . wp_json_encode( $connected_users ), 'notifications' );
+
+			$table_name  = $wpdb->prefix . 'meliconnect_notifications';
+			$total_count = 0;
+
+			foreach ( $connected_users as $user ) {
+				if ( empty( $user->api_token ) ) {
+					Helper::logData( "User {$user->id} has no api_token. Only getting general notifiactions.", 'notifications' );
+				}
+
+				$api_url = HubApi::get(
+					'/notifications',
+					array(
+						'domain'       => $domain,
+						'access_token' => $user->api_token,
+					)
+				);
+
+				Helper::logData( "Fetching notifications for user {$user->nickname} with URL: $api_url", 'notifications' );
+
+				$response = wp_remote_get( $api_url );
+
+				if ( is_wp_error( $response ) ) {
+					Helper::logData(
+						"Error fetching notifications for user {$user->nickname}: " .
+						$response->get_error_message(),
+						'notifications'
+					);
+					continue;
+				}
+
+				$body = wp_remote_retrieve_body( $response );
+				$data = json_decode( $body, true );
+
+				if ( empty( $data['notifications'] ) ) {
+					Helper::logData( 'No notifications found for this domain.', 'notifications' );
+					continue;
+				}
+
+				$count = 0;
+
+				foreach ( $data['notifications'] as $notification ) {
+					$exists = $wpdb->get_var(
+						$wpdb->prepare(
+							"SELECT id FROM {$table_name} WHERE unique_id = %s",
+							$notification['unique_id']
+						)
+					);
+
+					$row = array(
+						'unique_id'    => $notification['unique_id'],
+						'title_html'   => $notification['title_html'] ?? null,
+						'text_html'    => $notification['text_html'] ?? null,
+						'icon_html'    => $notification['icon_html'] ?? null,
+						'bt1_text'     => $notification['bt1_text'] ?? null,
+						'bt1_link'     => $notification['bt1_link'] ?? null,
+						'bt2_text'     => $notification['bt2_text'] ?? null,
+						'bt2_link'     => $notification['bt2_link'] ?? null,
+						'from_version' => $notification['from_version'] ?? null,
+						'to_version'   => $notification['to_version'] ?? null,
+						'type'         => $notification['type'] ?? null,
+						'priority'     => $notification['priority'] ?? 0,
+						'meta'         => ! empty( $notification['meta'] ) ? maybe_serialize( $notification['meta'] ) : null,
+						'date_from'    => $notification['date_from'] ?? current_time( 'mysql' ),
+						'status'       => $notification['status'] ?? 'hide',
+						'is_dismissed' => $notification['is_dismissed'] ?? 0,
+						'is_made'      => $notification['is_made'] ?? 0,
+						'created_at'   => current_time( 'mysql' ),
+						'updated_at'   => current_time( 'mysql' ),
+					);
+
+					if ( $exists ) {
+						// not update created_at, is_dismissed, is_made
+						unset( $row['created_at'], $row['is_dismissed'], $row['is_made'] );
+
+						$wpdb->update( $table_name, $row, array( 'id' => $exists ) );
+					} else {
+						$wpdb->insert( $table_name, $row );
+					}
+
+					$count++;
+                    $total_count++;
+				}
+
+                 Helper::logData("Synced {$count} notifications for user {$user->nickname}.", 'notifications');
+			}
+
+			Helper::logData("Notifications sync completed. Total synced across all users: {$total_count}.", 'notifications');
+
+
+		} catch ( \Exception $e ) {
+			Helper::logData( 'Error during notifications sync: ' . $e->getMessage(), 'notifications' );
+		} finally {
+			// Always release the lock
+			delete_option( $this->notifications_lock_option );
+		}
+	}
+
 
 	public function processUserCustomImport() {
 		global $wpdb;

@@ -79,6 +79,8 @@ class HelperJSTranslations {
 			'current_category_id'                     => isset( $form_values['category_id'] ) ? $form_values['category_id'] : '',
 			'woo_product_id'                          => isset( $woo_product_id ) ? $woo_product_id : '',
 
+            'meliconnect_notifications_nonce'                => wp_create_nonce( 'meliconnect_notifications_nonce' ),
+
 		);
 	}
 

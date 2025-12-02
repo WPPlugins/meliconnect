@@ -58,5 +58,8 @@ class AjaxManager {
 
 		/* Processes */
 		add_action( 'wp_ajax_meliconnect_get_process_progress', array( ImportController::class, 'handleImportProcess' ) );// get_process_progress_nonce
+
+        /* Notifications */
+        add_action( 'wp_ajax_meliconnect_dismiss_message', array( Helper::class, 'handleDismissNotifications' ) );// ajax_settings_nonce
 	}
 }
