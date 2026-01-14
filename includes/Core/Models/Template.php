@@ -759,7 +759,7 @@ class Template {
 			Helper::logData( "Product with ID $woo_product_id not found." );
 			return false;
 		}
-		Helper::logData( 'variation attrs' );
+		//Helper::logData( 'variation attrs' );
 		foreach ( $meli_listing_data->variations as $variation ) {
 			$meli_variation_id = $variation->id;
 

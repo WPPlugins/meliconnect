@@ -3,7 +3,7 @@
         'name' => 'meliconnect/meliconnect',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '79df82fcd1a40f7146c829825bb50a99eb01d76f',
+        'reference' => 'e8b468faf960e6fd332bd847ae2f031be364d0b4',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'meliconnect/meliconnect' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => '79df82fcd1a40f7146c829825bb50a99eb01d76f',
+            'reference' => 'e8b468faf960e6fd332bd847ae2f031be364d0b4',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

@@ -270,7 +270,7 @@ body[class*="meliconnect"] [class*="has-background"] {
 
 
 
-.meliconnect-select:not(.is-multiple):not(.is-loading)::after {
+.meliconnect-select:not(.is-multiple):not(.meliconnect-is-loading)::after {
     border: none !important;
 }
 

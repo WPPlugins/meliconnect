@@ -3,6 +3,8 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
+
+use Meliconnect\Meliconnect\Core\Helpers\Helper;
 use Meliconnect\Meliconnect\Modules\Importer\Controllers\ImportController;
 
 $importController = new ImportController();
@@ -13,16 +15,30 @@ $headerTitle = esc_html__( 'Importer', 'meliconnect' );
 
 require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 
+// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Solo lectura de parámetros de URL.
+$search_value            = isset( $_GET['search'] ) ? sanitize_text_field( wp_unslash( $_GET['search'] ) ) : '';
+$selected_vinculation    = isset( $_GET['vinculation_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['vinculation_filter'] ) ) : '';
+$selected_listing_status = isset( $_GET['listing_status_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['listing_status_filter'] ) ) : '';
+$selected_template       = isset( $_GET['template_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['template_filter'] ) ) : '';
+$selected_listing_type   = isset( $_GET['listing_type_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['listing_type_filter'] ) ) : '';
+$selected_seller         = isset( $_GET['seller_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['seller_filter'] ) ) : '';
+
+$total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTable::record_count();
+
+
+// phpcs:enable WordPress.Security.NonceVerification.Recommended
 ?>
+
+
 <!-- START MCSYNCAPP -->
 <div id="meliconnect-page-importer-main" class="meliconnect-app">
 	<div class="meliconnect-main">
 		<div class="meliconnect-container">
 			<?php if ( ! empty( $data['sellers_exceeding_limit'] ) ) : ?>
 				<div class="meliconnect-notification meliconnect-is-warning meliconnect-is-light">
-				    <button class="meliconnect-delete"></button>	
-                    <p>
-                        <i class="fas fa-exclamation-triangle"></i>
+					<button class="meliconnect-delete"></button>	
+					<p>
+						<i class="fas fa-exclamation-triangle"></i>
 						<?php
 							printf(
 								'Sellers <strong>%s</strong> have exceeded their sync limit. <a href="https://www.meliconnect.com/" target="_blank"><strong>  Upgrade your plan to enable new imports. </strong></a>',
@@ -109,7 +125,7 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 								</div>
 							</div>
 
-							<div style="display: flex;">
+							<div style="display: flex;" class="meliconnect-is-hidden-touch">
 								<div style="flex: 1;height: 100px; background-color: #f4f5f8"></div>
 								<div class="divider meliconnect-is-vertical"> >> </div>
 								<div style="flex: 1;height: 100px; background-color: #f4f5f8"></div>
@@ -163,9 +179,9 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 								</div>
 							</div>
 
-							<div style="display: flex;">
+							<div style="display: flex;" class="meliconnect-is-hidden-touch">
 								<div style="flex: 1;height: 100px; background-color: #f4f5f8"></div>
-								<div class="divider meliconnect-is-vertical"> >> </div>
+								<div class="divider meliconnect-is-vertical is-hidden-touch"> >> </div>
 								<div style="flex: 1;height: 100px; background-color: #f4f5f8"></div>
 							</div>
 
@@ -188,7 +204,7 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 							<div class="meliconnect-column meliconnect-is-4">
 								<form class="is-flex meliconnect-is-flex-direction-column" id="meliconnect-get-meli-user-listings" method="POST">
 									<div class="meliconnect-field mb-3">
-										<label class="meliconnect-label"><?php esc_html_e( 'Select seller', 'meliconnect' ); ?></label>
+										<label class="meliconnect-label"><?php esc_html_e( 'Seller', 'meliconnect' ); ?></label>
 
 										<?php
 										$selectName = 'user_id';
@@ -213,7 +229,7 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 							<?php
 							if ( $data['meli_user_listings_to_import_count'] > 0 ) {
 								?>
-								<div style="display: flex;">
+								<div style="display: flex;" class="meliconnect-is-hidden-touch">
 									<div style="flex: 1;height: 100px; background-color: #f4f5f8"></div>
 									<div class="divider meliconnect-is-vertical"> > </div>
 									<div style="flex: 1;height: 100px; background-color: #f4f5f8"></div>
@@ -236,7 +252,7 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 
 								</div>
 
-								<div style="display: flex;">
+								<div style="display: flex;" class="meliconnect-is-hidden-touch">
 									<div style="flex: 1;height: 100px; background-color: #f4f5f8"></div>
 									<div class="divider meliconnect-is-vertical"> >> </div>
 									<div style="flex: 1;height: 100px; background-color: #f4f5f8"></div>
@@ -244,31 +260,99 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 
 								<!-- Buttons Column -->
 								<div class="meliconnect-column meliconnect-is-3">
-									<p><strong><?php esc_html_e( 'Mercadolibre', 'meliconnect' ); ?></strong> </p>
-									<p><?php esc_html_e( 'Total active items', 'meliconnect' ); ?> :
-										<span id="meliconnect-import-seller-total-items-active">
-											<?php echo esc_html( $data['meli_user_listings_active_to_import_count'] ); ?>
-										</span>
-									</p>
-									<p><?php esc_html_e( 'Not active items', 'meliconnect' ); ?> :
-										<span id="meliconnect-import-seller-total-items-not-actived">
-											<?php echo esc_html( ( $data['meli_user_listings_to_import_count'] - $data['meli_user_listings_active_to_import_count'] ) ); ?>
-										</span>
-									</p>
+									<p><strong><?php esc_html_e( 'Active filters', 'meliconnect' ); ?></strong></p>
 
-									<p><strong><?php esc_html_e( 'Woocommerce', 'meliconnect' ); ?></strong> </p>
-									<p>
-										<?php esc_html_e( 'Vinculated Products', 'meliconnect' ); ?> :
-										<span id="meliconnect-import-seller-total-products-vinculated">
-											<?php echo esc_html( $data['woo_total_vinculated_products'] ); ?>
+									<?php
+									$active_filters = array();
+
+									// Search
+									if ( $search_value ) {
+										$active_filters['s'] = array(
+											'name'  => 'search',
+											'label' => __( 'Search', 'meliconnect' ),
+											'value' => $search_value,
+										);
+									}
+
+									// Vinculation
+									if ( $selected_vinculation ) {
+
+										if ( $selected_vinculation == 'yes_product' ) {
+											$selected_vinculation_text = 'To update';
+										} elseif ( $selected_vinculation == 'no_product' ) {
+											$selected_vinculation_text = 'To create';
+										}
+
+										$active_filters['vinculation'] = array(
+											'name'  => 'vinculation_filter',
+											'label' => __( 'Action', 'meliconnect' ),
+											'value' => ucfirst( str_replace( '_', ' ', $selected_vinculation_text ) ),
+										);
+									}
+
+									// Status
+									if ( $selected_listing_status ) {
+										$active_filters['status'] = array(
+											'name'  => 'listing_status_filter',
+											'label' => __( 'Status', 'meliconnect' ),
+											'value' => ucfirst( str_replace( '_', ' ', $selected_listing_status ) ),
+										);
+									}
+
+									// Type
+									if ( $selected_listing_type ) {
+										$active_filters['type'] = array(
+											'name'  => 'listing_type_filter',
+											'label' => __( 'Type', 'meliconnect' ),
+											'value' => ucfirst( $selected_listing_type ),
+										);
+									}
+
+									// Seller
+									if ( $selected_seller ) {
+										$active_filters['seller'] = array(
+											'name'  => 'seller_filter',
+											'label' => __( 'Seller', 'meliconnect' ),
+											'value' => $selected_seller,
+										);
+									}
+									?>
+
+									<?php if ( empty( $active_filters ) ) : ?>
+
+										<p class="has-text-grey">
+											<?php esc_html_e( 'No filters applied', 'meliconnect' ); ?>
+										</p>
+
+									<?php else : ?>
+
+									<div class="meliconnect-field meliconnect-is-grouped meliconnect-is-grouped-multiline meliconnect-active-filters">
+
+										<?php foreach ( $active_filters as $key => $filter ) : ?>
+											<div class="meliconnect-control">
+												<div class="meliconnect-tags meliconnect-has-addons">
+													<span class="meliconnect-tag meliconnect-is-link">
+														<?php echo esc_html( $filter['value'] ); ?>
+													</span>
+													<a
+														href="#"
+														class="meliconnect-tag meliconnect-is-delete meliconnect-remove-filter"
+														data-filter="<?php echo esc_attr( $filter['name'] ); ?>">
+													</a>
+												</div>
+											</div>
+										<?php endforeach; ?>
+
+									</div>
+
+									<?php endif; ?>
+
+									<div>
+										<strong class="meliconnect-is-size-5"><?php esc_html_e( 'Total to import', 'meliconnect' ); ?> </strong> :
+										<span id="meliconnect-products-to-process-total">
+											<?php echo esc_html( $total_filtered_items ); ?>
 										</span>
-									</p>
-									<p>
-										<?php esc_html_e( 'Not Vinculated Products', 'meliconnect' ); ?> :
-										<span id="meliconnect-import-seller-total-products-desvinculated">
-											<?php echo esc_html( ( $data['woo_total_active_products'] - $data['woo_total_vinculated_products'] ) ); ?>
-										</span>
-									</p>
+                                    </div>
 									<div class="meliconnect-control meliconnect-mt-4">
 										<button id="meliconnect-process-import-button" class="meliconnect-button meliconnect-is-success  meliconnect-is-fullwidth">
 											<span class="meliconnect-icon"><i class="fas fa-play"></i></span>
@@ -299,16 +383,7 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 									<div class="actions-filter">
 										<div class="meliconnect-columns ">
 											<div class="meliconnect-column">
-												<?php
-                                                // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Solo lectura de parámetros de URL.
-												$search_value            = isset( $_GET['search'] ) ? sanitize_text_field( wp_unslash( $_GET['search'] ) ) : '';
-												$selected_vinculation    = isset( $_GET['vinculation_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['vinculation_filter'] ) ) : '';
-												$selected_listing_status = isset( $_GET['listing_status_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['listing_status_filter'] ) ) : '';
-												$selected_template       = isset( $_GET['template_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['template_filter'] ) ) : '';
-												$selected_listing_type   = isset( $_GET['listing_type_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['listing_type_filter'] ) ) : '';
-												$selected_seller         = isset( $_GET['seller_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['seller_filter'] ) ) : '';
-												// phpcs:enable WordPress.Security.NonceVerification.Recommended
-												?>
+												
 												<div class="meliconnect-field meliconnect-has-addons">
 													<div class="meliconnect-control">
 														<input id="user-search-input" class="meliconnect-input" type="search" placeholder="<?php esc_html_e( 'Search By Title, SKU, Meli listing id ...', 'meliconnect' ); ?>" name="search" value="<?php echo esc_attr( $search_value ); ?>">
@@ -317,9 +392,9 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 													<div class="meliconnect-control meliconnect-is-expanded">
 														<div class="meliconnect-select meliconnect-is-fullwidth">
 															<select class="meliconnect-select" name="vinculation_filter">
-																<option value=""><?php esc_html_e( 'All Vinculations', 'meliconnect' ); ?></option>
-																<option value="yes_product" <?php selected( $selected_vinculation, 'yes_product' ); ?>><?php esc_html_e( 'With Vinculated Product', 'meliconnect' ); ?></option>
-																<option value="no_product" <?php selected( $selected_vinculation, 'no_product' ); ?>><?php esc_html_e( 'Without Vinculated Product', 'meliconnect' ); ?></option>
+																<option value=""><?php esc_html_e( 'To update or create', 'meliconnect' ); ?></option>
+																<option value="yes_product" <?php selected( $selected_vinculation, 'yes_product' ); ?>><?php esc_html_e( 'Only to update', 'meliconnect' ); ?></option>
+																<option value="no_product" <?php selected( $selected_vinculation, 'no_product' ); ?>><?php esc_html_e( 'Only to create', 'meliconnect' ); ?></option>
 																<!-- <option value="yes_template" <?php selected( $selected_template, 'yes_template' ); ?>><?php esc_html_e( 'With Vinculated Template', 'meliconnect' ); ?></option>
 																<option value="no_template" <?php selected( $selected_template, 'no_template' ); ?>><?php esc_html_e( 'Without Vinculated Template', 'meliconnect' ); ?></option> -->
 															</select>
@@ -346,6 +421,14 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 														</div>
 													</div>
 
+													<?php
+
+													$sellers = Helper::getSellersIdsAndNames();
+
+													if ( empty( $sellers ) && is_iterable( $sellers ) && count( $sellers ) > 1 ) {
+
+														?>
+
 													<div class="meliconnect-control meliconnect-is-expanded">
 														<div class="meliconnect-select meliconnect-is-fullwidth">
 
@@ -356,6 +439,8 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 															?>
 														</div>
 													</div>
+													
+													<?php } ?>
 
 													<div class="meliconnect-control">
 														<p class="meliconnect-buttons meliconnect-has-addons">

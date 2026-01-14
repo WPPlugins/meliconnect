@@ -42,6 +42,30 @@ class Helper {
 	}
 
 
+	public static function canSetSku( $sku, $variation_id = null ) {
+
+        $sku = trim( (string) $sku );
+
+        if ( $sku === '' ) {
+            return false;
+        }
+
+        $existing_id = wc_get_product_id_by_sku( $sku );
+
+        if ( ! $existing_id ) {
+            return true;
+        }
+
+        // Permitir si es la misma variación (update)
+        if ( $variation_id && (int) $existing_id === (int) $variation_id ) {
+            return true;
+        }
+
+        return false;
+    }
+
+
+
 
 
 
@@ -88,6 +112,10 @@ class Helper {
 
 		// Construir y devolver la URL base
 		return "$scheme://$host"; */
+
+		if ( defined( 'WP_CLI' ) || php_sapi_name() === 'cli' ) {
+			$_SERVER['HTTPS'] = 'on';
+		}
 
 		return get_site_url();
 	}
@@ -499,7 +527,7 @@ class Helper {
 	}
 
 	public static function handleDismissNotifications() {
-        global $wpdb;
+		global $wpdb;
 
 		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'meliconnect_notifications_nonce' ) ) {
 			wp_send_json_error( esc_html__( 'Invalid nonce', 'meliconnect' ) );

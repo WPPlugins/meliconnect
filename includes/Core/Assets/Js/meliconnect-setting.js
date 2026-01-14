@@ -157,13 +157,13 @@ function initGeneralSettings() {
                 contentType: false,
                 processData: false,
                 beforeSend: function () {
-                    $('#save-import-button').addClass('is-loading');
+                    $('#save-import-button').addClass('meliconnect-is-loading');
                 },
                 success: function (response) {
                     location.reload();
                 },
                 error: function (xhr, status, error) {
-                    $('#save-import-button').removeClass('is-loading');
+                    $('#save-import-button').removeClass('meliconnect-is-loading');
                     console.log(xhr.responseText);
                 }
             });
@@ -197,13 +197,13 @@ function initExportSettings() {
             contentType: false,
             processData: false,
             beforeSend: function () {
-                jQuery('#save-export-button').addClass('is-loading');
+                jQuery('#save-export-button').addClass('meliconnect-is-loading');
             },
             success: function (response) {
                 location.reload();
             },
             error: function (xhr, status, error) {
-                jQuery('#save-export-button').removeClass('is-loading');
+                jQuery('#save-export-button').removeClass('meliconnect-is-loading');
                 console.log(xhr.responseText);
             }
         });
@@ -268,7 +268,7 @@ function initImportSettings() {
                 contentType: false,
                 processData: false,
                 beforeSend: function () {
-                    $('#save-import-button').addClass('is-loading');
+                    $('#save-import-button').addClass('meliconnect-is-loading');
                 },
                 success: function (response) {
                     location.reload();
@@ -328,13 +328,13 @@ function initSyncSettings() {
                 contentType: false,
                 processData: false,
                 beforeSend: function () {
-                    $('#save-sync-button').addClass('is-loading');
+                    $('#save-sync-button').addClass('meliconnect-is-loading');
                 },
                 success: function (response) {
                     location.reload();
                 },
                 error: function (xhr, status, error) {
-                    $('#save-sync-button').removeClass('is-loading');
+                    $('#save-sync-button').removeClass('meliconnect-is-loading');
                     console.log(xhr.responseText);
                 }
             });

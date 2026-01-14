@@ -57,6 +57,8 @@ class WooCommerceProductCreationService {
 				}
 			}
 
+            Helper::logData( 'Product type: ' . $product_data['type'], 'custom-import' );
+
 			// Create a product with basic data and saves it
 			$woo_product = $this->createBaseProduct( $woo_product, $product_data );
 
@@ -114,7 +116,9 @@ class WooCommerceProductCreationService {
 	private function createBaseProduct( $woo_product, $product_data ) {
 		Helper::logData( 'Woo Product id: ' . $woo_product->get_id(), 'custom-import' );
 
-		Helper::logData( 'Product data: ' . wp_json_encode( $product_data ), 'custom-import' );
+		//Helper::logData( 'Product data: ' . wp_json_encode( $product_data ), 'custom-import' );
+
+        $meli_seller_id = $product_data['extra_data']['postmetas']['meliconnect_meli_seller_id'] ?? null;
 
 		// Asignar el título del producto
 		if ( isset( $product_data['title'] ) && $product_data['title'] !== false ) {
@@ -126,6 +130,13 @@ class WooCommerceProductCreationService {
 		if ( isset( $product_data['sku'] ) && $product_data['sku'] !== false ) {
 			// Verificar si el SKU ya existe
 			$existing_product_id = Helper::get_active_product_id_by_sku( $product_data['sku'] );
+            if ( $sku ) {
+                update_post_meta(
+                    $woo_product->get_id(),
+                    '_meliconnect_sku',
+                    $product_data['sku']
+                );
+            }
 
 			if ( $existing_product_id ) {
 				// Si el SKU ya existe, puedes optar por omitir la asignación o manejarlo de otra manera
@@ -140,11 +151,23 @@ class WooCommerceProductCreationService {
 		}
 
 		if ( isset( $product_data['gtin'] ) && $product_data['gtin'] !== false ) {
-			$woo_product->set_global_unique_id( $product_data['gtin'] );
-			Helper::logData( 'GTIN: ' . $product_data['gtin'], 'custom-import' );
+            
+            Helper::logData( 'GTIN: ' . $product_data['gtin'], 'custom-import' );
+
+
+            //Because GTIN is validated by woocommerce, we need to save it as a postmeta
+            //$woo_product->set_global_unique_id( $product_data['gtin'] );
+
+            update_post_meta(
+                $woo_product->get_id(),
+                '_meliconnect_gtin',
+                $product_data['gtin']
+            );
+			
 		} else {
 			Helper::logData( 'GTIN ignored by settings', 'custom-import' );
 		}
+
 
 		// Descripciones
 		if ( isset( $product_data['short_description'] ) && $product_data['short_description'] !== false ) {
@@ -196,13 +219,13 @@ class WooCommerceProductCreationService {
 
 		// Imágenes
 		if ( isset( $product_data['pictures']['main_image'] ) && $product_data['pictures']['main_image'] !== false ) {
-			$this->create_or_update_main_image( $woo_product->get_id(), $product_data['pictures']['main_image'] );
+			$this->create_or_update_main_image( $woo_product->get_id(), $product_data['pictures']['main_image'], $meli_seller_id );
 		} else {
 			Helper::logData( 'Main image ignored by settings', 'custom-import' );
 		}
 
 		if ( isset( $product_data['pictures']['gallery_images'] ) && $product_data['pictures']['gallery_images'] !== false ) {
-			$this->create_or_update_gallery_images( $woo_product->get_id(), $product_data['pictures']['gallery_images'] );
+			$this->create_or_update_gallery_images( $woo_product->get_id(), $product_data['pictures']['gallery_images'], $meli_seller_id  );
 		} else {
 			Helper::logData( 'Gallery images ignored by settings', 'custom-import' );
 		}
@@ -304,7 +327,28 @@ class WooCommerceProductCreationService {
 			}
 
 			$variation->set_regular_price( $variation_data['price'] );
-			$variation->set_sku( $variation_data['sku'] );
+			
+            $sku = trim( $variation_data['sku'] ) ?? '';
+
+            if ( $sku ) {
+                update_post_meta(
+                    $existing_variation_id ,
+                    '_meliconnect_sku',
+                    $sku
+                );
+            }
+
+            if ( Helper::canSetSku( $sku, $existing_variation_id ) ) {
+                
+                $variation->set_sku( $sku );
+  
+            } else {
+                Helper::logData(
+                    'Variation SKU skipped because it already exists. SKU="' . $sku . '" Product=' . $product_id,
+                    'custom-import'
+                );
+            }
+
 			$variation->set_stock_quantity( $variation_data['available_quantity'] );
 			$variation->set_manage_stock( $variation_data['manage_stock'] );
 
@@ -357,20 +401,35 @@ class WooCommerceProductCreationService {
 				$custom_attributes[ $attr['id'] ] = $attr['value_name'];
 			}
 		}
+        
+        if ( $sku ) {
+            update_post_meta(
+                $variation->get_id()  ,
+                '_meliconnect_sku',
+                $sku
+            );
+        }
 
-		// Asignar SKU y registrar
-		if ( $sku ) {
-			$variation->set_sku( $sku );
-			// Helper::logData('Assigned SKU: ' . $sku, 'custom-import');
-		}
+        if ( Helper::canSetSku( $sku, $variation->get_id() ) ) {
+                
+            $variation->set_sku( $sku );
+
+            Helper::logData('Assigned SKU from Meli attribute: ' . $sku, 'custom-import');
+  
+        } else {
+            Helper::logData(
+                'Variation Attr SKU skipped because it already exists. SKU="' . $sku . '" Variation ID =' . $variation->get_id() ,
+                'custom-import'
+            );
+        }
 
 		// Guardar GTIN como postmeta y registrar resultado
 		if ( $gtin ) {
 			$result = update_post_meta( $variation->get_id(), '_global_unique_id', $gtin );
 			if ( $result === false ) {
-				// Helper::logData('Failed to update GTIN for variation ID ' . $variation->get_id(), 'custom-import');
+				Helper::logData('Failed to update GTIN for variation ID ' . $variation->get_id(), 'custom-import');
 			} else {
-				// Helper::logData('Successfully updated GTIN for variation ID ' . $variation->get_id(), 'custom-import');
+				Helper::logData('Successfully updated GTIN for variation ID ' . $variation->get_id(), 'custom-import');
 			}
 		}
 
@@ -580,11 +639,14 @@ class WooCommerceProductCreationService {
 
 
 
-	private function create_or_update_main_image( $post_id, $main_image_data ) {
+	private function create_or_update_main_image( $post_id, $main_image_data, $seller_id = null ) {
 		// Extraer el ID de la imagen
 		$image_id = $main_image_data['id'];
 
-        $seller_id = get_post_meta( $post_id, 'meliconnect_meli_seller_id', true );
+        if(empty($seller_id)){
+            $seller_id = get_post_meta( $post_id, 'meliconnect_meli_seller_id', true );
+        }
+        
         $access_token = UserConnection::get_meli_access_token_by_seller( $seller_id );
 
         if ( empty( $access_token ) ) {
@@ -744,9 +806,13 @@ class WooCommerceProductCreationService {
 	}
 
 
-	private function create_or_update_gallery_images( $post_id, $gallery_images_data ) {
+	private function create_or_update_gallery_images( $post_id, $gallery_images_data , $meli_seller_id =null ) {
 		$gallery_ids    = array();
-		$meli_seller_id = get_post_meta( $post_id, 'meliconnect_meli_seller_id', true );
+
+        if(empty($meli_seller_id)){
+            $meli_seller_id = get_post_meta( $post_id, 'meliconnect_meli_seller_id', true );    
+        }
+		
 
 		foreach ( $gallery_images_data as $image_data ) {
 			// Extraer el ID de la imagen

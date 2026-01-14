@@ -48,7 +48,7 @@ class WooCommerceProductAdapter {
 		// Enviar datos sin procesar al servidor y recibir datos transformados
 		$server_response = $this->sendDataToServer( $rawData );
 
-		Helper::logData('Server response:' . $server_response, 'custom-import');
+		//Helper::logData('Server response:' . $server_response, 'custom-import');
 
 		return json_decode( $server_response, true );
 	}

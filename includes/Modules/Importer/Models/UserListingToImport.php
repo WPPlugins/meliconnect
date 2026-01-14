@@ -58,6 +58,8 @@ class UserListingToImport {
 
 	public static function apply_item_manual_match( $meli_item_id, $woo_product_id ) {}
 
+
+
 	public static function update_meli_user_listings_extra_data_to_import( $meli_user_listings_data ) {
 		global $wpdb;
 
@@ -96,6 +98,7 @@ class UserListingToImport {
 					'meli_listing_title'     => ( isset( $listing_data['title'] ) ? $listing_data['title'] : '' ),
 					'vinculated_product_id'  => $listing_data['vinculated_product_id'],
 					'vinculated_template_id' => $listing_data['vinculated_template_id'],
+                    'import_status'          => 'pending',
 				),
 				array(
 					'meli_listing_id' => $meli_listing_id,
@@ -160,6 +163,72 @@ class UserListingToImport {
 		return $wpdb->get_results( "SELECT * FROM {$table_name}" );
 	    // phpcs:enable
 	}
+
+    public static function get_user_listings_to_import_filtered( array $filters ) {
+        global $wpdb;
+        self::init();
+
+        $table_name = self::$table_name;
+        $where      = [];
+        $params     = [];
+
+        // Solo pendientes
+        $where[] = "(import_status = 'pending' )";
+
+        // Search
+        if ( ! empty( $filters['search'] ) ) {
+            $where[] = "(meli_listing_title LIKE %s OR meli_listing_id LIKE %s OR meli_sku LIKE %s)";
+            $search  = '%' . $wpdb->esc_like( $filters['search'] ) . '%';
+
+            $params[] = $search;
+            $params[] = $search;
+            $params[] = $search;
+        }
+
+        // Seller
+        if ( ! empty( $filters['seller'] ) ) {
+            $where[]  = "meli_user_id = %d";
+            $params[] = (int) $filters['seller'];
+        }
+
+        // Vinculation
+        if ( ! empty( $filters['vinculation_filter'] ) ) {
+
+            if ( $filters['vinculation_filter'] === 'no_product' ) {
+                $where[] = "(vinculated_product_id IS NULL OR vinculated_product_id = 0)";
+            }
+
+            if ( $filters['vinculation_filter'] === 'yes_product' ) {
+                $where[] = "(vinculated_product_id IS NOT NULL AND vinculated_product_id > 0)";
+            }
+        }
+
+        // Status
+        if ( ! empty( $filters['listing_status_filter'] ) ) {
+            $where[]  = "meli_status = %s";
+            $params[] = $filters['listing_status_filter'];
+        }
+
+        // Listing type
+        if ( ! empty( $filters['listing_type_filter'] ) ) {
+            $where[]  = "meli_product_type = %s";
+            $params[] = $filters['listing_type_filter'];
+        }
+
+        $sql = "SELECT * FROM {$table_name}";
+
+        if ( $where ) {
+            $sql .= ' WHERE ' . implode( ' AND ', $where );
+        }
+
+
+
+        // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared
+        return $params
+            ? $wpdb->get_results( $wpdb->prepare( $sql, ...$params ) )
+            : $wpdb->get_results( $sql );
+        // phpcs:enable
+    }
 
 
 	public static function update_vinculated_product( $user_listing_id, $product_id, $match_by ) {

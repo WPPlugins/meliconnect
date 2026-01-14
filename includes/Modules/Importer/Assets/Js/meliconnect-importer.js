@@ -2,6 +2,24 @@ jQuery(document).ready(function ($) {
 
     $('#action-to-do').select2();
 
+    $(document).on('click', '.meliconnect-remove-filter', function (e) {
+        e.preventDefault();
+
+        const $tag = $(this).closest('.meliconnect-control');
+
+        $tag.fadeOut(150, function () {
+            const filterKey = $tag.find('.meliconnect-remove-filter').data('filter');
+            console.log(filterKey);
+            const url = new URL(window.location.href);
+            console.log(url);
+
+            url.searchParams.delete(filterKey);
+            url.searchParams.delete('paged');
+
+            window.location.href = url.toString();
+        });
+    });
+
     $('.match-all-listings-with-products').on('click', function (e) {
         e.preventDefault();
         let match_by = $(this).data('match-by');
@@ -39,7 +57,7 @@ jQuery(document).ready(function ($) {
                 });
             },
             complete: function () {
-                // Remover las clases 'disabled' e 'is-loading' cuando la solicitud AJAX termine
+                // Remover las clases 'disabled' e 'meliconnect-is-loading' cuando la solicitud AJAX termine
                 $button.removeClass('disabled meliconnect-is-loading');
             }
         });
@@ -139,7 +157,7 @@ jQuery(document).ready(function ($) {
             contentType: false,
             processData: false,
             beforeSend: function () {
-                $('#meliconnect-get-meli-user-listings-button').addClass('is-loading');
+                $('#meliconnect-get-meli-user-listings-button').addClass('meliconnect-is-loading');
             },
             success: function (response) {
                 // Mostrar mensaje de éxito con SweetAlert
@@ -153,7 +171,7 @@ jQuery(document).ready(function ($) {
                     location.reload(); // Recargar la página tras el cierre de la alerta
                 });
         
-                $('#meliconnect-get-meli-user-listings-button').removeClass('is-loading');
+                $('#meliconnect-get-meli-user-listings-button').removeClass('meliconnect-is-loading');
             },
             error: function (xhr, status, error) {
                 // Manejar error con SweetAlert
@@ -163,7 +181,7 @@ jQuery(document).ready(function ($) {
                     text: error || meliconnect_translations.default_error_message
                 });
         
-                $('#meliconnect-get-meli-user-listings-button').removeClass('is-loading');
+                $('#meliconnect-get-meli-user-listings-button').removeClass('meliconnect-is-loading');
             }
         });
         
@@ -314,7 +332,8 @@ jQuery(document).ready(function ($) {
                     type: 'POST',
                     data: {
                         action: 'meliconnect_init_import_process',
-                        nonce: meliconnect_translations.init_import_process_nonce
+                        nonce: meliconnect_translations.init_import_process_nonce,
+                        filters: window.location.search
                     },
                     success: function (response) {
                         location.reload();

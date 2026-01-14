@@ -230,91 +230,142 @@ class CronManager {
 
 
 	public function processUserCustomImport() {
-		global $wpdb;
-		$meli_listing_ids_arr = array();
+        global $wpdb;
 
-		$lock = get_option( $this->custom_import_lock_option_name );
+        $lock_name = $this->custom_import_lock_option_name;
+        $lock_ttl  = 300; // 5 minutos
+        $batch_size = 20;
 
-		if ( $lock ) {
-			Helper::logData( 'Custom import is in process. Aborting.', 'custom-import' );
-			return;
-		}
+        $processed_listing_ids = [];
+        $lock_acquired = false;
 
-		// Update lock
-		update_option( $this->custom_import_lock_option_name, time() );
+        Helper::logData(
+            'CUSTOM IMPORT CRON START PID ' . getmypid(),
+            'custom-import'
+        );
 
-		try {
-			// 1- Get pending items from process items table
-			$items_to_process = $this->get_pending_items_to_process( 'custom-import' );
+        try {
 
-			if ( empty( $items_to_process ) ) {
-				return;
-			}
+            /**
+             * LOCK CON TTL
+             */
+            $existing_lock = get_option($lock_name);
+            if ( $existing_lock && ( time() - $existing_lock ) > $lock_ttl ) {
+                delete_option($lock_name); // lock vencido
+            }
 
-			Helper::logData( 'Items to process: ' . count( $items_to_process ), 'custom-import' );
+            $lock_acquired = add_option($lock_name, time(), '', 'no');
+            if ( ! $lock_acquired ) {
+                Helper::logData('Custom import already running. Exit.', 'custom-import');
+                return;
+            }
 
-			// Create instances of the dependencies needed for ProductDataFacade
-			$wooCommerceAdapter     = new WooCommerceProductAdapter();
-			$productCreationService = new WooCommerceProductCreationService();
-			$productDataFacade      = new ProductDataFacade( $wooCommerceAdapter, $productCreationService );
+            /**
+             * OBTENER BATCH
+             */
+            $items = ProcessItems::getPendingBatch('custom-import', $batch_size);
 
-			foreach ( $items_to_process as $item ) {
-				// Verificar si se ha solicitado la cancelación
-				$cancel_requested = get_option( 'meliconnect_import_cancel_requested' );
+            if ( empty($items) ) {
+                Helper::logData('No pending items. Import finished.', 'custom-import');
+                return;
+            }
 
-				Helper::logData( 'Cancel requested: ' . $cancel_requested, 'custom-import' );
-				if ( $cancel_requested ) {
+            /**
+             * MARCAR COMO PROCESSING
+             */
+            $item_ids = wp_list_pluck($items, 'id');
+            ProcessItems::markAsProcessing($item_ids);
 
-					Helper::logData( 'Custom import canceled by user. Exiting process.', 'custom-import' );
+            $wooAdapter  = new WooCommerceProductAdapter();
+            $creator     = new WooCommerceProductCreationService();
+            $facade      = new ProductDataFacade($wooAdapter, $creator);
 
-					UserListingToImport::update_processing_listings( 'canceled' );
+            /**
+             * PROCESAR BATCH
+             */
+            foreach ( $items as $item ) {
 
-					throw new \Exception( 'Custom import canceled by user.' );
-				}
+                if ( get_option('meliconnect_import_cancel_requested') ) {
+                    Helper::logData('Custom import canceled by user.', 'custom-import');
+                    break;
+                }
 
-				Helper::logData( 'Processing listing id: ' . $item->meli_listing_id . ' - Status: ' . $item->process_status, 'custom-import' );
+                Helper::logData(
+                    'Processing listing ' . $item->meli_listing_id,
+                    'custom-import'
+                );
 
-				try {
-					// Iniciar la transacción para el ítem actual
-					$wpdb->query( 'START TRANSACTION' );
+                try {
+                    $wpdb->query('START TRANSACTION');
 
-					// 2- Format items data to send, Send data to API server and Get response and process response creating or updating items in WooCommerce
-					$productDataFacade->importAndCreateProduct( $item->meli_listing_id, $item->meli_user_id, $item->template_id, $item->woo_product_id );
+                    $facade->importAndCreateProduct(
+                        $item->meli_listing_id,
+                        $item->meli_user_id,
+                        $item->template_id,
+                        $item->woo_product_id
+                    );
 
-					// 3- Update process and process items table
-					$process = ProcessItems::updateProcessedItemStatus( $item->id, 'processed', $item->process_id );
+                    ProcessItems::markAsProcessed($item->id, $item->process_id);
 
-					Helper::logData( 'Process: ' . wp_json_encode( $process ), 'custom-import' );
+                    UserListingToImport::update_user_listing_item_import_status(
+                        [$item->meli_listing_id],
+                        'finished'
+                    );
 
-					$meli_listing_ids_arr = array_merge( $meli_listing_ids_arr, array( $item->meli_listing_id ) );
+                    $processed_listing_ids[] = $item->meli_listing_id;
 
-					UserListingToImport::update_user_listing_item_import_status( array( $item->meli_listing_id ), 'finished' );
+                    $wpdb->query('COMMIT');
 
-					// Commit the transaction if everything is successful for this item
-					$wpdb->query( 'COMMIT' );
-				} catch ( \Exception $itemException ) {
-					// Log individual item error and rollback transaction
-					Helper::logData( 'Error processing listing id ' . $item->meli_listing_id . ': ' . $itemException->getMessage(), 'custom-import' );
+                } catch ( \Throwable $e ) {
 
-					// Rollback the transaction for the current item
-					$wpdb->query( 'ROLLBACK' );
-				}
-			}
-		} catch ( \Exception $e ) {
-			// Log the error message
-			Helper::logData( 'Error during custom import: ' . $e->getMessage(), 'custom-import' );
-		} finally {
+                    $wpdb->query('ROLLBACK');
 
-			UserListingToImport::update_vinculated_product_ids( $meli_listing_ids_arr );
-			// When cron finishes, remove lock
-			delete_option( $this->custom_import_lock_option_name );
+                    ProcessItems::markAsFailed(
+                        $item->id,
+                        $item->process_id,
+                        $e->getMessage()
+                    );
 
-			// Helper::logData('Custom import process finished. Deleting meliconnect_import_cancel_requested', 'custom-import');
+                    UserListingToImport::update_user_listing_item_import_status(
+                        [$item->meli_listing_id],
+                        'failed'
+                    );
 
-			// Remove the cancel request flag
-			delete_option( 'meliconnect_import_cancel_requested' );
-		}
-	}
+                    Helper::logData(
+                        'Error listing ' . $item->meli_listing_id . ': ' . $e->getMessage(),
+                        'custom-import'
+                    );
+                }
+            }
+
+        } catch ( \Throwable $e ) {
+            
+
+            Helper::logData(
+                'Fatal import error: ' . $e->getMessage(),
+                'custom-import'
+            );
+
+        } finally {
+
+            if ( $lock_acquired ) {
+                delete_option($lock_name);
+            }
+
+            delete_option('meliconnect_import_cancel_requested');
+
+            if ( ! empty($processed_listing_ids) ) {
+                UserListingToImport::update_vinculated_product_ids(
+                    $processed_listing_ids
+                );
+            }
+
+            Helper::logData(
+                'CUSTOM IMPORT CRON END',
+                'custom-import'
+            );
+        }
+    }
 
 	public function processUserCustomExport() {
 		global $wpdb;

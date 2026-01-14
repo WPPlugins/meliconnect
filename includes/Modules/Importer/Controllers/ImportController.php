@@ -273,7 +273,15 @@ class ImportController implements ControllerInterface {
 			return;
 		}
 
-		self::initImportProcess();
+         $filters = [];
+
+        if ( ! empty( $_POST['filters'] ) ) {
+            parse_str( ltrim( $_POST['filters'], '?' ), $filters );
+        }
+
+       
+
+		self::initImportProcessFiltered($filters);
 
 		wp_send_json_success();
 	}
@@ -314,7 +322,7 @@ class ImportController implements ControllerInterface {
 			return;
 		}
 
-		// UserListingToImport::cancel_import_process();
+        UserListingToImport::update_processing_listings('pending');
 
 		update_option( 'meliconnect_import_cancel_requested', true );
 
@@ -591,6 +599,53 @@ class ImportController implements ControllerInterface {
 		return true;
 	}
 
+    public static function initImportProcessFiltered( array $filters ) {
+
+        $items = UserListingToImport::get_user_listings_to_import_filtered( $filters );
+
+        if ( empty( $items ) ) {
+            Helper::logData( 'No items found to import', 'initImportProcessFiltered' );
+            return false;
+        }
+
+        /* global $wpdb;
+        echo PHP_EOL . '-------------------- last query --------------------' . PHP_EOL;
+        echo '<pre>' . var_export(  $wpdb->last_query, true) . '</pre>';
+        echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL;
+        echo PHP_EOL . '-------------------- items --------------------' . PHP_EOL;
+        echo '<pre>' . var_export( count( $items ), true) . '</pre>';
+        echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL; */
+
+        $formatedItems = [];
+
+        foreach ( $items as $item ) {
+            $formatedItems[] = [
+                'meli_user_id'    => $item->meli_user_id,
+                'meli_listing_id' => $item->meli_listing_id,
+                'woo_product_id'  => $item->vinculated_product_id,
+                'template_id'     => $item->vinculated_template_id,
+                'process_status'  => 'processing',
+            ];
+        }
+
+        $process_id = Process::createProcess( 'custom-import', $formatedItems );
+
+        if ( ! $process_id ) {
+            return false;
+        }
+
+        $meli_listing_ids = array_column( $items, 'meli_listing_id' );
+
+        
+
+        UserListingToImport::update_user_listing_item_import_status(
+            $meli_listing_ids,
+            'processing'
+        );
+
+        return true;
+    }
+
 	public static function multiGetListingsData( $seller_data, $meli_user_listings_ids ) {
 		$meli_user_listings_ids_chunk = array_chunk( $meli_user_listings_ids, 20 );
 
@@ -644,9 +699,7 @@ class ImportController implements ControllerInterface {
 
 		$base_url = 'users/' . $seller_data->user_id . '/items/search?search_type=scan';
 		$items    = MeliconMeli::getWithHeader( $base_url, $seller_data->access_token );
-        echo PHP_EOL . '-------------------- $items --------------------' . PHP_EOL;
-        echo '<pre>' . var_export( $items, true) . '</pre>';
-        echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL;
+
 		if ( ! isset( $items['body']->results ) || ! is_iterable( $items['body']->results ) ) {
 			Helper::logData( 'Error getting products from seller: ' . $seller_data->user_id, 'importer' );
 			return false;
