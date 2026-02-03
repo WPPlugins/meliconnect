@@ -239,10 +239,10 @@ class CronManager {
         $processed_listing_ids = [];
         $lock_acquired = false;
 
-        Helper::logData(
+        /* Helper::logData(
             'CUSTOM IMPORT CRON START PID ' . getmypid(),
             'custom-import'
-        );
+        ); */
 
         try {
 
@@ -266,7 +266,7 @@ class CronManager {
             $items = ProcessItems::getPendingBatch('custom-import', $batch_size);
 
             if ( empty($items) ) {
-                Helper::logData('No pending items. Import finished.', 'custom-import');
+                /* Helper::logData('No pending items. Import finished.', 'custom-import'); */
                 return;
             }
 
@@ -360,10 +360,10 @@ class CronManager {
                 );
             }
 
-            Helper::logData(
+            /* Helper::logData(
                 'CUSTOM IMPORT CRON END',
                 'custom-import'
-            );
+            ); */
         }
     }
 

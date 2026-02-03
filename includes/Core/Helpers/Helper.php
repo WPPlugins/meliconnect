@@ -810,4 +810,48 @@ class Helper {
 			wp_send_json_success( array( 'message' => 'Category updated successfully' ) );
 		}
 	}
+
+    public static function meliconnect_find_product_by_listing_id( string $listingId ): ?int
+    {
+        global $wpdb;
+
+        $postId = $wpdb->get_var(
+            $wpdb->prepare(
+                "
+                SELECT post_id
+                FROM {$wpdb->postmeta}
+                WHERE meta_key = 'meliconnect_meli_listing_id'
+                AND meta_value = %s
+                LIMIT 1
+                ",
+                $listingId
+            )
+        );
+
+        return $postId ? (int) $postId : null;
+    }
+
+    public static function meliconnect_convert_weight_to_store_unit( $grams ) {
+        $unit = get_option( 'woocommerce_weight_unit', 'kg' );
+
+        return match ( $unit ) {
+            'kg' => $grams / 1000,
+            'g'  => $grams,
+            'lbs'=> $grams * 0.00220462,
+            'oz' => $grams * 0.035274,
+            default => $grams,
+        };
+    }
+
+    public static function meliconnect_convert_dimension_to_store_unit( $cm ) {
+        $unit = get_option( 'woocommerce_dimension_unit', 'cm' );
+
+        return match ( $unit ) {
+            'cm' => $cm,
+            'm'  => $cm / 100,
+            'mm' => $cm * 10,
+            'in' => $cm * 0.393701,
+            default => $cm,
+        };
+    }
 }

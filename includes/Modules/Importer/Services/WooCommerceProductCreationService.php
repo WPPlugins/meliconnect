@@ -194,25 +194,33 @@ class WooCommerceProductCreationService {
 
 		// Dimensiones
 		if ( isset( $product_data['weight'] ) && $product_data['weight'] !== false ) {
-			$woo_product->set_weight( $product_data['weight'] );
+			$woo_product->set_weight( 
+                Helper::meliconnect_convert_weight_to_store_unit(   $product_data['weight'] )
+            );
 		} else {
 			Helper::logData( 'Weight ignored by settings', 'custom-import' );
 		}
 
 		if ( isset( $product_data['length'] ) && $product_data['length'] !== false ) {
-			$woo_product->set_length( $product_data['length'] );
+			$woo_product->set_length(
+                Helper::meliconnect_convert_dimension_to_store_unit(    $product_data['length'] )
+            );
 		} else {
 			Helper::logData( 'Length ignored by settings', 'custom-import' );
 		}
 
 		if ( isset( $product_data['width'] ) && $product_data['width'] !== false ) {
-			$woo_product->set_width( $product_data['width'] );
+			$woo_product->set_width( 
+                 Helper::meliconnect_convert_dimension_to_store_unit(   $product_data['width']  )
+            );
 		} else {
 			Helper::logData( 'Width ignored by settings', 'custom-import' );
 		}
 
 		if ( isset( $product_data['height'] ) && $product_data['height'] !== false ) {
-			$woo_product->set_height( $product_data['height'] );
+			$woo_product->set_height( 
+                Helper::meliconnect_convert_dimension_to_store_unit(   $product_data['height'] )            
+            );
 		} else {
 			Helper::logData( 'Height ignored by settings', 'custom-import' );
 		}
@@ -593,7 +601,7 @@ class WooCommerceProductCreationService {
 		$log_text .= '---- End createOrUpdateProductAttributes for product ID: ' . $product->get_id() . '----';
 		$log_text .= "\n\n\n";
 
-		// Helper::logData($log_text, 'custom-import');
+		/* Helper::logData($log_text, 'custom-import'); */
 
 		return $productAttributes;
 	}
