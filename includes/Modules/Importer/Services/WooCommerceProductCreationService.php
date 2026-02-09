@@ -868,65 +868,165 @@ class WooCommerceProductCreationService {
 
 
 	private function createOrUpdateCategories( $productId, $categoryTree ) {
-		// Iniciar el proceso con la categoría raíz del árbol
-		$categoryId = $this->processCategoryTree( $categoryTree );
 
-		if ( $categoryId ) {
-			// Asignar la categoría más específica (final) al producto
-			wp_set_object_terms( $productId, array( $categoryId ), 'product_cat' );
-		}
-	}
+        $maxLevel = (int) get_option( 'meliconnect_max_category_level', 2 );
 
-	private function processCategoryTree( $category, $parentId = 0 ) {
-		// Verificar que la categoría tenga nombre e ID
-		if ( ! isset( $category['name'] ) || ! isset( $category['id'] ) ) {
-			return null;
-		}
+        //$this->logCategoryPath( $categoryTree );
 
-		// Verificar si la categoría ya existe por nombre y padre
-		$existingCategory = get_terms(
-			array(
-				'taxonomy'   => 'product_cat',
-				'name'       => $category['name'],
-				'parent'     => $parentId,
-				'hide_empty' => false,
-			)
-		);
+        $categoryId = $this->processCategoryTree(
+            $categoryTree,
+            0,
+            1,
+            $maxLevel
+        );
 
-		if ( ! empty( $existingCategory ) && ! is_wp_error( $existingCategory ) ) {
-			// Si la categoría ya existe, usar su ID
-			$categoryId = $existingCategory[0]->term_id;
-		} else {
-			// Si no existe, crear la categoría
-			$newCategory = wp_insert_term(
-				$category['name'],
-				'product_cat',
-				array(
-					'parent' => $parentId,
-					'slug'   => sanitize_title( $category['name'] ),
-				)
-			);
+        if ( $categoryId ) {
+            wp_set_object_terms( $productId, [ $categoryId ], 'product_cat' );
+        }
+    }
 
-			if ( is_wp_error( $newCategory ) ) {
-				// Manejar errores en la creación de la categoría
-				return null;
-			}
+    private function logCategoryPath( $categoryTree ) {
 
-			$categoryId = $newCategory['term_id'];
-		}
+        $path = [];
+        $level = 1;
 
-		// Asociar el ID de MercadoLibre como un term meta en la categoría
-		$meta_key   = 'meliconnect_meli_category_id';
-		$meta_value = $category['id'];
-		update_term_meta( $categoryId, $meta_key, $meta_value );
+        while ( ! empty( $categoryTree ) ) {
 
-		// Procesar recursivamente las subcategorías
-		if ( isset( $category['children'] ) && ! empty( $category['children'] ) ) {
-			return $this->processCategoryTree( $category['children'], $categoryId );
-		}
+            if ( empty( $categoryTree['name'] ) ) {
+                break;
+            }
 
-		return $categoryId;
-	}
+            $path[] = $categoryTree['name'];
+
+            Helper::logData(
+                "Level {$level}: {$categoryTree['name']} ({$categoryTree['id']})",
+                'custom-import'
+            );
+
+            if ( empty( $categoryTree['children'] ) ) {
+                break;
+            }
+
+            $categoryTree = $categoryTree['children'];
+            $level++;
+        }
+
+        Helper::logData(
+            'Full Category Path: ' . implode(' > ', $path),
+            'custom-import'
+        );
+    }
+
+	private function processCategoryTree(
+        $category,
+        $parentId = 0,
+        $currentLevel = 1,
+        $maxLevel = 2
+    ) {
+
+        if ( empty($category['name']) || empty($category['id']) ) {
+            return null;
+        }
+
+        Helper::logData(
+            'Processing category: ' . $category['name'] .
+            ' | MELI ID: ' . $category['id'] .
+            ' | Level: ' . $currentLevel,
+            'custom-import'
+        );
+
+        // Corte por nivel
+        if ( $currentLevel > $maxLevel ) {
+            return $parentId;
+        }
+
+        $categoryId = null;
+        $meliId = (string) $category['id'];
+
+        /**
+         * 1️Buscar SOLO por meli_id
+         */
+        $existing = get_terms([
+            'taxonomy'   => 'product_cat',
+            'meta_query' => [
+                [
+                    'key'   => 'meliconnect_meli_category_id',
+                    'value' => $meliId,
+                ]
+            ],
+            'hide_empty' => false,
+            'number'     => 1,
+        ]);
+
+        if ( ! empty($existing) && ! is_wp_error($existing) ) {
+
+            // Ya existe → usarla
+            $categoryId = $existing[0]->term_id;
+
+            Helper::logData(
+                'Category found by MELI ID: ' . $existing[0]->name,
+                'custom-import'
+            );
+
+        } else {
+
+            /**
+             * 2️No existe → crear nueva
+             */
+            Helper::logData(
+                'Creating new category: ' . $category['name'],
+                'custom-import'
+            );
+
+            $slug = sanitize_title($category['name'] . '-' . $meliId);
+
+            $new = wp_insert_term(
+                $category['name'],
+                'product_cat',
+                [
+                    'parent' => $parentId,
+                    'slug'   => $slug,
+                ]
+            );
+
+            if ( is_wp_error($new) ) {
+
+                Helper::logData(
+                    'Error creating category: ' . $new->get_error_message(),
+                    'custom-import'
+                );
+
+                return null;
+            }
+
+            $categoryId = $new['term_id'];
+
+            // Guardar meta SOLO al crear
+            update_term_meta(
+                $categoryId,
+                'meliconnect_meli_category_id',
+                $meliId
+            );
+        }
+
+        /**
+         * 3️ Recursión
+         */
+        if (
+            ! empty($category['children']) &&
+            $currentLevel < $maxLevel
+        ) {
+
+            return $this->processCategoryTree(
+                $category['children'],
+                $categoryId,
+                $currentLevel + 1,
+                $maxLevel
+            );
+        }
+
+        return $categoryId;
+    }
 
 	private function processCategory( $category, $parentId = 0 ) {
 		// Helper::logData('processCategory: ' . wp_json_encode($category), 'custom-import');

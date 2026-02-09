@@ -368,104 +368,191 @@ class CronManager {
     }
 
 	public function processUserCustomExport() {
-		global $wpdb;
 
-		$lock = get_option( $this->custom_export_lock_option_name );
+        global $wpdb;
 
-		if ( $lock ) {
-			Helper::logData( 'Custom export is in process. Aborting.', 'custom-export' );
-			return;
-		}
+        /**
+         * 1. Verificar si el export está deshabilitado en settings
+         */
+        if (
+            isset($this->settings['meliconnect_export_is_disabled']) &&
+            $this->settings['meliconnect_export_is_disabled'] === 'true'
+        ) {
+            return;
+        }
 
-		// Update lock
-		update_option( $this->custom_export_lock_option_name, time() );
+        /**
+         * 2. Configuración del lock
+         */
+        $lock_name = $this->custom_export_lock_option_name;
+        $lock_ttl  = 300; // 5 minutos
 
-		try {
-			// 1- Get pending items from process items table
-			$items_to_process = $this->get_pending_items_to_process( 'custom-export' );
+        /**
+         * 3. Verificar lock vencido
+         */
+        $existing_lock = get_option($lock_name);
 
-			if ( empty( $items_to_process ) ) {
-				return;
-			}
+        if ( $existing_lock && ( time() - $existing_lock ) > $lock_ttl ) {
+            delete_option($lock_name);
+        }
 
-			Helper::logData( 'Items to process: ' . count( $items_to_process ), 'custom-export' );
+        /**
+         * 4. Intentar adquirir lock (atómico)
+         */
+        $lock_acquired = add_option($lock_name, time(), '', 'no');
 
-			// Create instances of the dependencies needed for ProductDataFacade
-			$meliListingAdapter = new MercadoLibreListingAdapter();
-			$listingDataFacade  = new ListingDataFacade( $meliListingAdapter );
+        if ( ! $lock_acquired ) {
+            Helper::logData(
+                'Custom export already running. Exit.',
+                'custom-export'
+            );
+            return;
+        }
 
-			foreach ( $items_to_process as $item ) {
-				// Verificar si se ha solicitado la cancelación
-				$cancel_requested = get_option( 'meliconnect_export_cancel_requested' );
+        try {
 
-				if ( $cancel_requested ) {
+            /**
+             * 5. Obtener batch
+             */
+            $items_to_process = $this->get_pending_items_to_process('custom-export');
 
-					Helper::logData( 'Custom export canceled by user. Exiting process.', 'custom-export' );
+            if ( empty($items_to_process) ) {
+                return;
+            }
 
-					// TO CHANGE
-					// UserListingToImport::update_processing_listings('canceled');
+            Helper::logData(
+                'Items to process: ' . count($items_to_process),
+                'custom-export'
+            );
 
-					throw new \Exception( 'Custom export canceled by user.' );
-				}
+            /**
+             * 6. Dependencias
+             */
+            $meliListingAdapter = new MercadoLibreListingAdapter();
+            $listingDataFacade  = new ListingDataFacade($meliListingAdapter);
 
-				Helper::logData( 'Processing woo product id: ' . $item->woo_product_id . ' - Status: ' . $item->process_status, 'custom-export' );
+            /**
+             * 7. Procesar batch
+             */
+            foreach ( $items_to_process as $item ) {
 
-				try {
-					if ( ! isset( $item->template_id ) || empty( $item->template_id ) || ! isset( $item->woo_product_id ) || empty( $item->woo_product_id ) ) {
-						Helper::logData( 'No template id  or woo product id found for item: ' . wp_json_encode( $item ), 'custom-export' );
-						continue;
-					}
+                /**
+                 * Cancelación manual
+                 */
+                if ( get_option('meliconnect_export_cancel_requested') ) {
 
-					if ( isset( $item->meli_user_id ) && ! empty( $item->meli_user_id ) ) {
-						$meli_user_id = $item->meli_user_id;
-					} else {
-						$custom_template_data = Template::selectCustomTemplateData( $item->template_id, array( 'seller_meli_id' ) );
+                    Helper::logData(
+                        'Custom export canceled by user.',
+                        'custom-export'
+                    );
 
-						if ( ! isset( $custom_template_data['seller_meli_id'] ) || empty( $custom_template_data['seller_meli_id'] ) ) {
-							Helper::logData( 'User id not found in template: ' . $item->template_id, 'custom-export' );
-						}
+                    throw new \Exception('Export canceled by user');
+                }
 
-						$meli_user_id = $custom_template_data['seller_meli_id'];
-						Helper::logData( 'Using Seller id: ' . $meli_user_id . ' from template: ' . $item->template_id, 'custom-export' );
-					}
+                Helper::logData(
+                    'Processing woo product id: ' . $item->woo_product_id,
+                    'custom-export'
+                );
 
-					// Iniciar la transacción para el ítem actual
-					$wpdb->query( 'START TRANSACTION' );
+                try {
 
-					// 2- Format items data to send, Send data to API server and Get response and process response creating or updating items in WooCommerce
-					$listingDataFacade->getAndExportListing( $meli_user_id, $item->woo_product_id, $item->template_id, $item->meli_listing_id );
+                    /**
+                     * Validaciones básicas
+                     */
+                    if (
+                        empty($item->template_id) ||
+                        empty($item->woo_product_id)
+                    ) {
+                        Helper::logData(
+                            'Invalid item: ' . wp_json_encode($item),
+                            'custom-export'
+                        );
+                        continue;
+                    }
 
-					// 3- Update process and process items table
-					$process = ProcessItems::updateProcessedItemStatus( $item->id, 'processed', $item->process_id );
+                    /**
+                     * Obtener user MELI
+                     */
+                    if ( ! empty($item->meli_user_id) ) {
 
-					Helper::logData( 'Process: ' . wp_json_encode( $process ), 'custom-export' );
+                        $meli_user_id = $item->meli_user_id;
 
-					// Commit the transaction if everything is successful for this item
-					$wpdb->query( 'COMMIT' );
-				} catch ( \Exception $itemException ) {
-					// Log individual item error and rollback transaction
-					Helper::logData( 'Error processing woo product with id ' . $item->woo_product_id . ': ' . $itemException->getMessage(), 'custom-export' );
+                    } else {
 
-					// Rollback the transaction for the current item
-					$wpdb->query( 'ROLLBACK' );
-				}
-			}
-		} catch ( \Exception $e ) {
-			// Log the error message
-			Helper::logData( 'Error during custom export: ' . $e->getMessage(), 'custom-export' );
-		} finally {
+                        $custom_template_data = Template::selectCustomTemplateData(
+                            $item->template_id,
+                            ['seller_meli_id']
+                        );
 
-			// TO CHANGE
-			// UserListingToImport::update_vinculated_product_ids($meli_listing_ids_arr);
-			// ProductToExport::update_vinculated_product_ids($woo_products_ids_arr);
+                        if ( empty($custom_template_data['seller_meli_id']) ) {
 
-			// When cron finishes, remove lock
-			delete_option( $this->custom_export_lock_option_name );
-			// Helper::logData('Custom export process finished. Deleting meliconnect_export_cancel_requested', 'custom-export');
-			// Remove the cancel request flag
-			delete_option( 'meliconnect_export_cancel_requested' );
-		}
-	}
+                            Helper::logData(
+                                'User id not found in template: ' . $item->template_id,
+                                'custom-export'
+                            );
+
+                            continue;
+                        }
+
+                        $meli_user_id = $custom_template_data['seller_meli_id'];
+                    }
+
+                    /**
+                     * Transacción
+                     */
+                    $wpdb->query('START TRANSACTION');
+
+                    /**
+                     * Exportar
+                     */
+                    $listingDataFacade->getAndExportListing(
+                        $meli_user_id,
+                        $item->woo_product_id,
+                        $item->template_id,
+                        $item->meli_listing_id
+                    );
+
+                    /**
+                     * Marcar como procesado
+                     */
+                    ProcessItems::updateProcessedItemStatus(
+                        $item->id,
+                        'processed',
+                        $item->process_id
+                    );
+
+                    $wpdb->query('COMMIT');
+
+                } catch ( \Throwable $itemException ) {
+
+                    $wpdb->query('ROLLBACK');
+
+                    Helper::logData(
+                        'Error processing item ' . $item->id . ': ' . $itemException->getMessage(),
+                        'custom-export'
+                    );
+                }
+            }
+
+        } catch ( \Throwable $e ) {
+
+            Helper::logData(
+                'Fatal export error: ' . $e->getMessage(),
+                'custom-export'
+            );
+
+        } finally {
+
+            /**
+             * 8. Liberar lock SIEMPRE
+             */
+            if ( $lock_acquired ) {
+                delete_option($lock_name);
+            }
+
+            delete_option('meliconnect_export_cancel_requested');
+        }
+    }
 
 
 

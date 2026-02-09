@@ -378,12 +378,12 @@ class Helper {
 		return $product_id ? wc_get_product( $product_id ) : null;
 	}
 
-	public static function get_woo_active_products() {
-		global $wpdb;
+	public static function get_woo_active_products($limit = 500, $offset = 0) {
 
-		// Consulta para obtener los productos y sus metadatos
-		$products = $wpdb->get_results(
-			"SELECT 
+        global $wpdb;
+
+        $sql = "
+            SELECT 
                 p.ID AS product_id,
                 p.post_title AS product_name,
                 pm_sku.meta_value AS sku,
@@ -392,49 +392,50 @@ class Helper {
                 pm_asoc_listing.meta_value AS vinculated_listing_id,
                 pm_listing_permalink.meta_value AS meli_permalink,
                 pm_listing_seller_id.meta_value AS meli_seller_id,
-                p.post_status AS status
+                p.post_status AS status,
+
+                CASE 
+                    WHEN EXISTS (
+                        SELECT 1 FROM {$wpdb->posts} v
+                        WHERE v.post_parent = p.ID
+                        AND v.post_type = 'product_variation'
+                    )
+                    THEN 'variable'
+                    ELSE 'simple'
+                END AS product_type
+
             FROM {$wpdb->posts} p
-            LEFT JOIN {$wpdb->postmeta} pm_sku ON p.ID = pm_sku.post_id AND pm_sku.meta_key = '_sku'
-            LEFT JOIN {$wpdb->postmeta} pm_gtin ON p.ID = pm_gtin.post_id AND pm_gtin.meta_key = '_global_unique_id'
-            LEFT JOIN {$wpdb->postmeta} pm_asoc_template ON p.ID = pm_asoc_template.post_id AND pm_asoc_template.meta_key = 'meliconnect_asoc_template_id'
-            LEFT JOIN {$wpdb->postmeta} pm_asoc_listing ON p.ID = pm_asoc_listing.post_id AND pm_asoc_listing.meta_key = 'meliconnect_meli_listing_id'
-            LEFT JOIN {$wpdb->postmeta} pm_listing_permalink ON p.ID = pm_listing_permalink.post_id AND pm_listing_permalink.meta_key = 'meliconnect_meli_permalink'
-            LEFT JOIN {$wpdb->postmeta} pm_listing_seller_id ON p.ID = pm_listing_seller_id.post_id AND pm_listing_seller_id.meta_key = 'meliconnect_meli_seller_id'
+
+            LEFT JOIN {$wpdb->postmeta} pm_sku 
+                ON p.ID = pm_sku.post_id AND pm_sku.meta_key = '_sku'
+
+            LEFT JOIN {$wpdb->postmeta} pm_gtin 
+                ON p.ID = pm_gtin.post_id AND pm_gtin.meta_key = '_global_unique_id'
+
+            LEFT JOIN {$wpdb->postmeta} pm_asoc_template 
+                ON p.ID = pm_asoc_template.post_id AND pm_asoc_template.meta_key = 'meliconnect_asoc_template_id'
+
+            LEFT JOIN {$wpdb->postmeta} pm_asoc_listing 
+                ON p.ID = pm_asoc_listing.post_id AND pm_asoc_listing.meta_key = 'meliconnect_meli_listing_id'
+
+            LEFT JOIN {$wpdb->postmeta} pm_listing_permalink 
+                ON p.ID = pm_listing_permalink.post_id AND pm_listing_permalink.meta_key = 'meliconnect_meli_permalink'
+
+            LEFT JOIN {$wpdb->postmeta} pm_listing_seller_id 
+                ON p.ID = pm_listing_seller_id.post_id AND pm_listing_seller_id.meta_key = 'meliconnect_meli_seller_id'
+
             WHERE p.post_type = 'product'
-            AND p.post_status = 'publish'",
-			ARRAY_A
-		);
+            AND p.post_status = 'publish'
 
-		// Obtener IDs de todos los productos para comprobar variaciones
-		$product_ids = array_map( 'absint', array_column( $products, 'product_id' ) );
+            LIMIT %d OFFSET %d
+            ";
 
-		if ( empty( $product_ids ) ) {
-			return $products;
-		}
+        return $wpdb->get_results(
+            $wpdb->prepare($sql, $limit, $offset),
+            ARRAY_A
+        );
+    }
 
-		// Construir directamente en el prepare
-		$variations = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT DISTINCT post_parent
-         FROM {$wpdb->posts}
-         WHERE post_type = 'product_variation'
-         AND post_parent IN (" . implode( ', ', array_fill( 0, count( $product_ids ), '%d' ) ) . ')',
-				...$product_ids
-			)
-		);
-
-		// Convertir las variaciones a un array asociativo
-		$variations = array_map( 'absint', $variations );
-		$variations = array_flip( $variations );
-
-		// Añadir el tipo de producto (variable o simple)
-		foreach ( $products as &$product ) {
-			$product_id              = $product['product_id'];
-			$product['product_type'] = isset( $variations[ $product_id ] ) ? 'variable' : 'simple';
-		}
-
-		return $products;
-	}
 
 
 	public static function normalizeString( $string ) {

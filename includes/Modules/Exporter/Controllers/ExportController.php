@@ -12,6 +12,7 @@ use Meliconnect\Meliconnect\Core\Models\Process;
 use Meliconnect\Meliconnect\Core\Models\ProcessItems;
 use Meliconnect\Meliconnect\Core\Models\UserConnection;
 use Meliconnect\Meliconnect\Modules\Exporter\Models\ProductToExport;
+use Meliconnect\Meliconnect\Modules\Exporter\Services\ExportProductsTable;
 
 class ExportController implements ControllerInterface {
 
@@ -39,7 +40,73 @@ class ExportController implements ControllerInterface {
 
 
 	/* START HANDLE AJAX METHODS */
+    /* public static function handleFillExportProductsTable() {
+        
+        check_ajax_referer('fill_products_nonce', 'nonce');
 
+        if (!current_user_can('manage_woocommerce')) {
+            wp_send_json_error('No permissions');
+        }
+
+        // Reset flag
+        update_option('meliconnect_products_filled','0');
+
+
+        wp_send_json_success();
+    } */
+
+    public static function handleFillProductsStep() {
+
+        check_ajax_referer('fill_products_nonce','nonce');
+
+        if(!current_user_can('manage_woocommerce')){
+            wp_send_json_error('No permissions');
+        }
+
+        $offset = intval($_POST['offset'] ?? 0);
+        $limit  = 500;
+
+        // Total de productos (una vez)
+        $total = Helper::get_woo_active_products_count();
+
+        if(!$total){
+            wp_send_json_success([
+                'finished' => true,
+                'progress' => 100
+            ]);
+        }
+
+        // Traer batch
+        $products = Helper::get_woo_active_products($limit, $offset);
+
+        if(empty($products)){
+
+            update_option('meliconnect_products_filled','1');
+
+            wp_send_json_success([
+                'finished' => true,
+                'progress' => 100
+            ]);
+        }
+
+        // Procesar
+        ProductToExport::fill_products_table($products);
+
+        // Calcular progreso
+        $processed = min($offset + $limit, $total);
+
+        $progress = round(($processed / $total) * 100);
+
+        wp_send_json_success([
+            'finished'    => false,
+            'next_offset' => $offset + $limit,
+            'progress'    => $progress,
+            'processed'   => $processed,
+            'total'       => $total
+        ]);
+    }
+
+    
 
 	public static function handleCancelCustomExport() {
 		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'cancel_custom_export_nonce' ) ) {

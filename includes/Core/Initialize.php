@@ -121,6 +121,7 @@ class Initialize {
 			'meliconnect_import_images'                  => 'always',
 			'meliconnect_import_sku'                     => 'always',
 			'meliconnect_import_categories'              => 'always',
+            'meliconnect_max_category_level'             => '2',
 			'meliconnect_import_product_attributes'      => 'always',
 			'meliconnect_import_ml_status'               => 'always',
 			'meliconnect_import_variations'              => 'always',

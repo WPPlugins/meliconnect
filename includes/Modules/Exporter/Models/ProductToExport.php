@@ -32,69 +32,74 @@ class ProductToExport {
 		return $wpdb->get_var( "SELECT COUNT(*) FROM $table_name" );
 	}
 
-	public static function fill_products_table( $products ) {
-		if ( empty( $products ) || ! is_array( $products ) ) {
-			return;
-		}
+	public static function fill_products_table($products) {
 
-		global $wpdb;
-		self::init();
+        if (empty($products)) return;
 
-		$table_name = self::$table_name;
-		$process_id = hash( 'sha256', time() . bin2hex( random_bytes( 8 ) ) );
+        global $wpdb;
 
-		foreach ( $products as $product ) {
+        self::init();
 
-			$columns = array(
-				'woo_product_id'         => $product['product_id'],
-				'woo_product_name'       => $product['product_name'],
-				'woo_sku'                => $product['sku'],
-				'woo_gtin'               => $product['gtin'],
-				'woo_product_type'       => $product['product_type'],
-				'woo_status'             => $product['status'],
-				'vinculated_template_id' => $product['vinculated_template_id'] ? intval( $product['vinculated_template_id'] ) : null,
-				'vinculated_listing_id'  => $product['vinculated_listing_id'] ?? null,
-				'listing_match_by'       => null,
-				'template_match_by'      => null,
-				'meli_permalink'         => $product['meli_permalink'] ?? null,
-				'meli_seller_id'         => $product['meli_seller_id'] ?? null,
-				'export_status'          => 'pending',
-				'export_error'           => null,
-				'process_id'             => $process_id,
-				'created_at'             => current_time( 'mysql' ),
-				'updated_at'             => current_time( 'mysql' ),
-			);
+        $table = self::$table_name;
 
-			$columns_placeholders = implode( ', ', array_keys( $columns ) );
-			$values_placeholders  = implode( ', ', array_fill( 0, count( $columns ), '%s' ) );
+        $placeholders = [];
+        $values = [];
 
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$result = $wpdb->query(
-				$wpdb->prepare(
-					"INSERT INTO {$table_name} ($columns_placeholders) VALUES ($values_placeholders) 
-				ON DUPLICATE KEY UPDATE 
-					woo_product_name = VALUES(woo_product_name), 
-					woo_sku = VALUES(woo_sku), 
-					woo_gtin = VALUES(woo_gtin), 
-					woo_product_type = VALUES(woo_product_type), 
-					woo_status = VALUES(woo_status), 
-					vinculated_template_id = VALUES(vinculated_template_id), 
-					vinculated_listing_id = VALUES(vinculated_listing_id), 
-					listing_match_by = VALUES(listing_match_by), 
-					template_match_by = VALUES(template_match_by), 
-					meli_permalink = VALUES(meli_permalink), 
-					meli_seller_id = VALUES(meli_seller_id), 
-					updated_at = VALUES(updated_at)",
-					array_values( $columns )
-				)
-			);
-			// phpcs:enable
+        foreach ($products as $p) {
 
-			if ( $result === false ) {
-				Helper::logData( 'Error filling export products table: ' . $wpdb->last_error );
-			}
-		}
-	}
+            $placeholders[] = "(%d,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s)";
+
+            array_push(
+                $values,
+                $p['product_id'],
+                $p['product_name'],
+                $p['sku'],
+                $p['gtin'],
+                $p['product_type'],
+                $p['status'],
+                $p['vinculated_template_id'] ?: null,
+                $p['vinculated_listing_id'],
+                null,
+                null,
+                $p['meli_permalink'],
+                $p['meli_seller_id'],
+                'pending',
+                null,
+                current_time('mysql')
+            );
+        }
+
+        $sql = "
+        INSERT INTO $table (
+            woo_product_id,
+            woo_product_name,
+            woo_sku,
+            woo_gtin,
+            woo_product_type,
+            woo_status,
+            vinculated_template_id,
+            vinculated_listing_id,
+            listing_match_by,
+            template_match_by,
+            meli_permalink,
+            meli_seller_id,
+            export_status,
+            export_error,
+            updated_at
+        ) VALUES " . implode(',', $placeholders) . "
+
+        ON DUPLICATE KEY UPDATE
+            woo_product_name = VALUES(woo_product_name),
+            woo_sku = VALUES(woo_sku),
+            woo_gtin = VALUES(woo_gtin),
+            woo_product_type = VALUES(woo_product_type),
+            woo_status = VALUES(woo_status),
+            updated_at = VALUES(updated_at)
+        ";
+
+        $wpdb->query($wpdb->prepare($sql, $values));
+    }
+
 
 
 

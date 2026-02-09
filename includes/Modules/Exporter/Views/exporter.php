@@ -28,17 +28,17 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 
 				<?php if ( ! empty( $data['sellers_exceeding_limit'] ) ) : ?>
 					<div class="meliconnect-notification meliconnect-is-warning meliconnect-is-light">
-                        <button class="meliconnect-delete"></button>	
-                        <p>
-                            <i class="fas fa-exclamation-triangle"></i>
-                            <?php
-                                printf(
-                                    'Sellers <strong>%s</strong> have exceeded their sync limit. <a href="https://www.meliconnect.com/" target="_blank"><strong>  Upgrade your plan to enable new exports. </strong></a>',
-                                    implode( ', ', $data['sellers_exceeding_limit'] )
-                                );
-                            ?>
-                        </p>
-                    </div>
+						<button class="meliconnect-delete"></button>	
+						<p>
+							<i class="fas fa-exclamation-triangle"></i>
+							<?php
+								printf(
+									'Sellers <strong>%s</strong> have exceeded their sync limit. <a href="https://www.meliconnect.com/" target="_blank"><strong>  Upgrade your plan to enable new exports. </strong></a>',
+									implode( ', ', $data['sellers_exceeding_limit'] )
+								);
+							?>
+						</p>
+					</div>
 				<?php endif; ?>
 				<?php if ( isset( $data['export_process_data']->status ) && $data['export_process_data']->status == 'processing' ) { ?>
 					<div id="meliconnect-process-in-progress" class="meliconnect-box">
@@ -144,8 +144,25 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 
 					<div class="meliconnect-columns">
 						<div class="meliconnect-column meliconnect-is-12">
-							<h2><?php esc_html_e( 'Woocommerce Products', 'meliconnect' ); ?></h2>
+                            <div class="meliconnect-columns">
+                                <div class="meliconnect-column meliconnect-is-6">
+							        <h2><?php esc_html_e( 'Woocommerce Products', 'meliconnect' ); ?></h2>
+                                </div>
+                                
+                                <div class="meliconnect-column meliconnect-is-2">
+									<button 
+										type="button"
+										id="meliconnect-fill-products-button"
+										class="meliconnect-button meliconnect-is-primary"
+									>
+										<span class="meliconnect-icon meliconnect-is-small">
+											<i class="fas fa-sync-alt"></i>
+										</span>
+										<span> <?php esc_html_e( 'Sync Export Table', 'meliconnect' ); ?> </span>
+									</button>
 
+								</div>
+                            </div>
 							<div class="alignleft actions meliconnect-mt-4">
 								<!-- Filtros -->
 								<form method="get">
@@ -225,6 +242,7 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 
 									</div>
 								</form>
+
 								<form id="meliconnect-export-bulk-actions-form" method="post">
 									<input type="hidden" name="meli-listings-ids-checked" id="meli-listings-ids-checked" value="">
 									<div class="actions-bulk mb-4">
@@ -257,6 +275,8 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 										</div>
 									</div>
 								</form>
+
+								
 							</div>
 
 

@@ -218,7 +218,8 @@ class SettingController implements ControllerInterface {
 		$import_images         = isset( $_POST['meliconnect_import_images'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_images'] ) ) : '';
 		$import_sku            = isset( $_POST['meliconnect_import_sku'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_sku'] ) ) : '';
 		$import_categories     = isset( $_POST['meliconnect_import_categories'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_categories'] ) ) : '';
-		$import_attributes     = isset( $_POST['meliconnect_import_product_attributes'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_product_attributes'] ) ) : '';
+		$import_max_categories_level = isset( $_POST['meliconnect_max_category_level'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_max_category_level'] ) ) : '';
+        $import_attributes     = isset( $_POST['meliconnect_import_product_attributes'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_product_attributes'] ) ) : '';
 		$import_ml_status      = isset( $_POST['meliconnect_import_ml_status'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_ml_status'] ) ) : '';
 		$import_variations     = isset( $_POST['meliconnect_import_variations'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_variations'] ) ) : '';
 		$import_variations_as  = isset( $_POST['meliconnect_import_variations_as'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_variations_as'] ) ) : '';
@@ -242,6 +243,7 @@ class SettingController implements ControllerInterface {
 		update_option( 'meliconnect_import_images', $import_images );
 		update_option( 'meliconnect_import_sku', $import_sku );
 		update_option( 'meliconnect_import_categories', $import_categories );
+        update_option( 'meliconnect_max_category_level', $import_max_categories_level );
 		update_option( 'meliconnect_import_product_attributes', $import_attributes );
 		update_option( 'meliconnect_import_ml_status', $import_ml_status );
 		update_option( 'meliconnect_import_variations', $import_variations );

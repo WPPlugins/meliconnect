@@ -24,8 +24,13 @@ class ExportProductsTable extends \WP_List_Table {
 			)
 		);
 
-		// Check if table is empty and fill it with WooCommerce products if needed
-		$this->maybe_fill_products_table();
+        /* if ( get_option( 'meliconnect_products_filled' ) !== '1' ) {
+
+            $this->maybe_fill_products_table();
+
+            update_option( 'meliconnect_products_filled', '1' );
+        } */
+
 	}
 
 	// Define the columns to display in the table
@@ -347,18 +352,30 @@ class ExportProductsTable extends \WP_List_Table {
 	}
 
 	// Custom methods
-	private function maybe_fill_products_table() {
-		/*
-		$products_to_export_count = ProductToExport::count_products_to_export();
+	/* public function maybe_fill_products_table() {
+		check_ajax_referer('meliconnect_export','nonce');
 
+        $offset = intval($_POST['offset'] ?? 0);
+        $limit  = 500;
 
-		if ($products_to_export_count == 0) { */
+        $products = Helper::get_woo_active_products($limit,$offset);
 
-		$woo_active_products = Helper::get_woo_active_products();
+        if(empty($products)){
 
-		ProductToExport::fill_products_table( $woo_active_products );
-		/* } */
-	}
+            update_option('meliconnect_products_filled','1');
+
+            wp_send_json_success([
+                'finished'=>true
+            ]);
+        }
+
+        ProductToExport::fill_products_table($products);
+
+        wp_send_json_success([
+            'finished'=>false,
+            'next_offset'=>$offset + $limit
+        ]);
+	} */
 
 	private static function build_filters_query() {
 		global $wpdb;

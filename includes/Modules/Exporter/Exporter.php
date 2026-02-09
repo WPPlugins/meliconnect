@@ -41,7 +41,7 @@ class Exporter implements ModuleInterface {
 	}
 
 	public function registerModuleScripts( $hook ) {
-		wp_register_script( 'meliconnect-exporter-js', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Js/meliconnect-exporter.js', array( 'jquery' ), '1.0.0', true );
+		wp_register_script( 'meliconnect-exporter-js', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Js/meliconnect-exporter.js', array( 'jquery' ), '1.2.0', true );
 
 		HelperJSTranslations::localizeScript( 'meliconnect-exporter-js' );
 		wp_enqueue_script( 'meliconnect-exporter-js' );

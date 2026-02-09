@@ -47,6 +47,8 @@ class AjaxManager {
 		add_action( 'wp_ajax_meliconnect_cancel_custom_export', array( ExportController::class, 'handleCancelCustomExport' ) );// cancel_custom_export_nonce
 		add_action( 'wp_ajax_meliconnect_desvinculate_listing', array( ExportController::class, 'handleDesvinculateListing' ) );// desvinculate_product_nonce
 		add_action( 'wp_ajax_meliconnect_clean_custom_export_process', array( ExportController::class, 'handleCleanCustomExportProcess' ) );// clean_custom_export_nonce
+        /* add_action( 'wp_ajax_meliconnect_fill_products', array( ExportController::class, 'handleFillExportProductsTable' )); */
+        add_action( 'wp_ajax_meliconnect_fill_products_step', array( ExportController::class, 'handleFillProductsStep' ));
 
 		/* Product Edit Ajax */
 		add_action( 'wp_ajax_meliconnect_load_meli_categories', array( Helper::class, 'handleLoadMeliCategories' ) ); // meliconnect_load_meli_categories_nonce

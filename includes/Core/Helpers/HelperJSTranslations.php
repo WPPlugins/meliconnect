@@ -81,6 +81,22 @@ class HelperJSTranslations {
 
             'meliconnect_notifications_nonce'                => wp_create_nonce( 'meliconnect_notifications_nonce' ),
 
+            'fill_products_nonce' => wp_create_nonce('fill_products_nonce'),
+
+            // Massive export fill table button
+            'sync_products_title' => __('Sync products?', 'meliconnect'),
+            'sync_products_text'  => __('This will update the products table.', 'meliconnect'),
+
+            'processing' => __('Processing...', 'meliconnect'),
+            'please_wait' => __('Please wait...', 'meliconnect'),
+
+            'success' => __('Success', 'meliconnect'),
+            'error'   => __('Error', 'meliconnect'),
+
+            'products_synced' => __('Products synchronized successfully', 'meliconnect'),
+
+            'confirm' => __('Confirm', 'meliconnect'),
+            'cancel'  => __('Cancel', 'meliconnect'),
 		);
 	}
 

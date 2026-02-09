@@ -73,6 +73,34 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 									<?php self::print_setting_select( 'meliconnect_import_categories', esc_html__( 'Categories', 'meliconnect' ), $import_data['meliconnect_import_categories'] ); ?>
 
+                                    <div class="meliconnect-columns meliconnect-mt-3">
+                                        <div class="meliconnect-column meliconnect-is-4">
+                                            <label class="meliconnect-label" for="meliconnect_max_category_level">
+                                                <?php esc_html_e( 'Max Category Depth', 'meliconnect' ); ?>
+                                            </label>
+                                        </div>
+
+                                        <div class="meliconnect-column meliconnect-is-8">
+                                            <div class="meliconnect-field">
+                                                <div class="meliconnect-control">
+                                                    <input
+                                                        type="number"
+                                                        min="1"
+                                                        max="10"
+                                                        name="meliconnect_max_category_level"
+                                                        id="meliconnect_max_category_level"
+                                                        class="meliconnect-input"
+                                                        value="<?php echo esc_attr( get_option( 'meliconnect_max_category_level', 2 ) ); ?>"
+                                                    >
+
+                                                    <p class="meliconnect-help">
+                                                        <?php esc_html_e( 'Limit how many category levels are created from MercadoLibre (default: 2).', 'meliconnect' ); ?>
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
 									<?php self::print_setting_select( 'meliconnect_import_product_attributes', esc_html__( 'Product Attributes', 'meliconnect' ), $import_data['meliconnect_import_product_attributes'] ); ?>
 
 									<?php self::print_setting_select( 'meliconnect_import_ml_status', esc_html__( 'MercadoLibre Status', 'meliconnect' ), $import_data['meliconnect_import_ml_status'] ); ?>

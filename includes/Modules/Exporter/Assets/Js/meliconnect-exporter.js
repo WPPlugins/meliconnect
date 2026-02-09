@@ -1,16 +1,152 @@
 jQuery(document).ready(function ($) {
 
+    let offset = 0;
+    let running = false;
+
+    $('#meliconnect-fill-products-button').on('click', function (e) {
+
+        e.preventDefault();
+
+        if (running) return;
+
+        MeliconSwal.fire({
+
+            icon: 'question',
+            title: meliconnect_translations.sync_products_title,
+            text: meliconnect_translations.sync_products_text,
+
+            showCancelButton: true,
+
+            confirmButtonText: meliconnect_translations.confirm,
+            cancelButtonText: meliconnect_translations.cancel,
+
+            customClass: {
+                confirmButton: 'meliconnect-button meliconnect-is-primary',
+                cancelButton: 'meliconnect-button meliconnect-is-secondary'
+            }
+
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+
+            running = true;
+            offset = 0;
+
+            openProgressModal();
+            startFill();
+        });
+
+    });
+
+    function openProgressModal() {
+
+        MeliconSwal.fire({
+            title: meliconnect_translations.processing,
+            html: `
+                <div style="margin-top:15px">
+                    <progress id="meliconnect-progress-bar" value="0" max="100" style="width:100%"></progress>
+                    <p id="meliconnect-progress-text">0%</p>
+                </div>
+            `,
+            allowOutsideClick: false,
+            showConfirmButton: false
+        });
+
+    }
+
+    function startFill() {
+
+        $.ajax({
+
+            url: meliconnect_translations.admin_ajax_url,
+            type: 'POST',
+
+            data: {
+                action: 'meliconnect_fill_products_step',
+                offset: offset,
+                nonce: meliconnect_translations.fill_products_nonce
+            },
+
+            success: function (res) {
+
+                if (!res.success) {
+
+                    running = false;
+
+                    MeliconSwal.fire({
+                        icon: 'error',
+                        title: meliconnect_translations.error,
+                        text: res.data || 'Error'
+                    });
+
+                    return;
+                }
+
+                // Actualizar progreso
+                if (res.data.progress !== undefined) {
+
+                    $('#meliconnect-progress-bar')
+                        .val(res.data.progress);
+
+                    $('#meliconnect-progress-text')
+                        .text(res.data.progress + '%');
+                }
+
+
+                // Finalizó
+                if (res.data.finished) {
+
+                    running = false;
+
+                    $('#meliconnect-progress-bar').val(100);
+                    $('#meliconnect-progress-text').text('100%');
+
+                    MeliconSwal.fire({
+                        icon: 'success',
+                        title: meliconnect_translations.success,
+                        text: meliconnect_translations.products_synced
+                    }).then((result) => {
+
+                        if (result.isConfirmed) {
+                            location.reload(); 
+                        }
+
+                    });;
+
+                    return;
+                }
+
+                // Siguiente batch
+                offset = res.data.next_offset;
+
+                startFill();
+            },
+
+            error: function () {
+
+                running = false;
+
+                MeliconSwal.fire({
+                    icon: 'error',
+                    title: meliconnect_translations.error,
+                    text: 'AJAX error'
+                });
+            }
+
+        });
+
+    }
+
     $('#meliconnect-export-bulk-actions-form').on('submit', function (e) {
         e.preventDefault();
-    
+
         // Obtener los IDs seleccionados desde localStorage
         let selectedIds = localStorage.getItem('selected-export-listing-ids');
-    
+
         // Asegurarse de que haya IDs seleccionados
         if (selectedIds) {
-    
+
             let selectedAction = $('#action-to-do').val();
-    
+
             if (selectedAction === '-1') {
                 // Alerta de SweetAlert para acción inválida
                 MeliconSwal.fire({
@@ -68,7 +204,7 @@ jQuery(document).ready(function ($) {
                     }
                 });
             }
-    
+
         } else {
             // Mostrar una alerta si no hay IDs seleccionados
             MeliconSwal.fire({
@@ -78,7 +214,7 @@ jQuery(document).ready(function ($) {
             });
         }
     });
-    
+
     /* START functions to select items table */
     const storageKey = 'selected-export-listing-ids'; // Clave para localStorage
 
@@ -294,7 +430,7 @@ jQuery(document).ready(function ($) {
             preConfirm: function () {
                 // Función para copiar el JSON al portapapeles
                 var jsonContent = $('.meliconnect-copy-json-sent-unformated').html();
-    
+
                 var $temp = $("<div>");
                 $("body").append($temp);
                 $temp.attr("contenteditable", true)
@@ -405,7 +541,7 @@ jQuery(document).ready(function ($) {
                 });
             }
         });
-        
+
     });
 
     $('#meliconnect-strat-new-export').on('click', function (e) {
