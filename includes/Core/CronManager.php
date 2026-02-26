@@ -105,7 +105,7 @@ class CronManager {
 		if ( wp_doing_cron() ) {
 			add_action( $this->import_hook, array( $this, 'processImportTasks' ) );
 			add_action( $this->export_hook, array( $this, 'processExportTasks' ) );
-			add_action( $this->sync_hook, array( $this, 'processSyncTasks' ) );
+			//add_action( $this->sync_hook, array( $this, 'processSyncTasks' ) );
 			add_action( $this->import_custom_hook, array( $this, 'processUserCustomImport' ) );
 			add_action( $this->export_custom_hook, array( $this, 'processUserCustomExport' ) );
 			add_action( $this->notifications_hook, array( $this, 'processNotificationsSync' ) );

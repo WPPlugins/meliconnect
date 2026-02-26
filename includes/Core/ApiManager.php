@@ -60,12 +60,14 @@ class ApiManager {
     {
         $meli_listing_id = sanitize_text_field( $request->get_param( 'meli_listing_id' ) );
         $seller_id  = sanitize_text_field( $request->get_param( 'seller_id' ) );
+        $topic      = sanitize_text_field( $request->get_param( 'topic' ) );
 
         Helper::logData(
             sprintf(
-                'Sync product request: listing=%s seller=%s',
+                'Sync product callback received: listing=%s seller=%s topic=%s',
                 $meli_listing_id,
-                $seller_id
+                $seller_id,
+                $topic
             ),
             'sync_product_callback'
         );
@@ -77,6 +79,85 @@ class ApiManager {
                 [ 'status' => 400 ]
             );
         }
+
+        $productTopics = [
+            'items',
+            'items_prices',
+            'prices',
+            'user-products-families',
+        ];
+
+        $isOrderTopic   = $topic === 'orders_v2';
+        $isProductTopic = in_array( $topic, $productTopics, true );
+
+        if ( ! $isOrderTopic && ! $isProductTopic ) {
+            Helper::logData(
+                'Sync skipped: unsupported topic ' . $topic,
+                'sync_product_callback'
+            );
+
+            return rest_ensure_response([
+                'success' => true,
+                'skipped' => true,
+                'reason'  => 'unsupported_topic',
+            ]);
+        }
+
+
+        $syncOptions = Helper::getMeliconnectOptions( 'sync' );
+
+        $autoSyncEnabled = ( $syncOptions['meliconnect_sync_enable_auto_sync'] ?? 'false' ) === 'true';
+
+        if ( ! $autoSyncEnabled ) {
+            Helper::logData(
+                sprintf(
+                    'Sync skipped by settings: topic=%s auto=%s',
+                    $topic,
+                    $autoSyncEnabled ? 'true' : 'false'
+                ),
+                'sync_product_callback'
+            );
+
+            return rest_ensure_response([
+                'success' => true,
+                'skipped' => true,
+                'reason'  => 'auto_sync_disabled',
+            ]);
+        }
+
+        if ( $isOrderTopic ) {
+            $syncOrders = ( $syncOptions['meliconnect_sync_on_orders'] ?? 'false' ) === 'true';
+
+            if ( ! $syncOrders ) {
+                Helper::logData( 'Sync skipped by settings: topic=orders_v2', 'sync_product_callback' );
+                
+                return rest_ensure_response([
+                    'success' => true,
+                    'skipped' => true,
+                    'reason'  => 'order_sync_disabled',
+                ]);
+            }
+        }
+
+        if ( $isProductTopic ) {
+            $syncProducts = ( $syncOptions['meliconnect_sync_on_product_changes'] ?? 'false' ) === 'true';
+
+            if ( ! $syncProducts ) {
+
+                Helper::logData(
+                    'Sync skipped by settings: topic=' . $topic,
+                    'sync_product_callback'
+                );
+                
+                return rest_ensure_response([
+                    'success' => true,
+                    'skipped' => true,
+                    'reason'  => 'product_sync_disabled',
+                ]);
+            }
+        }
+
+
 
         try {
 

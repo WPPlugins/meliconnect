@@ -276,68 +276,68 @@ class SettingController implements ControllerInterface {
 	}
 
 
-	public static function handleSaveSyncSettings() {
-		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'ajax_settings_nonce' ) ) {
-			wp_send_json_error( array( 'message' => 'Nonce verification failed.' ) );
-			wp_die();
-		}
+    public static function handleSaveSyncSettings() {
 
-		// Verifica permisos
-		if ( ! current_user_can( 'meliconnect_manage_plugin' ) ) {
-			wp_send_json_error( esc_html__( 'You do not have permission to perform this action', 'meliconnect' ) );
-			return;
-		}
+        // Nonce
+        if (
+            ! isset( $_POST['nonce'] ) ||
+            ! wp_verify_nonce(
+                sanitize_text_field( wp_unslash( $_POST['nonce'] ) ),
+                'ajax_settings_nonce'
+            )
+        ) {
+            wp_send_json_error( array( 'message' => 'Nonce verification failed.' ) );
+            wp_die();
+        }
 
-		$data = array();
+        // Permisos
+        if ( ! current_user_can( 'meliconnect_manage_plugin' ) ) {
+            wp_send_json_error(
+                esc_html__( 'You do not have permission to perform this action', 'meliconnect' )
+            );
+            wp_die();
+        }
 
-		// Cron status: solo "active" o "inactive"
-		$allowed_status                       = array( 'active', 'inactive' );
-		$data['meliconnect_sync_cron_status'] = ( isset( $_POST['meliconnect_sync_cron_status'] ) && in_array( $_POST['meliconnect_sync_cron_status'], $allowed_status, true ) )
-		? sanitize_text_field( wp_unslash( $_POST['meliconnect_sync_cron_status'] ) )
-		: 'inactive';
+        $data = array();
 
-		// Items batch: número entero
-		$data['meliconnect_sync_cron_items_batch'] = isset( $_POST['meliconnect_sync_cron_items_batch'] )
-		? intval( $_POST['meliconnect_sync_cron_items_batch'] )
-		: 10;
+        /**
+         * Automatic sync master switch
+         */
+        $data['meliconnect_sync_enable_auto_sync'] =
+            ( isset( $_POST['meliconnect_sync_enable_auto_sync'] ) && 'true' === $_POST['meliconnect_sync_enable_auto_sync'] )
+                ? 'true'
+                : 'false';
 
-		// Frecuencia: número entero (mínimo 1)
-		$data['meliconnect_sync_cron_frecuency_minutes'] = isset( $_POST['meliconnect_sync_cron_frecuency_minutes'] )
-		? max( 1, intval( $_POST['meliconnect_sync_cron_frecuency_minutes'] ) )
-		: 10;
+        /**
+         * Process order callbacks
+         */
+        $data['meliconnect_sync_on_orders'] =
+            ( isset( $_POST['meliconnect_sync_on_orders'] ) && 'true' === $_POST['meliconnect_sync_on_orders'] )
+                ? 'true'
+                : 'false';
 
-		// Método: solo "WordPress" o "custom"
-		$allowed_methods                      = array( 'wordpress', 'custom' );
-		$data['meliconnect_sync_cron_method'] = ( isset( $_POST['meliconnect_sync_cron_method'] ) && in_array( $_POST['meliconnect_sync_cron_method'], $allowed_methods, true ) )
-		? sanitize_text_field( wp_unslash( $_POST['meliconnect_sync_cron_method'] ) )
-		: 'WordPress';
+        /**
+         * Process product change callbacks
+         */
+        $data['meliconnect_sync_on_product_changes'] =
+            ( isset( $_POST['meliconnect_sync_on_product_changes'] ) && 'true' === $_POST['meliconnect_sync_on_product_changes'] )
+                ? 'true'
+                : 'false';
 
-		// Checkboxes individuales (se guardan como "true"/"false")
-		$checkboxes = array(
-			'meliconnect_sync_stock_woo_to_meli',
-			'meliconnect_sync_price_woo_to_meli',
-			'meliconnect_sync_status_woo_to_meli',
-			'meliconnect_sync_stock_meli_to_woo',
-			'meliconnect_sync_price_meli_to_woo',
-			'meliconnect_sync_variations_price_meli_to_woo',
-		);
+        /**
+         * Guardar opciones
+         */
+        foreach ( $data as $key => $value ) {
+            update_option( $key, $value );
+        }
 
-		foreach ( $checkboxes as $cb ) {
-			$data[ $cb ] = ( isset( $_POST[ $cb ] ) && 'true' === $_POST[ $cb ] ) ? 'true' : 'false';
-		}
-
-		// Guardar en opciones (ejemplo)
-		foreach ( $data as $key => $value ) {
-			update_option( $key, $value );
-		}
-
-		wp_send_json_success(
-			array(
-				'message' => __( 'Sync settings saved successfully.', 'meliconnect' ),
-				'data'    => $data,
-			)
-		);
-	}
+        wp_send_json_success(
+            array(
+                'message' => esc_html__( 'Sync settings saved successfully.', 'meliconnect' ),
+                'data'    => $data,
+            )
+        );
+    }
 
 
 

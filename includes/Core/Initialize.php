@@ -140,16 +140,18 @@ class Initialize {
 			'meliconnect_import_by_sku'                  => false,
 			'meliconnect_import_attrs'                   => false,
 
+            /* OLD to delete */
 			'meliconnect_sync_cron_status'               => 'deactive',
 			'meliconnect_sync_cron_items_batch'          => 10,
 			'meliconnect_sync_cron_frecuency_minutes'    => 10,
 			'meliconnect_sync_cron_method'               => 'wordpress',
-			'meliconnect_sync_stock_woo_to_meli'         => false,
-			'meliconnect_sync_price_woo_to_meli'         => false,
-			'meliconnect_sync_status_woo_to_meli'        => false,
-			'meliconnect_sync_stock_meli_to_woo'         => false,
-			'meliconnect_sync_price_meli_to_woo'         => false,
-			'meliconnect_sync_variations_price_meli_to_woo' => false,
+
+
+            'meliconnect_sync_enable_auto_sync'          => 'true',
+            'meliconnect_sync_on_orders'                 => 'true',
+            'meliconnect_sync_on_product_changes'        => 'true',
+
+
 		);
 
 		foreach ( $options as $key => $default_value ) {

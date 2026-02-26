@@ -135,39 +135,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<div class="meliconnect-control">
 									<div class="meliconnect-select meliconnect-is-fullwidth">
 										<select name="meliconnect_general_sync_method" id="meliconnect_general_sync_method">
-											<option value="wordpress" <?php selected( $general_data['meliconnect_general_sync_method'], 'WordPress' ); ?>><?php esc_html_e( 'WordPress', 'meliconnect' ); ?></option>
-											<option value="custom" <?php selected( $general_data['meliconnect_general_sync_method'], 'custom' ); ?>><?php esc_html_e( 'Custom', 'meliconnect' ); ?></option>
+											<option value="wordpress" selected><?php esc_html_e( 'WordPress Cron', 'meliconnect' ); ?></option>
 										</select>
 									</div>
 								</div>
 							</div>
 						</div>
 					</div>
+                    
+                    
 				</div>
 			</div>
-			<div class="meliconnect-columns meliconnect-mt-4">
-				<div class="meliconnect-column meliconnect-is-9">
-					<div class="meliconnect-content">
-						<?php
-						// Detectar HTTPS correctamente
-						$https  = isset( $_SERVER['HTTPS'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTPS'] ) ) : '';
-						$scheme = ( ! empty( $https ) && strtolower( $https ) !== 'off' ) ? 'https' : 'http';
-
-						// Obtener el nombre del host (sanitizado)
-						$host = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
-
-						// Construir la URL base
-						$sync_url = $scheme . '://' . $host;
-						?>
-						<strong><?php esc_html_e( 'External automatic synchronization URL (custom):', 'meliconnect' ); ?></strong>
-						<code><?php echo esc_url( $sync_url ); ?>/wp-json/meliconnect/v1/cronexternal/export-import</code>
-					</div>
-				</div>
-				<div class="meliconnect-column meliconnect-is-3">
-					<div class="meliconnect-field meliconnect-is-grouped meliconnect-is-grouped-right">
-					</div>
-				</div>
-			</div>
+            <p class="">
+                <?php esc_html_e(
+                    'WordPress Cron runs only when the website receives visits. For frequent or critical synchronizations, consider disabling WordPress Cron and running it from the server using a system cron job.',
+                    'meliconnect'
+                ); ?>
+            </p>
 		</div>
 	</section>
 

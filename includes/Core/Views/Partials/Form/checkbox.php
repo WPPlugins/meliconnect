@@ -31,7 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<div class="meliconnect-columns">
 		<div class="meliconnect-column meliconnect-is-1"></div>
 		<div class="meliconnect-column meliconnect-is-11 pl-5">
-			<p class="help" style="min-height: 120px"><?php echo esc_html( $helpText ); ?></p>
+			<p class="help" style="min-height: 20px"><?php echo esc_html( $helpText ); ?></p>
 		</div>
 	</div>
 <?php endif; ?>
