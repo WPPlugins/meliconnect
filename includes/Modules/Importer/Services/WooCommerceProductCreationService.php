@@ -25,7 +25,7 @@ class WooCommerceProductCreationService {
 		foreach ( $productsData as $product_data ) {
 			Helper::logData( '-------------- START Processing product: ' . $product_data['title'] . '---------------- ', 'custom-import' );
 
-			// Helper::logData('Received data: ' . wp_json_encode($product_data), 'custom-import');
+			//Helper::logData('Received data: ' . wp_json_encode($product_data), 'custom-import');
 
 			if ( isset( $product_data['woo_product_id'] ) && $product_data['action'] === 'update' ) {
 				$woo_product = wc_get_product( $product_data['woo_product_id'] );
@@ -97,7 +97,7 @@ class WooCommerceProductCreationService {
 				$this->createProductVariations( $woo_product->get_id(), $product_data['variations'] );
 			}
 
-			// Crear postmetas si es necesario
+			// Crear postmetas si es necesario. Creates postmetas as meliconnect_meli_listing_id, meliconnect_meli_seller_id, meliconnect_meli_permalink when import
 			if ( isset( $product_data['extra_data']['postmetas'] ) ) {
 				$this->createPostmetas( $woo_product->get_id(), $product_data['extra_data']['postmetas'] );
 			}
@@ -130,7 +130,7 @@ class WooCommerceProductCreationService {
 		if ( isset( $product_data['sku'] ) && $product_data['sku'] !== false ) {
 			// Verificar si el SKU ya existe
 			$existing_product_id = Helper::get_active_product_id_by_sku( $product_data['sku'] );
-            if ( $sku ) {
+            if ( $product_data['sku'] ) {
                 update_post_meta(
                     $woo_product->get_id(),
                     '_meliconnect_sku',
@@ -385,12 +385,117 @@ class WooCommerceProductCreationService {
 			// Guardar variación
 			$variation->save();
 
-			// Guardar el variation_id como postmeta
-			update_post_meta( $variation->get_id(), 'meliconnect_meli_asoc_variation_id', $variation_id );
+            $variation_post_id = $variation->get_id();
+
+			
+
+            // Always saves 
+			update_post_meta( $variation_post_id, 'meliconnect_meli_asoc_variation_id', $variation_id );
+
+            if ( ! empty( $variation_data['user_product_id'] ) ) {
+
+                update_post_meta(
+                    $variation_post_id,
+                    'meliconnect_meli_user_product_id',
+                    $variation_data['user_product_id']
+                );
+            } 
+
+            if ( ! empty( $variation_data['permalink'] ) ) {
+
+                update_post_meta(
+                    $variation_post_id,
+                    'meliconnect_meli_permalink',
+                    $variation_data['permalink']
+                );
+            }
+
+            if ( ! empty( $variation_data['status'] ) ) {
+
+                update_post_meta(
+                    $variation_post_id,
+                    'meliconnect_meli_status',
+                    $variation_data['status']
+                );
+            }
+
+            if ( ! empty( $variation_data['family_id'] ) ) {
+
+                update_post_meta(
+                    $variation_post_id,
+                    'meliconnect_meli_family_id',
+                    $variation_data['family_id']
+                );
+            }
+
+            // Assign variation image if exists
+            if ( ! empty( $variation_data['pictures'] ) ) {
+                $this->assignVariationImage( $variation, $variation_data['pictures'] );
+            }
 
 			$this->setNonVariableAttributes( $variation, $variation_data['non_variable_attrs'] );
 		}
 	}
+
+    private function assignVariationImage( $variation, $pictures ) {
+
+        if ( empty( $pictures ) ) {
+            return;
+        }
+
+        $image_data = $pictures[0]; // primera imagen
+
+        if ( empty( $image_data['id'] ) ) {
+            return;
+        }
+
+        $image_id = $image_data['id'];
+
+        // buscar si ya existe en la librería
+        $attachment_id = $this->attachment_exists_by_meta(
+            'meliconnect_meli_image_id',
+            $image_id
+        );
+
+        if ( ! $attachment_id ) {
+
+            $image_url = $image_data['secure_url'] ?? $image_data['url'] ?? null;
+
+            if ( ! $image_url ) {
+                return;
+            }
+
+            $attachment_id = $this->upload_image_to_media_library( $image_url );
+
+            if ( ! $attachment_id ) {
+                return;
+            }
+
+            update_post_meta(
+                $attachment_id,
+                'meliconnect_meli_image_id',
+                $image_id
+            );
+
+            update_post_meta(
+                $attachment_id,
+                'meliconnect_meli_image_url',
+                $image_url
+            );
+        }
+
+        if ( $attachment_id ) {
+
+            $variation->set_image_id( $attachment_id );
+            $variation->save();
+
+            Helper::logData(
+                'Variation image assigned: ' . $attachment_id .
+                ' to variation ' . $variation->get_id(),
+                'custom-import'
+            );
+        }
+    }
 
 	private function setNonVariableAttributes( $variation, $non_variable_attrs ) {
 		$sku               = '';

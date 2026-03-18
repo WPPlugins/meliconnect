@@ -129,7 +129,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								</div>
 							</div>
 						</div>
-						<div class="meliconnect-column meliconnect-is-3">
+						<div class="meliconnect-column meliconnect-is-3 meliconnect-is-hidden">
 							<div class="meliconnect-field">
 								<label class="meliconnect-label" for="meliconnect_general_sync_method"><?php esc_html_e( 'Method', 'meliconnect' ); ?></label>
 								<div class="meliconnect-control">
@@ -148,7 +148,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 			</div>
             <p class="">
                 <?php esc_html_e(
-                    'WordPress Cron runs only when the website receives visits. For frequent or critical synchronizations, consider disabling WordPress Cron and running it from the server using a system cron job.',
+                    'WordPress Cron runs only when the website receives visits.',
+                    'meliconnect'
+                ); ?>
+            </p>
+            <p class="">
+                <?php esc_html_e(
+                    'For frequent or critical synchronizations, consider disabling WordPress Cron and running it from the server using a system cron job.',
                     'meliconnect'
                 ); ?>
             </p>

@@ -31,44 +31,49 @@ class UserListingsTable extends \WP_List_Table {
 
 
 	public static function get_user_listings( $per_page, $page_number, $filters = array(), $orderby = 'meli_listing_title', $order = 'asc' ) {
-		global $wpdb;
 
-		// Nombre de tabla seguro
-		$table_name = esc_sql( $wpdb->prefix . 'meliconnect_user_listings_to_import' );
+        global $wpdb;
 
-		// Validar columnas permitidas para ORDER BY
-		$allowed_columns = array( 'meli_listing_title', 'price', 'created_at' ); // ajustar según tus columnas
-		if ( ! in_array( $orderby, $allowed_columns, true ) ) {
-			$orderby = 'meli_listing_title';
-		}
+        $table_name = esc_sql( $wpdb->prefix . 'meliconnect_user_listings_to_import' );
 
-		// Validar orden
-		$order = strtoupper( $order );
-		if ( ! in_array( $order, array( 'ASC', 'DESC' ), true ) ) {
-			$order = 'ASC';
-		}
+        $allowed_columns = array( 'meli_listing_title', 'price', 'created_at' );
 
-		// Construir cláusulas WHERE y parámetros
-		list( $where_sql, $query_params ) = self::build_filters_query( $filters );
+        if ( ! in_array( $orderby, $allowed_columns, true ) ) {
+            $orderby = 'meli_listing_title';
+        }
 
-		$offset = ( $page_number - 1 ) * $per_page;
+        $order = strtoupper( $order );
 
-		// Añadir parámetros de paginación
-		$query_params[] = $per_page;
-		$query_params[] = $offset;
+        if ( ! in_array( $order, array( 'ASC', 'DESC' ), true ) ) {
+            $order = 'ASC';
+        }
 
-		// Preparar SQL
-		$sql = "SELECT * FROM {$table_name} {$where_sql} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d";
+        list( $where_sql, $query_params ) = self::build_filters_query( $filters );
 
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.NotPrepared	
-		$results = $wpdb->get_results(
-			$wpdb->prepare( $sql, ...$query_params ),
-			ARRAY_A
-		);
-        // phpcs:enable
+        if ( empty( $where_sql ) ) {
+            $where_sql = "WHERE (meli_family_is_parent = 1 OR meli_family_is_parent IS NULL)";
+        } else {
+            $where_sql .= " AND (meli_family_is_parent = 1 OR meli_family_is_parent IS NULL)";
+        }
 
-		return $results;
-	}
+        $offset = ( $page_number - 1 ) * $per_page;
+
+        $query_params[] = $per_page;
+        $query_params[] = $offset;
+
+        $sql = "
+            SELECT *
+            FROM {$table_name}
+            {$where_sql}
+            ORDER BY {$orderby} {$order}
+            LIMIT %d OFFSET %d
+        ";
+
+        return $wpdb->get_results(
+            $wpdb->prepare( $sql, ...$query_params ),
+            ARRAY_A
+        );
+    }
 
 	private static function build_filters_query( $filters ) {
 		global $wpdb;
@@ -139,24 +144,32 @@ class UserListingsTable extends \WP_List_Table {
 
 
 	public static function record_count( $filters = array() ) {
-		global $wpdb;
+        global $wpdb;
 
-		// Nombre de la tabla seguro
-		$table_name = esc_sql( $wpdb->prefix . 'meliconnect_user_listings_to_import' );
+        // Nombre de la tabla seguro
+        $table_name = esc_sql( $wpdb->prefix . 'meliconnect_user_listings_to_import' );
 
-		// Construir cláusulas WHERE y parámetros
-		list( $where_sql, $query_params ) = self::build_filters_query( $filters );
+        // Construir cláusulas WHERE y parámetros
+        list( $where_sql, $query_params ) = self::build_filters_query( $filters );
 
-		$sql = "SELECT COUNT(*) FROM {$table_name} {$where_sql}";
+        $sql = "
+        SELECT COUNT(*)
+        FROM {$table_name}
+        {$where_sql}
+        AND (
+            meli_family_is_parent = 1
+            OR meli_family_id IS NULL
+        )
+        ";
 
-	    // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.NotPrepared
-		if ( ! empty( $query_params ) ) {
-			return (int) $wpdb->get_var( $wpdb->prepare( $sql, ...$query_params ) );
-		}
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.NotPrepared
+        if ( ! empty( $query_params ) ) {
+            return (int) $wpdb->get_var( $wpdb->prepare( $sql, ...$query_params ) );
+        }
 
-		return (int) $wpdb->get_var( $sql );
-	    // phpcs:enable
-	}
+        return (int) $wpdb->get_var( $sql );
+        // phpcs:enable
+    }
 
 	public function no_items() {
 		esc_html_e( 'No user listings available.', 'meliconnect' );
@@ -171,17 +184,31 @@ class UserListingsTable extends \WP_List_Table {
 	}
 
 	public function column_meli_listing_title( $item ) {
-		$title     = '<strong>' . $item['meli_listing_title'] . '</strong>';
-		$response  = json_decode( $item['meli_response'], true );
-		$permalink = isset( $response['permalink'] ) ? $response['permalink'] : '#';
 
-		$actions = array(
-			'view' => sprintf( '<a href="%s" target="_blank">View</a>', esc_url( $permalink ) ),
+        $title = '<strong>' . esc_html( $item['meli_listing_title'] ) . '</strong>';
 
-		);
+        $response  = json_decode( $item['meli_response'], true );
+        $permalink = isset( $response['permalink'] ) ? $response['permalink'] : '#';
 
-		return $title . $this->row_actions( $actions );
-	}
+        // Mostrar info de variaciones
+        if ( ! empty( $item['family_size'] ) && $item['family_size'] > 1 ) {
+
+            $title .= '<p>' . Helper::meliconnectPrintTag(
+                $item['family_size'] . ' Variations',
+                'meliconnect-is-info'
+            ) . '</p>';
+        }
+
+        $actions = array(
+            'view' => sprintf(
+                '<a href="%s" target="_blank">%s</a>',
+                esc_url( $permalink ),
+                esc_html__( 'View', 'meliconnect' )
+            ),
+        );
+
+        return $title . $this->row_actions( $actions );
+    }
 
 	public function column_has_product_vinculation( $item ) {
 		$text = $item['vinculated_product_id']
@@ -254,6 +281,8 @@ class UserListingsTable extends \WP_List_Table {
 
 
 	public function column_meli_listing_id( $item ) {
+
+
 		// Decodificar la respuesta JSON de MercadoLibre
 		$meli_response = ! empty( $item['meli_response'] ) ? json_decode( $item['meli_response'], true ) : array();
 
@@ -273,7 +302,7 @@ class UserListingsTable extends \WP_List_Table {
 			<br>
 			<strong><?php esc_html_e( 'Product Type', 'meliconnect' ); ?>:</strong>
 			<span class="meliconnect-color-text <?php echo esc_attr( $product_type_class ); ?>"> <?php echo isset( $item['meli_product_type'] ) ? esc_html( $item['meli_product_type'] ) : ''; ?></span>
-			<strong><?php esc_html_e( 'Listing Type', 'meliconnect' ); ?>:</strong> <?php echo isset( $meli_response['listing_type_id'] ) ? esc_html( $meli_response['listing_type_id'] ) : ''; ?>
+			
 		</div>
 
 		<!-- Segunda Columna -->
@@ -281,7 +310,13 @@ class UserListingsTable extends \WP_List_Table {
 			<strong><?php esc_html_e( 'Price', 'meliconnect' ); ?>:</strong> <?php echo isset( $meli_response['price'] ) ? esc_html( $meli_response['price'] ) : ''; ?><br>
 			<strong><?php esc_html_e( 'Sold Quantity', 'meliconnect' ); ?>:</strong> <?php echo isset( $meli_response['sold_quantity'] ) ? esc_html( $meli_response['sold_quantity'] ) : ''; ?><br>
 			<strong><?php esc_html_e( 'Available Quantity', 'meliconnect' ); ?>:</strong> <?php echo isset( $meli_response['available_quantity'] ) ? esc_html( $meli_response['available_quantity'] ) : ''; ?>
-		</div>
+            <br>
+            <strong><?php esc_html_e( 'Family ID', 'meliconnect' ); ?>:</strong> 
+            <?php isset( $item['meli_family_id'] ) ?  esc_html_e( $item['meli_family_id'])  : ''; ?>
+            <br>
+            <strong><?php esc_html_e( 'Is parent', 'meliconnect' ); ?>:</strong> 
+            <?php !empty( $item['meli_family_is_parent'] ) ? esc_html_e( 'Yes', 'meliconnect' ) : esc_html_e( 'No', 'meliconnect' ); ?>
+        </div>
 	</div>
 		<?php
 	}

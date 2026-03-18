@@ -247,6 +247,12 @@ class DatabaseManager {
             `meli_status` VARCHAR(50) NOT NULL,
             `meli_sub_status` VARCHAR(50) NOT NULL,
             `meli_product_type` enum('variable','simple') DEFAULT NULL,
+            `meli_family_id` VARCHAR(50) DEFAULT NULL,
+            `meli_family_name` VARCHAR(200) DEFAULT NULL,
+            `meli_family_is_parent` tinyint(1) DEFAULT 0,
+            `meli_parent_listing_id` VARCHAR(50) DEFAULT NULL,
+            `meli_user_product_id` VARCHAR(50) DEFAULT NULL,
+            `meli_seller_custom_field` VARCHAR(50) DEFAULT NULL,
             `vinculated_product_id` BIGINT(20) UNSIGNED DEFAULT NULL,
             `is_product_match_by_sku` tinyint(1) DEFAULT 0,
             `is_product_match_by_gtin` tinyint(1) DEFAULT 0,
@@ -286,11 +292,6 @@ class DatabaseManager {
             `listing_match_by` VARCHAR(50) DEFAULT NULL,
             `meli_seller_id` VARCHAR(255) DEFAULT NULL,
             `meli_permalink` VARCHAR(255) DEFAULT NULL,
-            /* `is_listing_match_by_sku` TINYINT(1) DEFAULT 0,
-            `is_listing_match_by_name` TINYINT(1) DEFAULT 0,
-            `is_listing_match_by_gtin` TINYINT(1) DEFAULT 0,
-            `is_listing_match_manually` TINYINT(1) DEFAULT 0,
-            `is_template_match_manually` TINYINT(1) DEFAULT 0, */
             `export_status` ENUM('pending','processing','canceled','finished','failed') DEFAULT NULL,
             `export_error` TEXT DEFAULT NULL,
             `process_id` VARCHAR(100) NOT NULL,
@@ -309,8 +310,11 @@ class DatabaseManager {
 	public static function meliconnect_update_tables() {
 		$current_version = get_option( 'meliconnect_db_version', '1.0' );
 
+
 		// Solo ejecutar si la versión del plugin es mayor que la versión guardada
 		if ( version_compare( MELICONNECT_DATABASE_VERSION, $current_version, '>' ) ) {
+
+
 
 			$db = new self();
 
@@ -332,8 +336,18 @@ class DatabaseManager {
                         'meta'       => "LONGTEXT DEFAULT NULL",
                     ),
                     'update' => array(
-                        // Cambio el tipo de dato
                         'from_version' => "varchar(50) DEFAULT NULL",
+                    ),
+                ),
+
+                'user_listings_to_import' => array(
+                    'add' => array(
+                        'meli_family_id' => "varchar(50) DEFAULT NULL",
+                        'meli_family_name' => "varchar(200) DEFAULT NULL",
+                        'meli_user_product_id' => "varchar(50) DEFAULT NULL",
+                        'meli_seller_custom_field' => "varchar(50) DEFAULT NULL",
+                        'meli_family_is_parent' => "tinyint(1) DEFAULT 0",
+                        'meli_parent_listing_id' => "varchar(50) DEFAULT NULL",
                     ),
                 ),
             );
@@ -354,9 +368,11 @@ class DatabaseManager {
 				}
 			}
 
-			// Actualizamos la versión guardada
-			update_option( 'meliconnect_db_version', MELICONNECT_DATABASE_VERSION );
+			
 		}
+
+        // Actualizamos la versión guardada
+		update_option( 'meliconnect_db_version', MELICONNECT_DATABASE_VERSION );
 	}
 
 	/**

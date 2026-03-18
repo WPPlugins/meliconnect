@@ -202,80 +202,130 @@ class ProductEdit {
 	}
 
 	public function meliconnect_custom_variation_fields( $loop, $variation_data, $variation ) {
-		$this->set_product_vars();
 
-		$current_variation_attrs = $this->filterVariationAttributes( $variation_data );
+        $this->set_product_vars();
 
-		echo '<div class="meliconnect_meli_attribute_info_container">';
-		echo '<h4><strong>' . esc_html__( 'Select a value per attribute to use in meli variations', 'meliconnect' ) . '</strong></h4>';
-		echo '<p>';
+        $product = wc_get_product( $variation->post_parent );
 
-		$meli_variation_id = $this->mapVariationWithMeliVariations( $variation, $current_variation_attrs );
+        if ( ! $product ) {
+            return;
+        }
 
-		wp_nonce_field( 'meliconnect_save_product_variation_nonce', 'meliconnect_variation_nonce' );
+        // Obtener solo atributos de variación reales de WooCommerce
+        $variation_attributes = $product->get_variation_attributes();
 
-		// Prints selects with values as selected
-		foreach ( $current_variation_attrs as $name => $attr_value ) {
-			$normalized_name            = Helper::normalizeString( $name );
-			$meli_attributes_normalized = array_map(
-				function ( $key ) {
-					return Helper::normalizeString( $key );
-				},
-				array_keys( $this->meli_category_variable_attrs )
-			);
+        $current_variation_attrs = $this->filterVariationAttributes( $variation_data );
 
-			$meli_attr_index = array_search( $normalized_name, $meli_attributes_normalized );
+        echo '<div class="meliconnect_variation_box options_group">';
+        echo '<h4>' . esc_html__( 'MercadoLibre Variation Mapping', 'meliconnect' ) . '</h4>';
+        echo '<p class="description">' . esc_html__( 'Map WooCommerce variation attributes to MercadoLibre values.', 'meliconnect' ) . '</p>';
 
-			if ( $meli_attr_index !== false ) {
-				$meli_attr_name = array_keys( $this->meli_category_variable_attrs )[ $meli_attr_index ];
+        $meli_variation_id = $this->mapVariationWithMeliVariations( $variation, $current_variation_attrs );
 
-				echo "<div class='meliconnect_variation_row'>";
-				echo '<label for="attribute_' . esc_attr( $meli_attr_name ) . '">' . esc_html( $name ) . ':</label><br>';
+        wp_nonce_field( 'meliconnect_save_product_variation_nonce', 'meliconnect_variation_nonce' );
 
-				$meli_attr_data      = $this->getCurrentAttrMeliData( $name );
-				$meli_attr_data_json = wp_json_encode( $meli_attr_data ); // Usar WordPress JSON escape
-				echo '<input type="text" style="display:none" name="template[variations][' . esc_attr( $loop ) . '][attrs][' . esc_attr( $meli_attr_name ) . '][meli_data]" value="' . esc_attr( $meli_attr_data_json ) . '">';
+        foreach ( $current_variation_attrs as $name => $attr_value ) {
 
-				// Select dropdown con los valores
-				echo '<select name="template[variations][' . esc_attr( $loop ) . '][attrs][' . esc_attr( $meli_attr_name ) . '][value]" id="attribute_' . esc_attr( $meli_attr_name ) . '">';
+            $taxonomy = 'pa_' . sanitize_title( $name );
 
-				// Opción predeterminada
-				echo '<option value="">' . esc_html__( 'Select a value', 'meliconnect' ) . '</option>';
+            // Filtrar solo atributos que realmente son variaciones
+            if ( ! isset( $variation_attributes[ $taxonomy ] ) ) {
+                continue;
+            }
 
-				foreach ( $this->meli_category_variable_attrs[ $meli_attr_name ] as $meli_value_id => $meli_value_name ) {
-					$normalized_value         = Helper::normalizeString( $meli_value_name );
-					$normalized_current_value = Helper::normalizeString( $attr_value );
-					$selected                 = ( $normalized_current_value === $normalized_value ) ? 'selected' : '';
+            $normalized_name = Helper::normalizeString( $name );
 
-					echo '<option value="' . esc_attr( $meli_value_id ) . '" ' . esc_attr( $selected ) . '>' . esc_html( $meli_value_name ) . '</option>';
-				}
+            $meli_attributes_normalized = array_map(
+                function ( $key ) {
+                    return Helper::normalizeString( $key );
+                },
+                array_keys( $this->meli_category_variable_attrs )
+            );
 
-				echo '</select>';
-				echo '</div><br>';
-			} else {
-				echo '<p>' . sprintf(
-					/* translators: %s: is the attribute name that is not mapped */
-					esc_html__(
-						"Attribute '%s' is not mapped.",
-						'meliconnect'
-					),
-					esc_html( $name )
-				) . '</p>';
-			}
-		}
+            $meli_attr_index = array_search( $normalized_name, $meli_attributes_normalized );
 
-		echo '</p>';
+            if ( $meli_attr_index === false ) {
 
-		// Agregar el checkbox para deshabilitar la sincronización
-		$variation_sync_is_disabled = get_post_meta( $variation->ID, 'meliconnect_meli_asoc_variation_sync_disabled', true );
-		$checked_disabled           = $variation_sync_is_disabled ? 'checked' : '';
+                /* echo '<p class="description">';
+                echo sprintf(
+                    esc_html__( "Attribute '%s' is not mapped.", 'meliconnect' ),
+                    esc_html( $name )
+                );
+                echo '</p>'; */
 
-		echo '<input type="text" style="display:none" name="template[variations][' . esc_attr( $loop ) . '][variation_data][meli_variation_id]" value="' . esc_attr( $meli_variation_id ) . '">';
-		echo '<input type="checkbox" name="template[variations][' . esc_attr( $loop ) . '][variation_data][disable_sync]" class="meliconnect_variation_disable_sync" value="1" ' . esc_attr( $checked_disabled ) . '>';
-		echo '<label for="disable_sync_' . esc_attr( $meli_attr_name ) . '">' . esc_html__( 'Disable sync for this variation', 'meliconnect' ) . '</label>';
+                continue;
+            }
 
-		echo '</div>';
-	}
+            $meli_attr_name = array_keys( $this->meli_category_variable_attrs )[ $meli_attr_index ];
+
+            $meli_attr_data = $this->getCurrentAttrMeliData( $name );
+            $meli_attr_data_json = wp_json_encode( $meli_attr_data );
+
+            echo '<p class="form-row form-row-full meliconnect_variation_row">';
+
+            echo '<label for="attribute_' . esc_attr( $meli_attr_name ) . '">';
+            echo esc_html( $name );
+            echo '</label>';
+
+            echo '<input type="hidden"
+                name="template[variations][' . esc_attr( $loop ) . '][attrs][' . esc_attr( $meli_attr_name ) . '][meli_data]"
+                value="' . esc_attr( $meli_attr_data_json ) . '">';
+
+            echo '<select class="short"
+                name="template[variations][' . esc_attr( $loop ) . '][attrs][' . esc_attr( $meli_attr_name ) . '][value]"
+                id="attribute_' . esc_attr( $meli_attr_name ) . '">';
+
+            echo '<option value="">' . esc_html__( 'Select a value', 'meliconnect' ) . '</option>';
+
+            foreach ( $this->meli_category_variable_attrs[ $meli_attr_name ] as $meli_value_id => $meli_value_name ) {
+
+                $normalized_value = Helper::normalizeString( $meli_value_name );
+                $normalized_current_value = Helper::normalizeString( $attr_value );
+
+                echo '<option value="' . esc_attr( $meli_value_id ) . '" ' .
+                    selected( $normalized_current_value, $normalized_value, false ) .
+                    '>';
+
+                echo esc_html( $meli_value_name );
+
+                echo '</option>';
+            }
+
+            echo '</select>';
+
+            echo '</p>';
+        }
+
+        // Estado de sincronización
+        $variation_sync_is_disabled = get_post_meta(
+            $variation->ID,
+            'meliconnect_meli_asoc_variation_sync_disabled',
+            true
+        );
+
+        echo '<p class="form-row form-row-full">';
+
+        echo '<input type="hidden"
+            name="template[variations][' . esc_attr( $loop ) . '][variation_data][meli_variation_id]"
+            value="' . esc_attr( $meli_variation_id ) . '">';
+
+        echo '<label>';
+
+        echo '<input type="checkbox"
+            class="meliconnect_variation_disable_sync"
+            name="template[variations][' . esc_attr( $loop ) . '][variation_data][disable_sync]"
+            value="1"
+            ' . checked( $variation_sync_is_disabled, true, false ) . '>';
+
+        //echo ' ' . esc_html__( 'Disable sync for this variation', 'meliconnect' );
+
+        echo '</label>';
+
+        echo '</p>';
+
+        echo '</div>';
+    }
+
 
 
 	public function mapVariationWithMeliVariations( $variation, $current_variation_attrs ) {
@@ -288,9 +338,12 @@ class ProductEdit {
 	}
 
 	public function getCurrentAttrMeliData( $name ) {
+
 		$meli_attributes = $this->meli_category_attrs;
 
 		foreach ( $meli_attributes as $attr ) {
+
+            $attr = (array) $attr;
 
 			if ( Helper::normalizeString( $attr['name'] ) === $name ) {
 				return $attr;
@@ -301,35 +354,7 @@ class ProductEdit {
 	}
 
 
-	/*
-	public function findInTemplateAttrs($variation, $current_variation_attrs)
-	{
-
-		$template_attrs = $this->template_attibutes;
-
-		foreach ($template_attrs as $template_attr) {
-			if (isset($template_attr['allow_variations_tag']) && $template_attr['allow_variations_tag'] == 1) {
-				echo PHP_EOL . '-------------------- template_attr --------------------' . PHP_EOL;
-				echo '<pre>' . wp_json_encode($template_attr) . '</pre>';
-				echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL;
-			}
-		}
-
-
-		echo PHP_EOL . '-------------------- VARIATION --------------------' . PHP_EOL;
-		echo '<pre>' . wp_json_encode($variation) . '</pre>';
-		echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL;
-
-		echo PHP_EOL . '-------------------- ATTRIBUTES --------------------' . PHP_EOL;
-		echo '<pre>' . wp_json_encode($current_variation_attrs) . '</pre>';
-		echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL;
-
-		//find in current meli variations
-
-		//find in template attrs table if exists
-
-		//return variation id if exists a variation with same attributes, else return 0
-	} */
+	
 
 	public function filterVariationAttributes( $variation_data ) {
 		$attrs = array();

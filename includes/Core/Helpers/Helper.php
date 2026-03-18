@@ -146,7 +146,7 @@ class Helper {
 		$all_options = wp_load_alloptions();
 
 		foreach ( $all_options as $name => $value ) {
-			if ( strpos( $name, $prefix ) === 0 || $type === 'all' ) {
+			if ( strpos( $name, $prefix ) === 0 ) {
 				$options[ $name ] = maybe_unserialize( $value );
 			}
 		}

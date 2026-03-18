@@ -83,7 +83,7 @@ class Initialize {
 
 		self::createDefaultOptions();
 
-		update_option( 'meliconnect_db_version', MELICONNECT_DATABASE_VERSION );
+		//update_option( 'meliconnect_db_version', MELICONNECT_DATABASE_VERSION );
 	}
 
     
@@ -150,6 +150,8 @@ class Initialize {
             'meliconnect_sync_enable_auto_sync'          => 'true',
             'meliconnect_sync_on_orders'                 => 'true',
             'meliconnect_sync_on_product_changes'        => 'true',
+            'meliconnect_sync_create_product'            => 'true',
+
 
 
 		);

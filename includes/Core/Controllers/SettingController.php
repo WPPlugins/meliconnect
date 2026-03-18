@@ -325,6 +325,14 @@ class SettingController implements ControllerInterface {
                 : 'false';
 
         /**
+         * Create products automatically
+         */
+        $data['meliconnect_sync_create_product'] =
+            ( isset( $_POST['meliconnect_sync_create_product'] ) && 'true' === $_POST['meliconnect_sync_create_product'] )
+                ? 'true'
+                : 'false';
+
+        /**
          * Guardar opciones
          */
         foreach ( $data as $key => $value ) {

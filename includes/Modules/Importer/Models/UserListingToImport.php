@@ -60,54 +60,174 @@ class UserListingToImport {
 
 
 
-	public static function update_meli_user_listings_extra_data_to_import( $meli_user_listings_data ) {
-		global $wpdb;
+	
 
-		self::init();
+    public static function update_meli_user_listings_extra_data_to_import( $meli_user_listings_data ) {
+        global $wpdb;
 
-		$table_name = self::$table_name;
+        self::init();
 
-		$vinculated_products  = Helper::getPostsWithMetaArray( 'meliconnect_meli_listing_id' );
-		$vinculated_templates = Helper::getPostsWithMetaArray( 'meliconnect_meli_template_id' );
+        $table_name = self::$table_name;
 
-		// Helper::logData('vinculated_products: ' . wp_json_encode($vinculated_products));
+        $vinculated_products  = Helper::getPostsWithMetaArray( 'meliconnect_meli_listing_id' );
+        $vinculated_templates = Helper::getPostsWithMetaArray( 'meliconnect_meli_template_id' );
 
-		foreach ( $meli_user_listings_data as $meli_listing_id => $listing_data ) {
+        $families        = self::groupListingsByFamily( $meli_user_listings_data );
+        $family_parents  = self::calculateFamilyParents( $families );
 
-			$listing_data['vinculated_product_id']  = '';
-			$listing_data['vinculated_template_id'] = '';
+        foreach ( $meli_user_listings_data as $meli_listing_id => $listing_data ) {
 
-			// Order array by keys
-			ksort( $listing_data );
+            self::updateListingRow(
+                $meli_listing_id,
+                $listing_data,
+                $family_parents,
+                $vinculated_products,
+                $vinculated_templates,
+                $table_name
+            );
+        }
 
-			if ( isset( $vinculated_products[ $meli_listing_id ] ) ) {
-				$listing_data['vinculated_product_id'] = $vinculated_products[ $meli_listing_id ];
-			}
+        return true;
+    }
 
-			if ( isset( $vinculated_templates[ $meli_listing_id ] ) ) {
-				$listing_data['vinculated_template_id'] = $vinculated_templates[ $meli_listing_id ];
-			}
+    private static function groupListingsByFamily( $meli_user_listings_data ) {
 
-			$wpdb->update(
-				$table_name,
-				array(
-					'meli_response'          => wp_json_encode( $listing_data ),
-					'meli_status'            => ( isset( $listing_data['status'] ) ? $listing_data['status'] : '' ),
-					'meli_sub_status'        => ( isset( $listing_data['sub_status'] ) ? wp_json_encode( $listing_data['sub_status'] ) : '' ),
-					'meli_product_type'      => ( isset( $listing_data['variations'] ) && ! empty( $listing_data['variations'] ) ) ? 'variable' : 'simple',
-					'meli_listing_title'     => ( isset( $listing_data['title'] ) ? $listing_data['title'] : '' ),
-					'vinculated_product_id'  => $listing_data['vinculated_product_id'],
-					'vinculated_template_id' => $listing_data['vinculated_template_id'],
-                    'import_status'          => 'pending',
-				),
-				array(
-					'meli_listing_id' => $meli_listing_id,
-				)
-			);
-		}
+        $families = [];
 
-		return true;
-	}
+        foreach ( $meli_user_listings_data as $meli_listing_id => $listing_data ) {
+
+            if ( empty( $listing_data['family_id'] ) ) {
+                continue;
+            }
+
+            $family_id = $listing_data['family_id'];
+
+            if ( ! isset( $families[ $family_id ] ) ) {
+                $families[ $family_id ] = [];
+            }
+
+            $families[ $family_id ][ $meli_listing_id ] = $listing_data;
+        }
+
+        return $families;
+    }
+
+    private static function calculateFamilyParents( $families ) {
+
+        $family_parents = [];
+
+        // 1. Obtener todos los family_ids que estamos procesando
+        $family_ids = array_keys( $families );
+
+        if ( empty( $family_ids ) ) {
+            return $family_parents;
+        }
+
+        // 2. Buscar TODOS los parents existentes en una sola query
+        $existing_parents_query = get_posts([
+            'post_type'      => 'product',
+            'posts_per_page' => -1,
+            'fields'         => 'ids',
+            'meta_query'     => [
+                [
+                    'key'     => 'meliconnect_meli_family_id',
+                    'value'   => $family_ids,
+                    'compare' => 'IN',
+                ],
+                [
+                    'key'   => 'meliconnect_meli_family_is_parent',
+                    'value' => 1,
+                ],
+            ],
+        ]);
+
+        // 3. Armar mapa: family_id → meli_listing_id
+        $existing_parents_map = [];
+
+        if ( ! empty( $existing_parents_query ) ) {
+            foreach ( $existing_parents_query as $post_id ) {
+
+                $family_id       = get_post_meta( $post_id, 'meliconnect_meli_family_id', true );
+                $meli_listing_id = get_post_meta( $post_id, 'meliconnect_meli_listing_id', true );
+
+                if ( $family_id && $meli_listing_id ) {
+                    $existing_parents_map[ $family_id ] = $meli_listing_id;
+                }
+            }
+        }
+
+        // 4. Resolver parent por cada familia
+        foreach ( $families as $family_id => $listings ) {
+
+            // 4.1 Si ya existe en WP → usarlo
+            if ( isset( $existing_parents_map[ $family_id ] ) ) {
+                $family_parents[ $family_id ] = $existing_parents_map[ $family_id ];
+                continue;
+            }
+
+            // 4.2 Fallback determinístico → menor meli_listing_id
+            $listing_ids = array_keys( $listings );
+
+            sort( $listing_ids, SORT_STRING ); 
+
+            $family_parents[ $family_id ] = $listing_ids[0];
+        }
+
+        return $family_parents;
+    }
+
+    private static function updateListingRow(
+        $meli_listing_id,
+        $listing_data,
+        $family_parents,
+        $vinculated_products,
+        $vinculated_templates,
+        $table_name
+    ) {
+        global $wpdb;
+
+        $listing_data['vinculated_product_id']  = $vinculated_products[$meli_listing_id] ?? '';
+        $listing_data['vinculated_template_id'] = $vinculated_templates[$meli_listing_id] ?? '';
+
+        $family_id = $listing_data['family_id'] ?? null;
+
+        $meli_family_is_parent  = 1;
+        $meli_parent_listing_id = null;
+
+        if ( $family_id && isset( $family_parents[ $family_id ] ) ) {
+
+            $parent_listing_id = $family_parents[ $family_id ];
+
+            if ( $meli_listing_id !== $parent_listing_id ) {
+                $meli_family_is_parent  = 0;
+                $meli_parent_listing_id = $parent_listing_id;
+            }
+        }
+
+        $wpdb->update(
+            $table_name,
+            array(
+                'meli_listing_title' => !empty($listing_data['family_name']) ? $listing_data['family_name'] : ($listing_data['title'] ?? ''),
+                'meli_response'            => wp_json_encode( $listing_data ),
+                'meli_status'              => $listing_data['status'] ?? '',
+                'meli_sub_status'          => isset( $listing_data['sub_status'] ) ? wp_json_encode( $listing_data['sub_status'] ) : '',
+                'meli_product_type'        => (! empty( $listing_data['variations'] ) || ! empty( $listing_data['family_id'] )) ? 'variable' : 'simple',
+                'meli_family_id'           => $listing_data['family_id'] ?? '',
+                'meli_family_name'         => $listing_data['family_name'] ?? '',
+                'meli_family_is_parent'    => $meli_family_is_parent,
+                'meli_parent_listing_id'   => $meli_parent_listing_id,
+                'meli_user_product_id'     => $listing_data['user_product_id'] ?? '',
+                'meli_seller_custom_field' => $listing_data['seller_custom_field'] ?? '',
+                'vinculated_product_id'    => $listing_data['vinculated_product_id'],
+                'vinculated_template_id'   => $listing_data['vinculated_template_id'],
+                'import_status'            => 'pending',
+            ),
+            array(
+                'meli_listing_id' => $meli_listing_id,
+            )
+        );
+    }
+
 
 	public static function reset_meli_user_listings() {
 		global $wpdb;
@@ -143,26 +263,39 @@ class UserListingToImport {
 	}
 
 	public static function get_user_listings_to_import( $meli_listings_ids = array() ) {
-		global $wpdb;
-		self::init();
+        global $wpdb;
 
-		$table_name = self::$table_name;
+        self::init();
 
-	    // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		if ( ! empty( $meli_listings_ids ) && is_array( $meli_listings_ids ) ) {
-			$placeholders = implode( ',', array_fill( 0, count( $meli_listings_ids ), '%s' ) );
+        $table_name = self::$table_name;
 
-			return $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT * FROM {$table_name} WHERE meli_listing_id IN ($placeholders)",
-					...$meli_listings_ids
-				)
-			);
-		}
+        $where = "WHERE import_status = 'pending'";
 
-		return $wpdb->get_results( "SELECT * FROM {$table_name}" );
-	    // phpcs:enable
-	}
+        // Solo parents
+        $where .= " AND (meli_family_is_parent = 1 OR meli_family_is_parent IS NULL)";
+
+        if ( ! empty( $meli_listings_ids ) ) {
+
+            $placeholders = implode(
+                ',',
+                array_fill( 0, count( $meli_listings_ids ), '%s' )
+            );
+
+            $where .= $wpdb->prepare(
+                " AND meli_listing_id IN ($placeholders)",
+                $meli_listings_ids
+            );
+        }
+
+        $query = "
+            SELECT *
+            FROM {$table_name}
+            {$where}
+            ORDER BY id ASC
+        ";
+
+        return $wpdb->get_results( $query );
+    }
 
     public static function get_user_listings_to_import_filtered( array $filters ) {
         global $wpdb;
@@ -174,6 +307,9 @@ class UserListingToImport {
 
         // Solo pendientes
         $where[] = "(import_status = 'pending' )";
+
+        // Solo parents (evita duplicados de variaciones)
+        $where[] = "(meli_family_is_parent = 1 OR meli_family_is_parent IS NULL)";
 
         // Search
         if ( ! empty( $filters['search'] ) ) {

@@ -164,19 +164,46 @@ class ApiManager {
             /* ---- */
             $woo_product_id = Helper::meliconnect_find_product_by_listing_id( $meli_listing_id );
 
+            $autoCreateProducts = ( $syncOptions['meliconnect_sync_create_products'] ?? 'false' ) === 'true';
+
+
             if(! $woo_product_id ) {
-                Helper::logData( 'Product not found: ' . $meli_listing_id, 'sync_product_callback' );
-                
-                return new \WP_Error(
-                    'product_not_found',
-                    'Product not found',
-                    [ 'status' => 404 ]
+                 if ( ! $autoCreateProducts ) {
+
+                    Helper::logData(
+                        'Product not found and auto creation disabled: ' . $meli_listing_id,
+                        'sync_product_callback'
+                    );
+
+                    return rest_ensure_response([
+                        'success' => true,
+                        'skipped' => true,
+                        'reason'  => 'product_not_found_auto_create_disabled',
+                    ]);
+                }
+
+                Helper::logData(
+                    'Product not found. Creating product for listing: ' . $meli_listing_id,
+                    'sync_product_callback'
+                );
+
+            } else {
+                Helper::logData(
+                    'Product found: ' . $woo_product_id,
+                    'sync_product_callback'
                 );
             }
             
-            Helper::logData( 'Product found: ' . $woo_product_id, 'sync_product_callback' );
 
-            $template_id = get_post_meta($woo_product_id,'meliconnect_asoc_template_id',true ) ?? null;
+            $template_id = null;
+
+            if ( $woo_product_id ) {
+                $template_id = get_post_meta(
+                    $woo_product_id,
+                    'meliconnect_asoc_template_id',
+                    true
+                ) ?? null;
+            }
 
             if ( empty( $template_id ) ) {
                 Helper::logData(
@@ -191,7 +218,12 @@ class ApiManager {
 
 
             // 2- Format items data to send, Send data to API server and Get response and process response creating or updating items in WooCommerce
-            $productDataFacade->importAndCreateProduct( $meli_listing_id, $seller_id, $template_id, $woo_product_id );
+            $productDataFacade->importAndCreateProduct(
+                $meli_listing_id,
+                $seller_id,
+                $template_id,
+                $woo_product_id
+            );
             /* ---- */
 
             return rest_ensure_response([

@@ -306,7 +306,7 @@ class MeliconMeli {
 
 		// Manejo de errores
 		if ( is_wp_error( $response ) ) {
-			Helper::logData( 'Error HTTP: ' . $response->get_error_message() );  // Guardar el error en el log
+			Helper::logData( 'Error HTTP in getWithHeader: ' . $response->get_error_message() ) . '. URL: ' . $url ;  // Guardar el error en el log
 			return null;  // Retornar null en caso de error
 		}
 
@@ -315,7 +315,8 @@ class MeliconMeli {
 
 		// Verificar si el código HTTP no es 200
 		if ( $httpCode !== 200 ) {
-			Helper::logData( 'Error HTTP: ' . $httpCode );
+			Helper::logData( 'Error HTTP in getWithHeader : ' . $httpCode  .'.The response body is: ' . wp_remote_retrieve_body( $response ) );  // Guardar el error en el log
+            return null;
 		}
 
 		// Decodificar el cuerpo de la respuesta
@@ -325,7 +326,7 @@ class MeliconMeli {
 
 		// Verificar si hubo errores al decodificar el JSON
 		if ( json_last_error() !== JSON_ERROR_NONE ) {
-			Helper::logData( 'Error JSON: ' . json_last_error_msg() );  // Guardar el error de JSON en error_log
+			Helper::logData( 'Error JSON in getWithHeader: ' . json_last_error_msg() );  // Guardar el error de JSON en error_log
 		}
 
 		return $return;

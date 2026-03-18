@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 <form id="meliconnect-sync-settings-form">
 
     <input type="hidden" name="checkbox_fields" id="checkbox_fields"
-        value="meliconnect_sync_enable_auto_sync,meliconnect_sync_on_orders,meliconnect_sync_on_product_changes">
+        value="meliconnect_sync_enable_auto_sync,meliconnect_sync_on_orders,meliconnect_sync_on_product_changes,meliconnect_sync_create_product">
 
     <section class="meliconnect-section">
         <div class="meliconnect-container">
@@ -64,6 +64,14 @@ if ( ! defined( 'ABSPATH' ) ) {
                             $sync_data['meliconnect_sync_on_product_changes'],
                             'true',
                             esc_html__( 'Update WooCommerce products when listings are modified in MercadoLibre.', 'meliconnect' )
+                        );
+
+                        self::print_setting_checkbox(
+                            'meliconnect_sync_create_product',
+                            esc_html__( 'Create products automatically', 'meliconnect' ),
+                            $sync_data['meliconnect_sync_create_product'],
+                            'true',
+                            esc_html__( 'When enabled, a WooCommerce product will be created if a MercadoLibre listing does not exist yet during a product callback.', 'meliconnect' )
                         );
                         ?>
 

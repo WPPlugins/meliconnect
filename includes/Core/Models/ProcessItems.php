@@ -31,6 +31,25 @@ class ProcessItems {
 		);
 	}
 
+    public static function countPending($process_id)
+    {
+        global $wpdb;
+
+        self::init();
+
+        $table = self::$table_name;
+
+        return (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*) 
+                FROM {$table} 
+                WHERE process_id = %s 
+                AND process_status = 'pending'",
+                $process_id
+            )
+        );
+    }
+
 	public static function markAsProcessing( array $ids ) {
 		global $wpdb;
 
@@ -43,7 +62,7 @@ class ProcessItems {
 		$wpdb->query(
 			$wpdb->prepare(
 				"UPDATE {$wpdb->prefix}meliconnect_process_items
-                SET status = 'processing', updated_at = NOW()
+                SET process_status = 'processing', updated_at = NOW()
                 WHERE id IN ($placeholders)",
 				$ids
 			)

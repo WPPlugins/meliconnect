@@ -563,41 +563,13 @@ class ImportController implements ControllerInterface {
 
 	/* START CUSTOM METHODS */
 
-	public static function initImportProcess( $meli_listings_ids = array() ) {
-		// Obtener los listados de usuario a importar, si se proporcionan IDs específicos
-		$items = UserListingToImport::get_user_listings_to_import( $meli_listings_ids );
+	public static function initImportProcess( $meli_listings_ids = [] ) {
 
-		// Si no hay ítems, detener el proceso
-		if ( empty( $items ) ) {
-			return false;
-		}
+        $items = UserListingToImport::get_user_listings_to_import( $meli_listings_ids );
 
-		// Formatear los ítems en un solo paso
-		$formatedItems = array();
-		foreach ( $items as $item ) {
-			$formatedItems[] = array(
-				'meli_user_id'    => $item->meli_user_id,
-				'meli_listing_id' => $item->meli_listing_id,
-				'woo_product_id'  => $item->vinculated_product_id,
-				'template_id'     => $item->vinculated_template_id,
-				'process_status'  => 'pending',
-			);
-		}
+        return self::runImportProcess( $items );
+    }
 
-		// Registrar el proceso inicial en la tabla wp_meliconnect_processes
-		$process_id = Process::createProcess( 'custom-import', $formatedItems );
-
-		// Si no se puede crear el proceso, detener el proceso
-		if ( ! $process_id ) {
-			return false;
-		}
-
-		// Actualizar el estado de los ítems en un solo paso
-		$meli_listing_ids = array_column( $items, 'meli_listing_id' );
-		UserListingToImport::update_user_listing_item_import_status( $meli_listing_ids, 'processing' );
-
-		return true;
-	}
 
     public static function initImportProcessFiltered( array $filters ) {
 
@@ -608,40 +580,54 @@ class ImportController implements ControllerInterface {
             return false;
         }
 
-        /* global $wpdb;
-        echo PHP_EOL . '-------------------- last query --------------------' . PHP_EOL;
-        echo '<pre>' . var_export(  $wpdb->last_query, true) . '</pre>';
-        echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL;
-        echo PHP_EOL . '-------------------- items --------------------' . PHP_EOL;
-        echo '<pre>' . var_export( count( $items ), true) . '</pre>';
-        echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL; */
+        return self::runImportProcess( $items );
+    }
 
-        $formatedItems = [];
 
-        foreach ( $items as $item ) {
-            $formatedItems[] = [
-                'meli_user_id'    => $item->meli_user_id,
-                'meli_listing_id' => $item->meli_listing_id,
-                'woo_product_id'  => $item->vinculated_product_id,
-                'template_id'     => $item->vinculated_template_id,
-                'process_status'  => 'processing',
-            ];
+    /**
+     * Ejecuta el proceso de importación
+     */
+    private static function runImportProcess( $items ) {
+
+        if ( empty( $items ) ) {
+            return false;
         }
 
-        $process_id = Process::createProcess( 'custom-import', $formatedItems );
+        $formattedItems = array_map(
+            function ( $item ) {
+                return [
+                    'meli_user_id'    => $item->meli_user_id,
+                    'meli_listing_id' => $item->meli_listing_id,
+                    'woo_product_id'  => $item->vinculated_product_id,
+                    'template_id'     => $item->vinculated_template_id,
+                    'process_status'  => 'pending',
+                ];
+            },
+            $items
+        );
+
+        $process_id = Process::createProcess( 'custom-import', $formattedItems );
 
         if ( ! $process_id ) {
             return false;
         }
 
-        $meli_listing_ids = array_column( $items, 'meli_listing_id' );
-
-        
-
         UserListingToImport::update_user_listing_item_import_status(
-            $meli_listing_ids,
+            array_column( $items, 'meli_listing_id' ),
             'processing'
         );
+
+        // Limpiar flag de cancelación
+        delete_option( 'meliconnect_import_cancel_requested' );
+
+        
+        // Lanzar worker
+        wp_schedule_single_event(
+            time() + 10,
+            'meliconnect_process_user_custom_import',
+            [ $process_id ]
+        );
+        //Helper::logData( 'Process ID: ' . $process_id, 'initImportProcess' );
 
         return true;
     }
@@ -658,7 +644,7 @@ class ImportController implements ControllerInterface {
 
 		foreach ( $meli_user_listings_ids_chunk as $chunk ) {
 
-			$current_url = $base_url . implode( ',', $chunk ) . '&attributes=id,site_id,title,seller_id,category_id,price,initial_quantity,available_quantity,sold_quantity,listing_type_id,condition,permalink,variations,domain_id,channels,status,sub_status ';
+			$current_url = $base_url . implode( ',', $chunk ) . '&attributes=id,site_id,title,seller_id,category_id,price,initial_quantity,available_quantity,sold_quantity,listing_type_id,condition,permalink,variations,domain_id,channels,status,sub_status,family_id,family_name,user_product_id,seller_custom_field';
 
 			$listingsWithExtraData = MeliconMeli::getWithHeader( $current_url, $seller_data->access_token );
 

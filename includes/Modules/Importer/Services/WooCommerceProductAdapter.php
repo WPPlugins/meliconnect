@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
 use Meliconnect\Meliconnect\Core\Helpers\MeliconMeli;
 use Meliconnect\Meliconnect\Core\Models\UserConnection;
+use Meliconnect\Meliconnect\Modules\Importer\Models\UserListingToImport;
 
 /**
  * Handles communication with the external server to processs and send raw product data
@@ -25,6 +26,10 @@ class WooCommerceProductAdapter {
 	}
 
 	public function getTransformedProductData( $meli_listing_data, $meli_user_id, $template_id = null, $woo_product_id = null, $sync_options = null ) {
+        
+        $pre_import_data = UserListingToImport::get_user_listing_by_listing_id( $meli_listing_data['data']->id );
+
+
 
 		$rawData = array(
 			'extra_data'   => array(
@@ -37,6 +42,7 @@ class WooCommerceProductAdapter {
 			'meli_listing' => $meli_listing_data,
 			'settings'     => Helper::getMeliconnectOptions( 'import' ),
 			'sync_options' => $sync_options,
+            'pre_import_data' => $pre_import_data,
 			// 'woo_product' => $this->getWooProductData($woo_product_id),
 			// 'woo_variations' => $this->getWooProductVariations($woo_product_id),
 			// 'template' => $this->getMeliconTemplateData($template_id),
@@ -48,9 +54,26 @@ class WooCommerceProductAdapter {
 		// Enviar datos sin procesar al servidor y recibir datos transformados
 		$server_response = $this->sendDataToServer( $rawData );
 
+        if ( is_wp_error( $server_response ) ) {
+            Helper::logData('WP Error: ' . $server_response->get_error_message(), 'custom-import');
+            return null;
+        }
+
+        if ( empty( $server_response ) ) {
+            Helper::logData('Empty server response', 'custom-import');
+            return null;
+        }
+
 		//Helper::logData('Server response:' . $server_response, 'custom-import');
 
-		return json_decode( $server_response, true );
+        $decoded = json_decode( $server_response, true );
+
+        if ( json_last_error() !== JSON_ERROR_NONE ) {
+            Helper::logData('JSON decode error: ' . json_last_error_msg(), 'custom-import');
+            return null;
+        }
+
+		return $decoded;
 	}
 
 	private function getWooProductData( $woo_product_id = null ) {
@@ -123,30 +146,78 @@ class WooCommerceProductAdapter {
 	}
 
 	private function sendDataToServer( array $productData ) {
-		$response = wp_remote_post(
-			$this->apiEndpoint,
-			array(
-				'method'  => 'POST',
-				'body'    => wp_json_encode( $productData ),
-				'headers' => array(
-					'Content-Type' => 'application/json',
-				),
-			)
-		);
 
-		if ( is_wp_error( $response ) ) {
-			// Manejo de error en la conexión
-			return false;
-		}
+        $max_retries = 3;
+        $attempt = 0;
 
-		$body = wp_remote_retrieve_body( $response );
+        do {
 
-		if ( isset( $body['data'] ) && ! empty( $body['data'] ) ) {
-			return $body['data'];
-		}
+            $attempt++;
 
-		return $body;
-	}
+            $response = wp_remote_post(
+                $this->apiEndpoint,
+                array(
+                    'method'  => 'POST',
+                    'timeout' => 30,
+                    'body'    => wp_json_encode( $productData ),
+                    'headers' => array(
+                        'Content-Type' => 'application/json',
+                    ),
+                )
+            );
+
+            // Error de conexión
+            if ( is_wp_error( $response ) ) {
+
+                Helper::logData("Attempt {$attempt}: WP Error: " . $response->get_error_message());
+
+                // retry
+                if ( $attempt < $max_retries ) {
+                    sleep( $attempt ); // backoff progresivo (1s, 2s, 3s)
+                    continue;
+                }
+
+                return null;
+            }
+
+            $status_code = wp_remote_retrieve_response_code( $response );
+            $body        = wp_remote_retrieve_body( $response );
+
+            // HTTP error
+            if ( $status_code !== 200 ) {
+
+                Helper::logData("Attempt {$attempt}: HTTP Error {$status_code}");
+                Helper::logData("Response body: " . $body);
+
+                // Retry SOLO en errores de servidor
+                if ( $status_code >= 500 && $attempt < $max_retries ) {
+                    sleep( $attempt );
+                    continue;
+                }
+
+                return null;
+            }
+
+            // Body vacío
+            if ( empty( $body ) ) {
+
+                Helper::logData("Attempt {$attempt}: Empty response body");
+
+                if ( $attempt < $max_retries ) {
+                    sleep( $attempt );
+                    continue;
+                }
+
+                return null;
+            }
+
+            // OK
+            return $body;
+
+        } while ( $attempt < $max_retries );
+
+        return null;
+    }
 
 
 	/**
