@@ -233,7 +233,18 @@ class UserListingsTable extends \WP_List_Table {
 
 		$hasMatch      = ( $item['is_product_match_by_name'] == 1 || $item['is_product_match_by_sku'] == 1 || $item['is_product_match_manually'] == 1 ) && isset( $item['vinculated_product_id'] ) && ! empty( $item['vinculated_product_id'] );
 		$product_type  = esc_sql( $item['product_type'] ?? 'simple' );
-		$meli_response = json_decode( $item['meli_response'], true );
+
+
+        $meli_response = array();
+
+        if ( ! empty( $item['meli_response'] ) && is_string( $item['meli_response'] ) ) {
+            $decoded = json_decode( $item['meli_response'], true );
+
+            if ( json_last_error() === JSON_ERROR_NONE && is_array( $decoded ) ) {
+                $meli_response = $decoded;
+            }
+        }
+
 
 		if ( $hasMatch ) {
 			// Si hay coincidencia, mostrar solo la opción "Clear Match"
@@ -270,8 +281,8 @@ class UserListingsTable extends \WP_List_Table {
 						esc_attr( $item['meli_product_type'] ),
 						esc_attr( $item['meli_sku'] ),
 						esc_attr( $item['meli_status'] ),
-						esc_attr( $meli_response['price'] ),
-						esc_attr( $meli_response['available_quantity'] )
+						esc_attr( $meli_response['price'] ?? '' ),
+                        esc_attr( $meli_response['available_quantity'] ?? '' )
 					),
 				);
 		}

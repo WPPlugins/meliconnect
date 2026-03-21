@@ -681,10 +681,13 @@ class ProductEdit {
 				if ( $has_all_tags ) {
 					$current_values = array();
 
-					foreach ( $value['values'] as $possible_value ) {
-
-						$current_values[ $possible_value['id'] ] = $possible_value['name'];
-					}
+					if ( !empty( $value['values'] ) && is_array( $value['values'] ) ) {
+                        foreach ( $value['values'] as $possible_value ) {
+                            if ( isset( $possible_value['id'], $possible_value['name'] ) ) {
+                                $current_values[ $possible_value['id'] ] = $possible_value['name'];
+                            }
+                        }
+                    }
 
 					$current_attr_name = strtolower( $value['name'] );
 

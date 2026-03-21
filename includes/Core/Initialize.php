@@ -83,7 +83,6 @@ class Initialize {
 
 		self::createDefaultOptions();
 
-		//update_option( 'meliconnect_db_version', MELICONNECT_DATABASE_VERSION );
 	}
 
     
@@ -179,7 +178,11 @@ class Initialize {
 
 
 	public function initApp() {
-		add_action( 'plugins_loaded', 'meliconnect_register_text_domain' );
+        
+        // Check de migraciones de DB
+        
+        add_action('admin_init', array($this, 'maybeUpdateDatabase'));
+
 
 		do_action( 'meliconnect_init' );
 
@@ -200,6 +203,15 @@ class Initialize {
 		$cron_manager->registerCrons();
 		$cron_manager->handleCronExecution();
 	}
+
+    public function maybeUpdateDatabase() {
+
+        if ( ! current_user_can('manage_options') ) {
+            return;
+        }
+
+        \Meliconnect\Meliconnect\Core\DatabaseManager::meliconnect_update_tables();
+    }
 
 	private function loadHooks() {
 		new ProductEdit();

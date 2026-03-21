@@ -310,47 +310,46 @@ class DatabaseManager {
 	public static function meliconnect_update_tables() {
 		$current_version = get_option( 'meliconnect_db_version', '1.0' );
 
+		if ( version_compare( $current_version, MELICONNECT_DATABASE_VERSION, '>=' ) ) {
+			return;
+		}
 
 		// Solo ejecutar si la versión del plugin es mayor que la versión guardada
-		if ( version_compare( MELICONNECT_DATABASE_VERSION, $current_version, '>' ) ) {
+		$db = new self();
 
+			$tables = array(
+				'user_connection'         => array(
+					'add' => array(
+						'plan_type'             => "enum('free','pro','power') NOT NULL DEFAULT 'free'",
+						'active_connections'    => 'int(11) NOT NULL DEFAULT 0',
+						'pending_connections'   => 'int(11) NOT NULL DEFAULT 0',
+						'connected_listing_ids' => 'LONGTEXT DEFAULT NULL',
+					),
+				),
 
+				'notifications'           => array(
+					'add'    => array(
+						'to_version' => 'varchar(50) DEFAULT NULL',
+						'type'       => 'varchar(100) DEFAULT NULL',
+						'priority'   => 'int(11) DEFAULT 0',
+						'meta'       => 'LONGTEXT DEFAULT NULL',
+					),
+					'update' => array(
+						'from_version' => 'varchar(50) DEFAULT NULL',
+					),
+				),
 
-			$db = new self();
-
-			 $tables = array(
-                'user_connection' => array(
-                    'add' => array(
-                        'plan_type'           => "enum('free','pro','power') NOT NULL DEFAULT 'free'",
-                        'active_connections'  => 'int(11) NOT NULL DEFAULT 0',
-                        'pending_connections' => 'int(11) NOT NULL DEFAULT 0',
-                        'connected_listing_ids' => 'LONGTEXT DEFAULT NULL',
-                    ),
-                ),
-
-                'notifications' => array(
-                    'add' => array(
-                        'to_version' => "varchar(50) DEFAULT NULL",
-                        'type'       => "varchar(100) DEFAULT NULL",
-                        'priority'   => "int(11) DEFAULT 0",
-                        'meta'       => "LONGTEXT DEFAULT NULL",
-                    ),
-                    'update' => array(
-                        'from_version' => "varchar(50) DEFAULT NULL",
-                    ),
-                ),
-
-                'user_listings_to_import' => array(
-                    'add' => array(
-                        'meli_family_id' => "varchar(50) DEFAULT NULL",
-                        'meli_family_name' => "varchar(200) DEFAULT NULL",
-                        'meli_user_product_id' => "varchar(50) DEFAULT NULL",
-                        'meli_seller_custom_field' => "varchar(50) DEFAULT NULL",
-                        'meli_family_is_parent' => "tinyint(1) DEFAULT 0",
-                        'meli_parent_listing_id' => "varchar(50) DEFAULT NULL",
-                    ),
-                ),
-            );
+				'user_listings_to_import' => array(
+					'add' => array(
+						'meli_family_id'           => 'varchar(50) DEFAULT NULL',
+						'meli_family_name'         => 'varchar(200) DEFAULT NULL',
+						'meli_user_product_id'     => 'varchar(50) DEFAULT NULL',
+						'meli_seller_custom_field' => 'varchar(50) DEFAULT NULL',
+						'meli_family_is_parent'    => 'tinyint(1) DEFAULT 0',
+						'meli_parent_listing_id'   => 'varchar(50) DEFAULT NULL',
+					),
+				),
+			);
 
 			foreach ( $tables as $table_key => $changes ) {
 				$table_name = $db->prefix . $table_key;
@@ -368,10 +367,7 @@ class DatabaseManager {
 				}
 			}
 
-			
-		}
-
-        // Actualizamos la versión guardada
+		// Actualizamos la versión guardada
 		update_option( 'meliconnect_db_version', MELICONNECT_DATABASE_VERSION );
 	}
 

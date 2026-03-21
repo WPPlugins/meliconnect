@@ -169,7 +169,7 @@ class WooCommerceProductAdapter {
             // Error de conexión
             if ( is_wp_error( $response ) ) {
 
-                Helper::logData("Attempt {$attempt}: WP Error: " . $response->get_error_message());
+                Helper::logData("Attempt {$attempt}: WP Error: " . $response->get_error_message() . ". For product data: " . wp_json_encode($productData));
 
                 // retry
                 if ( $attempt < $max_retries ) {
@@ -186,7 +186,7 @@ class WooCommerceProductAdapter {
             // HTTP error
             if ( $status_code !== 200 ) {
 
-                Helper::logData("Attempt {$attempt}: HTTP Error {$status_code}");
+                Helper::logData("Attempt {$attempt}: HTTP Error {$status_code}. For product data: " . wp_json_encode($productData));
                 Helper::logData("Response body: " . $body);
 
                 // Retry SOLO en errores de servidor
@@ -201,7 +201,7 @@ class WooCommerceProductAdapter {
             // Body vacío
             if ( empty( $body ) ) {
 
-                Helper::logData("Attempt {$attempt}: Empty response body");
+                Helper::logData("Attempt {$attempt}: Empty response body. For product data: " . wp_json_encode($productData));
 
                 if ( $attempt < $max_retries ) {
                     sleep( $attempt );
