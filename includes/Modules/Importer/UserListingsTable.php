@@ -324,9 +324,9 @@ class UserListingsTable extends \WP_List_Table {
             <br>
             <strong><?php esc_html_e( 'Family ID', 'meliconnect' ); ?>:</strong> 
             <?php isset( $item['meli_family_id'] ) ?  esc_html_e( $item['meli_family_id'])  : ''; ?>
-            <br>
+            <!-- <br>
             <strong><?php esc_html_e( 'Is parent', 'meliconnect' ); ?>:</strong> 
-            <?php !empty( $item['meli_family_is_parent'] ) ? esc_html_e( 'Yes', 'meliconnect' ) : esc_html_e( 'No', 'meliconnect' ); ?>
+            <?php !empty( $item['meli_family_is_parent'] ) ? esc_html_e( 'Yes', 'meliconnect' ) : esc_html_e( 'No', 'meliconnect' ); ?> -->
         </div>
 	</div>
 		<?php

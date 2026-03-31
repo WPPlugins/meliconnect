@@ -812,10 +812,11 @@ class Helper {
 		}
 	}
 
-    public static function meliconnect_find_product_by_listing_id( string $listingId ): ?int
+    public static function meliconnect_find_product_by_listing_id( string $listingId, $logChannel='sync_product_callback' ): ?int
     {
         global $wpdb;
 
+        // 1. Buscar producto padre
         $postId = $wpdb->get_var(
             $wpdb->prepare(
                 "
@@ -829,7 +830,66 @@ class Helper {
             )
         );
 
-        return $postId ? (int) $postId : null;
+        if ( $postId ) {
+            return (int) $postId;
+        }
+
+        Helper::logData(
+            'Listing no encontrado como producto. Buscando como variación: ' . $listingId,
+            $logChannel
+        );
+
+        // 2. Buscar variación
+        $variationId = $wpdb->get_var(
+            $wpdb->prepare(
+                "
+                SELECT p.ID
+                FROM {$wpdb->posts} p
+                INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+                WHERE pm.meta_key = 'meliconnect_meli_asoc_variation_id'
+                AND pm.meta_value = %s
+                AND p.post_type = 'product_variation'
+                LIMIT 1
+                ",
+                $listingId
+            )
+        );
+
+        if ( $variationId ) {
+
+            $parentId = $wpdb->get_var(
+                $wpdb->prepare(
+                    "
+                    SELECT post_parent
+                    FROM {$wpdb->posts}
+                    WHERE ID = %d
+                    LIMIT 1
+                    ",
+                    $variationId
+                )
+            );
+
+            if ( $parentId ) {
+                Helper::logData(
+                    'Variación encontrada. Parent product ID: ' . $parentId,
+                    $logChannel
+                );
+
+                return (int) $parentId;
+            }
+
+            Helper::logData(
+                'Variación encontrada pero sin parent válido. Variation ID: ' . $variationId,
+                $logChannel
+            );
+        } else {
+            Helper::logData(
+                'Variación no encontrada.',
+                $logChannel
+            );
+        }
+
+        return null;
     }
 
     public static function meliconnect_convert_weight_to_store_unit( $grams ) {

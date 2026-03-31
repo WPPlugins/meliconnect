@@ -268,11 +268,13 @@ class UserListingToImport {
         self::init();
 
         $table_name = self::$table_name;
-
-        $where = "WHERE import_status = 'pending'";
-
+        
         // Solo parents
-        $where .= " AND (meli_family_is_parent = 1 OR meli_family_is_parent IS NULL)";
+        $where = " WHERE(meli_family_is_parent = 1 OR meli_family_is_parent IS NULL)";
+
+        if(empty($meli_listings_ids)){
+            $where .= "AND import_status = 'pending'";
+        }
 
         if ( ! empty( $meli_listings_ids ) ) {
 
@@ -306,8 +308,10 @@ class UserListingToImport {
         $params     = [];
 
         // Solo pendientes
-        $where[] = "(import_status = 'pending' )";
-
+        if(empty($filters)){
+            $where[] = "(import_status = 'pending' )";
+        }
+        
         // Solo parents (evita duplicados de variaciones)
         $where[] = "(meli_family_is_parent = 1 OR meli_family_is_parent IS NULL)";
 
@@ -356,8 +360,6 @@ class UserListingToImport {
         if ( $where ) {
             $sql .= ' WHERE ' . implode( ' AND ', $where );
         }
-
-
 
         // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared
         return $params

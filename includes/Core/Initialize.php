@@ -391,15 +391,23 @@ class Initialize {
 
 	public function registerMenus() {
 
-		add_menu_page(
-			esc_html__( 'MeliConnect', 'meliconnect' ), // page_title
-			esc_html__( 'MeliConnect', 'meliconnect' ), // menu_title
-			'meliconnect_manage_plugin', // capability
-			'meliconnect', // menu_slug
-			array( $this, 'renderConnectionPage' ), // callback
-			'dashicons-admin-generic', // icon_url
-			6 // position
-		);
+		$icon = 'data:image/svg+xml;base64,' . base64_encode('
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+            <g fill="currentColor">
+                <path d="M10 2a8 8 0 1 0 7.5 5h-2A6 6 0 1 1 10 4c1.2 0 2.3.3 3.2 1L11 7h6V1l-2 2A7.9 7.9 0 0 0 10 2z"/>
+            </g>
+            </svg>
+            ');
+
+        add_menu_page(
+            'MeliConnect',
+            'MeliConnect',
+            'meliconnect_manage_plugin',
+            'meliconnect',
+            array($this, 'renderConnectionPage'),
+            $icon,
+            6
+        );
 
 		add_submenu_page(
 			'meliconnect', // parent_slug

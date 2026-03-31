@@ -281,7 +281,12 @@ class WooCommerceProductCreationService {
 
 		foreach ( $variations as $variation ) {
 			foreach ( $variation['variable_attrs'] as $attr ) {
-				// Helper::logData('Variable attribute: ' . wp_json_encode($attr), 'custom-import');
+				//Helper::logData('Variable attribute: ' . wp_json_encode($attr), 'custom-import');
+                
+                // bloquear atributos que nunca deben ser variables
+                if (in_array($attr['id'], ['GTIN', 'SELLER_SKU'])) {
+                    continue;
+                }
 
 				$variable_attrs_fromated[ $attr['name'] ][] = $attr['value_name'];
 			}

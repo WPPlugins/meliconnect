@@ -155,6 +155,15 @@ class UserConnection {
 			$meli           = new MeliconMeli( $user['app_id'], $user['secret_key'], $user['access_token'] );
 			$meli_user_data = $meli->get( '/users/' . $user['user_id'], $params );
 
+            $plan_map = [
+                'meliconnectPOWER' => 'power',
+                'meliconnectPRO'   => 'pro',
+                'free'             => 'free',
+            ];
+
+            $plan = $user['plan'] ?? 'free';
+            $plan = $plan_map[$plan] ?? strtolower($plan);
+
 			// Helper::logData('Meli user data: ' . wp_json_encode($meli_user_data)  , 'users_in_domain');
 			// Helper::logData('Site ID before insert: ' . wp_json_encode($user['site_id']), 'users_in_domain');
 
@@ -171,7 +180,7 @@ class UserConnection {
 				'has_mercadoshops' => ( isset( $meli_user_data['body']->tags ) && is_array( $meli_user_data['body']->tags ) && in_array( 'mshops', $meli_user_data['body']->tags ) ) ? 1 : 0,
 				'meli_user_data'   => maybe_serialize( $meli_user_data ),
 				'api_token'        => $user['api_token'],
-                'plan_type'            => $user['plan'] ?? 'free', // nuevo campo
+                'plan_type'        => $plan,
 	            'active_connections'   => isset($user['active_connections']) ? (int) $user['active_connections'] : 0,
 	            'pending_connections'  => isset($user['pending_connections']) ? (int) $user['pending_connections'] : 0,
 	            'connected_listing_ids'=> !empty($user['connected_listing_ids']) ? maybe_serialize($user['connected_listing_ids']) : null,
