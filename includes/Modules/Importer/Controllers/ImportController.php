@@ -412,8 +412,8 @@ class ImportController implements ControllerInterface {
 				break;
 
 			case 'desvinculate-items-products':
-			case 'desvinculate-items-and-delete':
-				$deleting = ( $action == 'desvinculate-items-and-delete' );
+			case 'delete-items-in-woocommerce':
+				$deleting = ( $action == 'delete-items-in-woocommerce' );
 				Helper::logData( 'Unlinking items, deleting: ' . ( $deleting ? 'yes' : 'no' ), 'bulk-actions-import' );
 
 				foreach ( $selected_ids_arr as $meli_listing_id ) {
@@ -433,7 +433,7 @@ class ImportController implements ControllerInterface {
 					}
 				}
 				break;
-
+            
 			default:
 				Helper::logData( 'Unknown action', 'bulk-actions-import' );
 				break;

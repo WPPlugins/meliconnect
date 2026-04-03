@@ -475,7 +475,8 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 													<option value="match-items-products-by-name"><?php esc_html_e( 'Match selected with products by name', 'meliconnect' ); ?></option>
 													<option value="match-items-products-by-sku"><?php esc_html_e( 'Match selected with products by sku', 'meliconnect' ); ?></option>
 													<option value="desvinculate-items-products"><?php esc_html_e( 'Desvinculate selected with products', 'meliconnect' ); ?></option>
-													<option value="desvinculate-items-and-delete"><?php esc_html_e( 'Desvinculate selected and delete in woocommerce', 'meliconnect' ); ?></option>
+													<option value="delete-items-in-woocommerce"><?php esc_html_e( 'Delete selected in woocommerce', 'meliconnect' ); ?></option>
+                                                    <option value="delete-items-in-woocommerce-and-images"><?php esc_html_e( 'Delete selected products and images in woo', 'meliconnect' ); ?></option>
 												</select>
 
 											</div>

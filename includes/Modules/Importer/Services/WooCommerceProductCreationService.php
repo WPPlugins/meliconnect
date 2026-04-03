@@ -25,11 +25,25 @@ class WooCommerceProductCreationService {
 		foreach ( $productsData as $product_data ) {
 			Helper::logData( '-------------- START Processing product: ' . $product_data['title'] . '---------------- ', 'custom-import' );
 
-			//Helper::logData('Received data: ' . wp_json_encode($product_data), 'custom-import');
+			//Helper::logData('Received product data: ' . wp_json_encode($product_data), 'custom-import');
+            //Helper::logData('Received meliListing data: ' . wp_json_encode($meliListingData), 'custom-import');
 
 			if ( isset( $product_data['woo_product_id'] ) && $product_data['action'] === 'update' ) {
 				$woo_product = wc_get_product( $product_data['woo_product_id'] );
 			}
+
+            if ( $woo_product ) {
+
+                $current_type = $woo_product->get_type();
+                $incoming_type = $product_data['type'];
+
+                if ( $current_type !== $incoming_type ) {
+
+                    Helper::logData("Changing product type from {$current_type} to {$incoming_type}", 'custom-import');
+
+                    $woo_product = $this->convertProductType( $woo_product, $incoming_type );
+                }
+            }
 
 			// Crear una instancia del producto según su tipo
 			if ( $product_data['type'] === 'simple' ) {
@@ -111,6 +125,52 @@ class WooCommerceProductCreationService {
 
 		return $woo_products_ids;
 	}
+
+    protected function convertProductType( $product, $new_type ) {
+
+        $product_id = $product->get_id();
+
+        Helper::logData("Converting product ID {$product_id} to {$new_type}", 'custom-import');
+
+        // 1. Si era variable → eliminar variaciones
+        if ( $product->is_type('variable') ) {
+
+            $children = $product->get_children();
+
+            foreach ( $children as $child_id ) {
+                wp_delete_post( $child_id, true );
+            }
+
+            Helper::logData("Deleted existing variations", 'custom-import');
+        }
+
+        // 2. Limpiar atributos completamente
+        $product->set_attributes([]);
+        delete_post_meta( $product_id, '_product_attributes' );
+
+        // 3. Limpiar datos de pricing/stock
+        $product->set_regular_price('');
+        $product->set_sale_price('');
+        $product->set_price('');
+        $product->set_manage_stock(false);
+        $product->set_stock_quantity(null);
+
+        // 4. Cambiar tipo en taxonomy
+        wp_set_object_terms( $product_id, $new_type, 'product_type' );
+
+        // 5. Re-instanciar correctamente
+        if ( $new_type === 'variable' ) {
+            $product = new \WC_Product_Variable( $product_id );
+        } else {
+            $product = new \WC_Product_Simple( $product_id );
+        }
+
+        $product->save();
+
+        Helper::logData("Product converted successfully", 'custom-import');
+
+        return $product;
+    }
 
 
 	private function createBaseProduct( $woo_product, $product_data ) {
@@ -198,7 +258,7 @@ class WooCommerceProductCreationService {
                 Helper::meliconnect_convert_weight_to_store_unit(   $product_data['weight'] )
             );
 		} else {
-			Helper::logData( 'Weight ignored by settings', 'custom-import' );
+			//Helper::logData( 'Weight ignored by settings', 'custom-import' );
 		}
 
 		if ( isset( $product_data['length'] ) && $product_data['length'] !== false ) {
@@ -206,7 +266,7 @@ class WooCommerceProductCreationService {
                 Helper::meliconnect_convert_dimension_to_store_unit(    $product_data['length'] )
             );
 		} else {
-			Helper::logData( 'Length ignored by settings', 'custom-import' );
+			//Helper::logData( 'Length ignored by settings', 'custom-import' );
 		}
 
 		if ( isset( $product_data['width'] ) && $product_data['width'] !== false ) {
@@ -214,7 +274,7 @@ class WooCommerceProductCreationService {
                  Helper::meliconnect_convert_dimension_to_store_unit(   $product_data['width']  )
             );
 		} else {
-			Helper::logData( 'Width ignored by settings', 'custom-import' );
+			//Helper::logData( 'Width ignored by settings', 'custom-import' );
 		}
 
 		if ( isset( $product_data['height'] ) && $product_data['height'] !== false ) {
@@ -222,7 +282,7 @@ class WooCommerceProductCreationService {
                 Helper::meliconnect_convert_dimension_to_store_unit(   $product_data['height'] )            
             );
 		} else {
-			Helper::logData( 'Height ignored by settings', 'custom-import' );
+			//Helper::logData( 'Height ignored by settings', 'custom-import' );
 		}
 
 		// Imágenes
@@ -341,25 +401,10 @@ class WooCommerceProductCreationService {
 
 			$variation->set_regular_price( $variation_data['price'] );
 			
-            $sku = trim( $variation_data['sku'] ) ?? '';
+            $final_sku = $this->resolveVariationSku( $variation_data, $existing_variation_id );
 
-            if ( $sku ) {
-                update_post_meta(
-                    $existing_variation_id ,
-                    '_meliconnect_sku',
-                    $sku
-                );
-            }
-
-            if ( Helper::canSetSku( $sku, $existing_variation_id ) ) {
-                
-                $variation->set_sku( $sku );
-  
-            } else {
-                Helper::logData(
-                    'Variation SKU skipped because it already exists. SKU="' . $sku . '" Product=' . $product_id,
-                    'custom-import'
-                );
+            if ( $final_sku ) {
+                $variation->set_sku( $final_sku );
             }
 
 			$variation->set_stock_quantity( $variation_data['available_quantity'] );
@@ -441,6 +486,53 @@ class WooCommerceProductCreationService {
 			$this->setNonVariableAttributes( $variation, $variation_data['non_variable_attrs'] );
 		}
 	}
+
+    protected function resolveVariationSku( $variation_data, $existing_variation_id ) {
+
+        // Si ya existe la variación → NO tocar SKU
+        if ( $existing_variation_id ) {
+
+            $existing_product = wc_get_product( $existing_variation_id );
+
+            if ( $existing_product && $existing_product->get_sku() ) {
+
+                Helper::logData( 'Variation already exists with SKU: ' . $existing_product->get_sku(), 'custom-import' );
+
+                return $existing_product->get_sku();
+            }
+        }
+
+        // Si es nueva variación → generar SKU
+
+        $base_sku = ! empty($variation_data['sku']) ? trim($variation_data['sku']) : '';
+        $variation_meli_id = $variation_data['variation_id'] ?? '';
+
+        // 1. Intentar SKU original
+        if ( $base_sku && Helper::canSetSku( $base_sku, $existing_variation_id ) ) {
+            Helper::logData( 'Using original SKU: ' . $base_sku, 'custom-import' );
+            update_post_meta( $existing_variation_id,'_meliconnect_original_sku',$base_sku);
+
+            return $base_sku;
+        }
+
+        // 2. Fallback con variation_id
+        if ( $variation_meli_id ) {
+
+            $generated_sku = $base_sku
+                ? "{$base_sku}-{$variation_meli_id}"
+                : "meli-{$variation_meli_id}";
+
+            Helper::logData( 'Using generated SKU: ' . $generated_sku, 'custom-import' );
+
+            if ( Helper::canSetSku( $generated_sku, $existing_variation_id ) ) {
+                return $generated_sku;
+            }
+        }
+
+        // 3. Último fallback
+        Helper::logData( 'Using unique SKU', 'custom-import' );
+        return uniqid('meli_');
+    }
 
     private function assignVariationImage( $variation, $pictures ) {
 
@@ -691,6 +783,13 @@ class WooCommerceProductCreationService {
 			$option_ids = array_filter( $option_ids );
 
 			$attr->set_options( $option_ids );
+
+           /*  wp_set_object_terms(
+                $product->get_id(),
+                $option_ids,
+                $taxonomyName
+            ); */
+
 			$attr->set_position( $attributeData['position'] );
 			$attr->set_visible( $attributeData['visible'] );
 			$attr->set_variation( $attributeData['variation'] );
@@ -711,7 +810,7 @@ class WooCommerceProductCreationService {
 		$log_text .= '---- End createOrUpdateProductAttributes for product ID: ' . $product->get_id() . '----';
 		$log_text .= "\n\n\n";
 
-		/* Helper::logData($log_text, 'custom-import'); */
+		//Helper::logData($log_text, 'custom-import');
 
 		return $productAttributes;
 	}

@@ -1557,7 +1557,7 @@ class ProductEdit {
 		}
 
 		// Recibir datos del POST (sanitizados)
-		$templateDataJSON  = isset( $_POST['templateData'] ) ? sanitize_textarea_field( wp_unslash( $_POST['templateData'] ) ) : '';
+		$templateDataJSON  = isset( $_POST['templateData'] ) ? wp_unslash( $_POST['templateData'] ) : '';
 		$woo_product_id    = isset( $_POST['woo_product_id'] ) ? absint( wp_unslash( $_POST['woo_product_id'] ) ) : 0;
 		$woo_product_title = isset( $_POST['woo_product_title'] ) ? sanitize_text_field( wp_unslash( $_POST['woo_product_title'] ) ) : '';
 
@@ -1580,23 +1580,19 @@ class ProductEdit {
 		}
 
 		// Sanitizar campos
-		$parsed_template_data = array();
-		parse_str( http_build_query( $template_data ), $parsed_template_data );
+
 
 		$template_post_data = array();
 
-		if ( isset( $parsed_template_data['template'] ) && is_array( $parsed_template_data['template'] ) ) {
-			$raw_template = $parsed_template_data['template'];
+		if ( isset( $template_data['template'] ) && is_array( $template_data['template'] ) ) {
+			$raw_template = $template_data['template'];
 
 			$template_post_data['meta'] = array();
 			if ( isset( $raw_template['meta'] ) && is_array( $raw_template['meta'] ) ) {
 				$template_post_data['meta'] = array_map( 'sanitize_text_field', $raw_template['meta'] );
 			}
 
-			$template_post_data['attrs'] = array();
-			if ( isset( $raw_template['attrs'] ) && is_array( $raw_template['attrs'] ) ) {
-				$template_post_data['attrs'] = array_map( 'wp_kses_post', $raw_template['attrs'] );
-			}
+			$template_post_data['attrs'] = $raw_template['attrs'];
 
 			$template_post_data['seller_meli_id']   = isset( $raw_template['seller_meli_id'] ) ? sanitize_text_field( $raw_template['seller_meli_id'] ) : '';
 			$template_post_data['category_id']      = isset( $raw_template['category_id'] ) ? sanitize_text_field( $raw_template['category_id'] ) : '';

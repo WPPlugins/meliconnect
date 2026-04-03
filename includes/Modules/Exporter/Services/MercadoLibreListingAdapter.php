@@ -50,7 +50,7 @@ class MercadoLibreListingAdapter {
 		$server_response = $this->sendDataToServer( $rawData );
 
 
-		Helper::logData( 'Server response:' . $server_response, 'custom-export' );
+		//Helper::logData( 'Server response:' . $server_response, 'custom-export' );
 
 		return json_decode( $server_response, true );
 	}

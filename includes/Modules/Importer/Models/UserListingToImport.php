@@ -73,7 +73,12 @@ class UserListingToImport {
         $vinculated_templates = Helper::getPostsWithMetaArray( 'meliconnect_meli_template_id' );
 
         $families        = self::groupListingsByFamily( $meli_user_listings_data );
+
+        //Helper::logData( 'Families: ' . $families, 'import' );
+
+
         $family_parents  = self::calculateFamilyParents( $families );
+        //Helper::logData( 'family_parents: ' . $family_parents, 'import' );
 
         foreach ( $meli_user_listings_data as $meli_listing_id => $listing_data ) {
 
@@ -90,27 +95,100 @@ class UserListingToImport {
         return true;
     }
 
-    private static function groupListingsByFamily( $meli_user_listings_data ) {
-
+    private static function groupListingsByFamily($meli_user_listings_data)
+    {
         $families = [];
 
-        foreach ( $meli_user_listings_data as $meli_listing_id => $listing_data ) {
+        foreach ($meli_user_listings_data as $meli_listing_id => $listing_data) {
 
-            if ( empty( $listing_data['family_id'] ) ) {
+            $family_id = $listing_data['family_id'] ?? null;
+
+            if (!$family_id) {
                 continue;
             }
 
-            $family_id = $listing_data['family_id'];
-
-            if ( ! isset( $families[ $family_id ] ) ) {
-                $families[ $family_id ] = [];
+            if (!isset($families[$family_id])) {
+                $families[$family_id] = [];
             }
 
-            $families[ $family_id ][ $meli_listing_id ] = $listing_data;
+            $placed = false;
+
+            // 🔥 intentar meterlo en un grupo compatible
+            foreach ($families[$family_id] as &$group) {
+
+                if (self::areSameProduct($group[0], $listing_data)) {
+                    $group[$meli_listing_id] = $listing_data;
+                    $placed = true;
+                    break;
+                }
+            }
+
+            // 🔥 si no encaja en ninguno → crear nuevo grupo
+            if (!$placed) {
+                $families[$family_id][] = [
+                    $meli_listing_id => $listing_data
+                ];
+            }
         }
 
         return $families;
     }
+
+    private static function areSameProduct($itemA, $itemB)
+    {
+        $attrsA = isset($itemA['attributes']) ? $itemA['attributes'] : [];
+        $attrsB = isset($itemB['attributes']) ? $itemB['attributes'] : [];
+
+
+
+        $keys = [
+            'BRAND',
+            'MODEL',
+            'LINE',
+            'ALPHANUMERIC_MODEL'
+        ];
+
+        foreach ($keys as $key) {
+
+            $a = self::getAttrValue($attrsA, $key);
+            $b = self::getAttrValue($attrsB, $key);
+
+            if ($a !== $b) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function getAttrValue($attrs, $key)
+    {
+        if (empty($attrs)) {
+            return null;
+        }
+
+        foreach ($attrs as $attr) {
+
+            // 🔥 soporta array u objeto
+            if (is_object($attr)) {
+                $attr = (array) $attr;
+            }
+
+            if (($attr['id'] ?? null) === $key) {
+                return self::normalize($attr['value_id'] ?? $attr['value_name'] ?? null);
+            }
+        }
+
+        return null;
+    }
+
+    private static function normalize($value)
+    {
+        return strtolower(trim((string) $value));
+    }
+        
+
+   
 
     private static function calculateFamilyParents( $families ) {
 
@@ -189,37 +267,57 @@ class UserListingToImport {
         $listing_data['vinculated_product_id']  = $vinculated_products[$meli_listing_id] ?? '';
         $listing_data['vinculated_template_id'] = $vinculated_templates[$meli_listing_id] ?? '';
 
-        $family_id = $listing_data['family_id'] ?? null;
+        // 🔥 NUEVO: resolver parent por listing (no por family_id)
+        $parent_data = $family_parents[$meli_listing_id] ?? null;
 
         $meli_family_is_parent  = 1;
         $meli_parent_listing_id = null;
 
-        if ( $family_id && isset( $family_parents[ $family_id ] ) ) {
-
-            $parent_listing_id = $family_parents[ $family_id ];
-
-            if ( $meli_listing_id !== $parent_listing_id ) {
-                $meli_family_is_parent  = 0;
-                $meli_parent_listing_id = $parent_listing_id;
-            }
+        if ($parent_data) {
+            $meli_family_is_parent  = $parent_data['is_parent'];
+            $meli_parent_listing_id = $parent_data['parent_id'];
         }
+
+        // 🔥 NUEVO: determinar tipo correctamente
+        $is_variable = false;
+
+        // Caso 1: tiene variaciones nativas de ML
+        if (!empty($listing_data['variations'])) {
+            $is_variable = true;
+        }
+
+        // Caso 2: pertenece a una familia válida (agrupada correctamente)
+        if ($parent_data && $parent_data['is_parent'] === 1) {
+            // solo el parent representa el variable
+            $is_variable = true;
+        }
+
+        $meli_product_type = $is_variable ? 'variable' : 'simple';
 
         $wpdb->update(
             $table_name,
             array(
-                'meli_listing_title' => !empty($listing_data['family_name']) ? $listing_data['family_name'] : ($listing_data['title'] ?? ''),
-                'meli_response'            => wp_json_encode( $listing_data ),
+                'meli_listing_title' => !empty($listing_data['family_name'])
+                    ? $listing_data['family_name']
+                    : ($listing_data['title'] ?? ''),
+
+                'meli_response'            => wp_json_encode($listing_data),
                 'meli_status'              => $listing_data['status'] ?? '',
-                'meli_sub_status'          => isset( $listing_data['sub_status'] ) ? wp_json_encode( $listing_data['sub_status'] ) : '',
-                'meli_product_type'        => (! empty( $listing_data['variations'] ) || ! empty( $listing_data['family_id'] )) ? 'variable' : 'simple',
+                'meli_sub_status'          => isset($listing_data['sub_status']) ? wp_json_encode($listing_data['sub_status']) : '',
+                'meli_product_type'        => $meli_product_type,
+
                 'meli_family_id'           => $listing_data['family_id'] ?? '',
                 'meli_family_name'         => $listing_data['family_name'] ?? '',
+
                 'meli_family_is_parent'    => $meli_family_is_parent,
                 'meli_parent_listing_id'   => $meli_parent_listing_id,
+
                 'meli_user_product_id'     => $listing_data['user_product_id'] ?? '',
                 'meli_seller_custom_field' => $listing_data['seller_custom_field'] ?? '',
+
                 'vinculated_product_id'    => $listing_data['vinculated_product_id'],
                 'vinculated_template_id'   => $listing_data['vinculated_template_id'],
+
                 'import_status'            => 'pending',
             ),
             array(

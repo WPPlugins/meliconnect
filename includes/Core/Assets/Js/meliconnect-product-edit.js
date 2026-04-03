@@ -283,7 +283,7 @@ jQuery(document).ready(function ($) {
                     });
 
                     // Reload the page if necessary
-                    //location.reload();
+                    location.reload();
                 } else {
                     // Handle error response
                     var received_message = response.data && response.data.message ? response.data.message : 'Unknown Error';

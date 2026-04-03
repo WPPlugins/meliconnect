@@ -61,6 +61,7 @@ class ApiManager {
         $meli_listing_id = sanitize_text_field( $request->get_param( 'meli_listing_id' ) );
         $seller_id  = sanitize_text_field( $request->get_param( 'seller_id' ) );
         $topic      = sanitize_text_field( $request->get_param( 'topic' ) );
+        
 
         Helper::logData(
             sprintf(
@@ -161,10 +162,10 @@ class ApiManager {
 
         try {
 
-            /* ---- */
+            /* Returns the product id or null if not found */
             $woo_product_id = Helper::meliconnect_find_product_by_listing_id( $meli_listing_id );
 
-            $autoCreateProducts = ( $syncOptions['meliconnect_sync_create_products'] ?? 'false' ) === 'true';
+            $autoCreateProducts = ( $syncOptions['meliconnect_sync_create_product'] ?? 'false' ) === 'true';
 
 
             if(! $woo_product_id ) {
@@ -203,14 +204,16 @@ class ApiManager {
                     'meliconnect_asoc_template_id',
                     true
                 ) ?? null;
+
+                if ( empty( $template_id ) ) {
+                    Helper::logData(
+                        'Template not found for product ' . $woo_product_id,
+                        'sync_product_callback'
+                    );
+                }
             }
 
-            if ( empty( $template_id ) ) {
-                Helper::logData(
-                    'Template not found for product ' . $woo_product_id,
-                    'sync_product_callback'
-                );
-            }
+            
                 
             $wooCommerceAdapter     = new WooCommerceProductAdapter();
             $productCreationService = new WooCommerceProductCreationService();
@@ -218,13 +221,26 @@ class ApiManager {
 
 
             // 2- Format items data to send, Send data to API server and Get response and process response creating or updating items in WooCommerce
-            $productDataFacade->importAndCreateProduct(
+            $isProductCreated = $productDataFacade->importAndCreateProduct(
                 $meli_listing_id,
                 $seller_id,
                 $template_id,
                 $woo_product_id
             );
             /* ---- */
+
+            if( ! $isProductCreated ) {
+
+                Helper::logData(
+                    'Product NOT created for listing: ' . $meli_listing_id,
+                    'sync_product_callback'
+                );
+            } else {
+                Helper::logData(
+                    'Product CREATED for listing: ' . $meli_listing_id,
+                    'sync_product_callback'
+                );
+            }            
 
             return rest_ensure_response([
                 'success' => true,
