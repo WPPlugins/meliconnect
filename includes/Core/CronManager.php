@@ -51,6 +51,18 @@ class CronManager {
 
 	private $settings;
 
+    private static $batchProcessor;
+
+    private static function getBatchProcessor()
+    {
+        
+        if (!self::$batchProcessor) {
+            self::$batchProcessor = new BatchProcessor();
+        }
+
+        return self::$batchProcessor;
+    }
+
 	public function __construct() {
 		add_action( 'init', array( $this, 'registerFiltersAndActions' ) );
 		add_action( 'init', array( $this, 'registerCrons' ) );
@@ -127,11 +139,183 @@ class CronManager {
 			add_action( $this->export_hook, array( $this, 'processExportTasks' ) );
 			// add_action( $this->sync_hook, array( $this, 'processSyncTasks' ) );
 			add_action( $this->import_custom_hook, array( $this, 'processUserCustomImport' ), 10, 1 );
-			add_action( $this->export_custom_hook, array( $this, 'processUserCustomExport' ) );
+            add_action( $this->export_custom_hook, array( $this, 'processUserCustomExport' ), 10, 1 );
 			add_action( $this->notifications_hook, array( $this, 'processNotificationsSync' ) );
+
+            add_action( 'meliconnect_process_delete_products_and_images', array( $this, 'processDeleteWorker' ) );
 
 		}
 	}
+
+    public static function processDeleteWorker($process_id)
+    {
+        self::getBatchProcessor()->run([
+            'process_type' => 'delete-products-and-images',
+            'cron_hook'    => 'meliconnect_process_delete_products_and_images',
+            'lock_name'    => 'meliconnect_delete_worker_lock',
+            'log_channel'  => 'delete-worker',
+            'batch_size'   => 10,
+            'process_id'   => $process_id,
+
+            'process_item' => function($item) {
+
+                Helper::logData(
+                    'Processing item: ' . json_encode($item),
+                    'delete-worker'
+                );
+
+                // eliminar imágenes
+                self::deleteProductImages($item->woo_product_id);
+
+                // eliminar producto
+                $deleted = wp_delete_post($item->woo_product_id, true);
+
+                // actualizar tabla meliconnect_user_listings_to_import
+                if ($deleted) {
+                    UserListingToImport::mark_as_deleted($item->meli_listing_id);
+                }
+
+                return true;
+            },
+        ]);
+    }
+
+    private static function deleteProductImages($product_id)
+    {
+        // 1. Obtener TODAS las imágenes del producto (incluye variaciones)
+        $image_ids = self::getAllProductImageIds($product_id);
+
+        foreach ($image_ids as $image_id) {
+
+            if (!self::isAttachmentUsedAnywhere($image_id, $product_id)) {
+
+                Helper::logData(
+                    "Deleting attachment {$image_id}",
+                    'delete-worker'
+                );
+
+                wp_delete_attachment($image_id, true);
+
+            } else {
+
+                Helper::logData(
+                    "Skipping attachment {$image_id} (used in another post)",
+                    'delete-worker'
+                );
+            }
+        }
+    }
+
+    private static function getAllProductImageIds($product_id)
+    {
+        $image_ids = [];
+
+        // Imagen destacada
+        $thumbnail_id = get_post_thumbnail_id($product_id);
+        if ($thumbnail_id) {
+            $image_ids[] = (int) $thumbnail_id;
+        }
+
+        // Galería
+        $gallery = get_post_meta($product_id, '_product_image_gallery', true);
+        if (!empty($gallery)) {
+            $gallery_ids = array_map('intval', explode(',', $gallery));
+            $image_ids = array_merge($image_ids, $gallery_ids);
+        }
+
+        // Variaciones
+        $variations = get_posts([
+            'post_type'   => 'product_variation',
+            'post_parent' => $product_id,
+            'numberposts' => -1,
+            'fields'      => 'ids',
+        ]);
+
+        foreach ($variations as $variation_id) {
+            $variation_image_id = get_post_thumbnail_id($variation_id);
+            if ($variation_image_id) {
+                $image_ids[] = (int) $variation_image_id;
+            }
+        }
+
+        return array_unique($image_ids);
+    }
+
+    private static function isAttachmentUsedAnywhere($attachment_id, $current_product_id = null)
+    {
+        global $wpdb;
+
+        $attachment_url = wp_get_attachment_url($attachment_id);
+        if (!$attachment_url) {
+            return false;
+        }
+
+        $current_ids = [];
+
+        if (!empty($current_product_id)) {
+            $current_ids[] = (int) $current_product_id;
+
+            $children = get_posts([
+                'post_type'   => 'product_variation',
+                'post_parent' => $current_product_id,
+                'fields'      => 'ids',
+                'numberposts' => -1,
+            ]);
+
+            if ($children) {
+                $current_ids = array_merge($current_ids, $children);
+            }
+
+            $parent_id = wp_get_post_parent_id($current_product_id);
+            if ($parent_id) {
+                $current_ids[] = $parent_id;
+            }
+        }
+
+        $current_ids = array_unique(array_map('intval', $current_ids));
+
+        $where_not_in = '';
+        $params = [];
+
+        if (!empty($current_ids)) {
+            $placeholders = implode(',', array_fill(0, count($current_ids), '%d'));
+            $where_not_in = "p.ID NOT IN ($placeholders) AND";
+            $params = array_merge($params, $current_ids);
+        }
+
+        $query = "
+            SELECT p.ID, p.post_type, pm.meta_key
+            FROM {$wpdb->posts} p
+            LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
+            WHERE {$where_not_in}
+            (
+                (pm.meta_key IN ('_thumbnail_id', '_variation_image_id') AND pm.meta_value = %d)
+                OR
+                (pm.meta_key = '_product_image_gallery' 
+                    AND pm.meta_value REGEXP '(^|,)%d(,|$)')
+                OR
+                (p.post_content LIKE %s)
+            )
+            LIMIT 1
+        ";
+
+        $params = array_merge($params, [
+            $attachment_id,
+            $attachment_id,
+            '%' . $wpdb->esc_like($attachment_url) . '%'
+        ]);
+
+        $used = $wpdb->get_row($wpdb->prepare($query, $params));
+
+        if ($used) {
+            Helper::logData(
+                "Attachment {$attachment_id} used in post {$used->ID} (type: {$used->post_type}, meta: {$used->meta_key})",
+                'delete-worker'
+            );
+        }
+
+        return !empty($used);
+    }
 
 	public function processNotificationsSync() {
 		global $wpdb;
@@ -252,201 +436,19 @@ class CronManager {
 
 		Helper::logData( 'Process ID: ' . $process_id, 'custom-import' );
 
-		$this->setManualRunning( true );
-
 		$this->do_import( 'custom', 10, $process_id );
 
-		$this->setManualRunning( false );
 	}
 
 
 
 
-	public function processUserCustomExport() {
+	public function processUserCustomExport($process_id = null)
+    {
+        Helper::logData('Iniciando export manual', 'custom-export');
 
-		global $wpdb;
-
-		/**
-		 * 1. Verificar si el export está deshabilitado en settings
-		 */
-		if (
-			isset( $this->settings['meliconnect_export_is_disabled'] ) &&
-			$this->settings['meliconnect_export_is_disabled'] === 'true'
-		) {
-			return;
-		}
-
-		/**
-		 * 2. Configuración del lock
-		 */
-		$lock_name = $this->custom_export_lock_option_name;
-		$lock_ttl  = 300; // 5 minutos
-
-		/**
-		 * 3. Verificar lock vencido
-		 */
-		$existing_lock = get_option( $lock_name );
-
-		if ( $existing_lock && ( time() - $existing_lock ) > $lock_ttl ) {
-			delete_option( $lock_name );
-		}
-
-		/**
-		 * 4. Intentar adquirir lock (atómico)
-		 */
-		$lock_acquired = add_option( $lock_name, time(), '', 'no' );
-
-		if ( ! $lock_acquired ) {
-			Helper::logData(
-				'Custom export already running. Exit.',
-				'custom-export'
-			);
-			return;
-		}
-
-		try {
-
-			/**
-			 * 5. Obtener batch
-			 */
-			$items_to_process = $this->get_pending_items_to_process( 'custom-export' );
-
-			if ( empty( $items_to_process ) ) {
-				return;
-			}
-
-			Helper::logData(
-				'Items to process: ' . count( $items_to_process ),
-				'custom-export'
-			);
-
-			/**
-			 * 6. Dependencias
-			 */
-			$meliListingAdapter = new MercadoLibreListingAdapter();
-			$listingDataFacade  = new ListingDataFacade( $meliListingAdapter );
-
-			/**
-			 * 7. Procesar batch
-			 */
-			foreach ( $items_to_process as $item ) {
-
-				/**
-				 * Cancelación manual
-				 */
-				if ( get_option( 'meliconnect_export_cancel_requested' ) ) {
-
-					Helper::logData(
-						'Custom export canceled by user.',
-						'custom-export'
-					);
-
-					throw new \Exception( 'Export canceled by user' );
-				}
-
-				Helper::logData(
-					'Processing woo product id: ' . $item->woo_product_id,
-					'custom-export'
-				);
-
-				try {
-
-					/**
-					 * Validaciones básicas
-					 */
-					if (
-						empty( $item->template_id ) ||
-						empty( $item->woo_product_id )
-					) {
-						Helper::logData(
-							'Invalid item: ' . wp_json_encode( $item ),
-							'custom-export'
-						);
-						continue;
-					}
-
-					/**
-					 * Obtener user MELI
-					 */
-					if ( ! empty( $item->meli_user_id ) ) {
-
-						$meli_user_id = $item->meli_user_id;
-
-					} else {
-
-						$custom_template_data = Template::selectCustomTemplateData(
-							$item->template_id,
-							array( 'seller_meli_id' )
-						);
-
-						if ( empty( $custom_template_data['seller_meli_id'] ) ) {
-
-							Helper::logData(
-								'User id not found in template: ' . $item->template_id,
-								'custom-export'
-							);
-
-							continue;
-						}
-
-						$meli_user_id = $custom_template_data['seller_meli_id'];
-					}
-
-					/**
-					 * Transacción
-					 */
-					$wpdb->query( 'START TRANSACTION' );
-
-					/**
-					 * Exportar
-					 */
-					$listingDataFacade->getAndExportListing(
-						$meli_user_id,
-						$item->woo_product_id,
-						$item->template_id,
-						$item->meli_listing_id
-					);
-
-					/**
-					 * Marcar como procesado
-					 */
-					ProcessItems::updateProcessedItemStatus(
-						$item->id,
-						'processed',
-						$item->process_id
-					);
-
-					$wpdb->query( 'COMMIT' );
-
-				} catch ( \Throwable $itemException ) {
-
-					$wpdb->query( 'ROLLBACK' );
-
-					Helper::logData(
-						'Error processing item ' . $item->id . ': ' . $itemException->getMessage(),
-						'custom-export'
-					);
-				}
-			}
-		} catch ( \Throwable $e ) {
-
-			Helper::logData(
-				'Fatal export error: ' . $e->getMessage(),
-				'custom-export'
-			);
-
-		} finally {
-
-			/**
-			 * 8. Liberar lock SIEMPRE
-			 */
-			if ( $lock_acquired ) {
-				delete_option( $lock_name );
-			}
-
-			delete_option( 'meliconnect_export_cancel_requested' );
-		}
-	}
+        $this->do_export('custom', 10, $process_id);
+    }
 
 
 
@@ -528,295 +530,160 @@ class CronManager {
 		}
 	}
 
+    public function do_import($type = 'automatic', $batch_size = 10, $process_id = null)
+    {
+        $wooAdapter = new WooCommerceProductAdapter();
+        $creator    = new WooCommerceProductCreationService();
+        $facade     = new ProductDataFacade($wooAdapter, $creator);
 
-	public function do_import( $type = 'automatic', $batch_size = 10, $process_id = null ) {
-		global $wpdb;
+        $processed_listing_ids = [];
 
-		$lock_name   = "meliconnect_{$type}_import_lock";
-		$log_channel = $type . '-import';
-		$lock_ttl    = 100;
+        self::getBatchProcessor()->run([
+            'process_type' => $type . '-import',
+            'cron_hook'    => $type === 'custom' ? $this->import_custom_hook : null,
+            'lock_name'    => "meliconnect_{$type}_import_lock",
+            'log_channel'  => $type . '-import',
+            'batch_size'   => $batch_size,
+            'process_id'   => $process_id,
+            'cancel_flag'  => 'meliconnect_import_cancel_requested',
 
-		$processed_listing_ids = array();
-		$lock_acquired         = false;
-        
+            'before_loop' => function($items) use (&$processed_listing_ids) {
+                $processed_listing_ids = [];
+            },
 
-		try {
+            'process_item' => function($item) use ($facade, $type, &$processed_listing_ids) {
 
-			/**
-			 * PROGRAMAR SIGUIENTE BATCH (self-healing)
-			 */
-			if ( $type === 'custom' && $process_id ) {
+                Helper::logData('Processing listing ' . $item->meli_listing_id, $type . '-import');
 
-				$timestamp = wp_next_scheduled(
-					'meliconnect_process_user_custom_import',
-					array( $process_id )
-				);
+                $result = $facade->importAndCreateProduct(
+                    $item->meli_listing_id,
+                    $item->meli_user_id,
+                    $item->template_id,
+                    $item->woo_product_id
+                );
 
-				// Si no hay cron o el único es el que está ejecutándose ahora
-				if ( ! $timestamp || $timestamp <= time() ) {
-
-					wp_schedule_single_event(
-						time() + 30,
-						'meliconnect_process_user_custom_import',
-						array( $process_id )
-					);
-
-					Helper::logData(
-						'Next cron scheduled at start.',
-						$log_channel
-					);
-				} else {
-
-					Helper::logData(
-						"Next cron already scheduled at {$timestamp}. Not scheduling again.",
-						$log_channel
-					);
-				}
-			}
-
-			/**
-			 * LOCK CON TTL
-			 */
-			$existing_lock = get_option( $lock_name );
-
-			if ( $existing_lock && ( time() - $existing_lock ) > $lock_ttl ) {
-				delete_option( $lock_name );
-			}
-
-			$lock_acquired = add_option( $lock_name, time(), '', 'no' );
-
-			if ( ! $lock_acquired ) {
-                
-                Helper::logData('Lock exists: ' . json_encode(get_option($lock_name)), $log_channel);
-
-				Helper::logData(
-					ucfirst( $type ) . ' import already running. Exit.',
-					$log_channel
-				);
-				return;
-			}
-
-			/**
-			 * OBTENER BATCH
-			 */
-			$items = ProcessItems::getPendingBatch( $type . '-import', $batch_size );
-
-            Helper::logData('Batch size: ' . count($items), $log_channel);
-
-			if ( empty( $items ) ) {
-				Helper::logData(
-					ucfirst( $type ) . ' import no items to process. Exit.',
-					$log_channel
-				);
-				return;
-			}
-
-			/**
-			 * MARCAR COMO PROCESSING
-			 */
-			$item_ids = wp_list_pluck( $items, 'id' );
-			ProcessItems::markAsProcessing( $item_ids );
-
-			$wooAdapter = new WooCommerceProductAdapter();
-			$creator    = new WooCommerceProductCreationService();
-			$facade     = new ProductDataFacade( $wooAdapter, $creator );
-
-			/**
-			 * PROCESAR BATCH
-			 */
-			foreach ( $items as $item ) {
-
-                $final_status_set = false; 
-
-                if ( get_option( 'meliconnect_import_cancel_requested' ) ) {
-                    Helper::logData('Import canceled by user.', $log_channel);
-                    break;
-                }
-
-                Helper::logData('Processing listing ' . $item->meli_listing_id, $log_channel);
-
-                try {
-
-                    $wpdb->query( 'START TRANSACTION' );
-
-                    Helper::logData('START item ' . $item->id, $log_channel);
-
-                    $importResult = $facade->importAndCreateProduct(
-                        $item->meli_listing_id,
-                        $item->meli_user_id,
-                        $item->template_id,
-                        $item->woo_product_id
-                    );
-
-                    Helper::logData('END item ' . $item->id . ' . Result: ' . $importResult , $log_channel);
-
-                    if ( $importResult === false ) {
-                        throw new \Exception('Import failed (returned false)');
-                    }
-
-                    ProcessItems::markAsProcessed(
-                        $item->id,
-                        $item->process_id
-                    );
-
-                    $final_status_set = true; 
-
-                    if ( $type === 'custom' ) {
+                if ($type === 'custom') {
+                    if ($result !== false) {
                         UserListingToImport::update_user_listing_item_import_status(
-                            array( $item->meli_listing_id ),
+                            [$item->meli_listing_id],
                             'finished'
                         );
 
                         $processed_listing_ids[] = $item->meli_listing_id;
-                    }
-
-                    $wpdb->query( 'COMMIT' );
-
-                } catch ( \Throwable $e ) {
-
-                    $wpdb->query( 'ROLLBACK' );
-
-                    ProcessItems::markAsFailed(
-                        $item->id,
-                        $item->process_id,
-                        $e->getMessage()
-                    );
-
-                    $final_status_set = true; 
-
-                    if ( $type === 'custom' ) {
+                    } else {
                         UserListingToImport::update_user_listing_item_import_status(
-                            array( $item->meli_listing_id ),
+                            [$item->meli_listing_id],
                             'failed'
                         );
                     }
-
-                    Helper::logData(
-                        'Error listing ' . $item->meli_listing_id . ': ' . $e->getMessage(),
-                        $log_channel
-                    );
                 }
 
-                // 💣 FAILSAFE FINAL 
-                if ( ! $final_status_set ) {
-                    ProcessItems::markAsFailed(
-                        $item->id,
-                        $item->process_id,
-                        'Unknown crash or interrupted process'
-                    );
+                return $result;
+            },
 
-                    Helper::logData(
-                        'Failsafe triggered for item ' . $item->id,
-                        $log_channel
+            'after_loop' => function() use ($type, &$processed_listing_ids) {
+                if ($type === 'custom' && !empty($processed_listing_ids)) {
+                    UserListingToImport::update_vinculated_product_ids(
+                        $processed_listing_ids
                     );
                 }
-            }
-		} catch ( \Throwable $e ) {
+            },
+        ]);
+    }
 
-			Helper::logData(
-				'Fatal import error: ' . $e->getMessage(),
-				$log_channel
-			);
 
-		} finally {
-            
 
-			if ( $lock_acquired ) {
-				delete_option( $lock_name );
-			}
+	public function do_export($type = 'automatic', $batch_size = 10, $process_id = null)
+    {
+        $meliListingAdapter = new MercadoLibreListingAdapter();
+        $listingDataFacade  = new ListingDataFacade($meliListingAdapter);
 
-			delete_option( 'meliconnect_import_cancel_requested' );
+        self::getBatchProcessor()->run([
+            'process_type' => $type . '-export',
+            'cron_hook'    => $type === 'custom' ? $this->export_custom_hook : null,
+            'lock_name'    => "meliconnect_{$type}_export_lock",
+            'log_channel'  => $type . '-export',
+            'batch_size'   => $batch_size,
+            'process_id'   => $process_id,
+            'cancel_flag'  => 'meliconnect_export_cancel_requested',
 
-			if ( $type === 'custom' && ! empty( $processed_listing_ids ) ) {
+            'process_item' => function($item) use ($listingDataFacade, $type) {
 
-				UserListingToImport::update_vinculated_product_ids(
-					$processed_listing_ids
-				);
-			}
+                global $wpdb;
 
-			/**
-			 * VERIFICAR SI QUEDAN ITEMS
-			 */
-			if ( $type === 'custom' && $process_id ) {
+                Helper::logData(
+                    'Processing woo product id: ' . $item->woo_product_id,
+                    $type . '-export'
+                );
 
-				$remaining = ProcessItems::countPending( $process_id );
+                try {
 
-				if ( $remaining === 0 ) {
 
-					$timestamp = wp_next_scheduled( 'meliconnect_process_user_custom_import', array( $process_id ) );
+                    /**
+                     * Obtener meli_user_id
+                     */
+                    if (!empty($item->meli_user_id)) {
 
-					if ( ! $timestamp || $timestamp <= time() ) {
+                        $meli_user_id = $item->meli_user_id;
 
-						wp_unschedule_event(
-							$timestamp,
-							'meliconnect_process_user_custom_import',
-							array( $process_id )
-						);
+                    } else {
 
-						Helper::logData(
-							'No more items. Cron unscheduled.',
-							$log_channel
-						);
-					}
+                        $custom_template_data = Template::selectCustomTemplateData(
+                            $item->template_id,
+                            ['seller_meli_id']
+                        );
 
-					Helper::logData(
-						'Import process finished.',
-						$log_channel
-					);
-				}
-			} else {
+                        if (empty($custom_template_data['seller_meli_id'])) {
 
-					Helper::logData(
-						'Import process finished. No more pending items.',
-						$log_channel
-					);
-			}
-		}
-	}
+                            Helper::logData(
+                                'User id not found in template: ' . $item->template_id,
+                                $type . '-export'
+                            );
 
-	public function do_export() {}
+                            return false;
+                        }
+
+                        $meli_user_id = $custom_template_data['seller_meli_id'];
+                    }
+
+                    /**
+                     * Transacción
+                     */
+                    $wpdb->query('START TRANSACTION');
+
+                    /**
+                     * Exportar
+                     */
+                    $listingDataFacade->getAndExportListing(
+                        $meli_user_id,
+                        $item->woo_product_id,
+                        $item->template_id,
+                        $item->meli_listing_id
+                    );
+
+                    /**
+                     * Commit
+                     */
+                    $wpdb->query('COMMIT');
+
+                    return true;
+
+                } catch (\Throwable $e) {
+
+                    $wpdb->query('ROLLBACK');
+
+                    Helper::logData(
+                        'Error processing item ' . $item->id . ': ' . $e->getMessage(),
+                        $type . '-export'
+                    );
+
+                    return false;
+                }
+            },
+        ]);
+    }
 
 	public function do_sync() {}
-
-	public function isManualRunning() {
-		return get_transient( 'meliconnect_manual_import_running' );
-	}
-
-	public function setManualRunning( $status ) {
-		if ( $status ) {
-			set_transient( 'meliconnect_manual_import_running', true, 10 * MINUTE_IN_SECONDS );
-		} else {
-			delete_transient( 'meliconnect_manual_import_running' );
-		}
-	}
-
-	private function get_pending_items_to_process( $taskType ) {
-		// Get total items per batch. used in automatic export, import and sync
-		$total_items_per_batch = ( $taskType == 'sync' ) ? $this->settings['meliconnect_sync_cron_items_batch'] : $this->settings['meliconnect_general_sync_items_batch'];
-
-		$current_items_to_process = array();
-
-		$current_process = Process::getCurrentProcessData( $taskType, array( 'processing', 'pending' ) );
-
-		if ( ! $current_process ) {
-			if ( $taskType == 'import' || $taskType == 'export' || $taskType == 'sync' ) {
-
-				// TODO if is import export o sync get total items to process
-				$current_process_id = Process::createProcess( $taskType, array() );
-			} else {
-				// If is custom import or custom export and there is no current process, return empty array
-				return array();
-			}
-		} else {
-			$current_process_id    = $current_process->process_id;
-			$total_items_per_batch = 100;
-		}
-
-		$current_items_to_process = ProcessItems::getProcessItems( $current_process_id, $total_items_per_batch, 'pending' );
-
-		return $current_items_to_process;
-	}
-
 
 
 	public static function deactivate() {

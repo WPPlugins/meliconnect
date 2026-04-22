@@ -192,7 +192,7 @@ class DatabaseManager {
             `status` enum('pending','processing','paused','finished','failed') NOT NULL DEFAULT 'pending',
             `executed` int(11) DEFAULT 0,
             `total` int(11) NOT NULL DEFAULT 0,
-            `process_type` enum('automatic-import','automatic-export','custom-import','custom-export','sync') NOT NULL,
+            `process_type` varchar(50) NOT NULL,
             `total_success` int(11) NOT NULL DEFAULT 0,
             `total_fails` int(11) NOT NULL DEFAULT 0,
             `error_log` text DEFAULT NULL,
@@ -367,9 +367,36 @@ class DatabaseManager {
 				}
 			}
 
-		// Actualizamos la versión guardada
+        self::migrate_process_type_to_varchar();
+		
+        // Actualizamos la versión guardada
 		update_option( 'meliconnect_db_version', MELICONNECT_DATABASE_VERSION );
 	}
+
+    public static function migrate_process_type_to_varchar() {
+        global $wpdb;
+
+        $table_name           = $wpdb->prefix . 'meliconnect_processes';
+
+        $column = $wpdb->get_row( "SHOW COLUMNS FROM {$table_name} LIKE 'process_type'" );
+
+        if ( ! $column ) {
+            return;
+        }
+
+        // Si ya es varchar, no hacer nada
+        if ( stripos( $column->Type, 'varchar' ) !== false ) {
+            return;
+        }
+
+        // Migrar ENUM -> VARCHAR
+        $wpdb->query( "
+            ALTER TABLE {$table_name}
+            MODIFY process_type VARCHAR(50) NOT NULL
+        " );
+    }
+
+    
 
 	/**
 	 * Agrega columnas a la tabla si no existen

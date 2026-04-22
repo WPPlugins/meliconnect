@@ -56,6 +56,8 @@ class ProductDataFacade {
 			return false;
 		}
 
+        //Helper::logData( 'Transformed data: ' . print_r( $transformedData, true ), 'custom-import' );
+
 		// create woocommerce product
 		$woo_products_ids = $this->productCreationService->createProduct( $transformedData['data'], $meli_listing_data['data'] );
 

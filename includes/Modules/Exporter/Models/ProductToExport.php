@@ -19,6 +19,15 @@ class ProductToExport {
 		self::$table_name = $wpdb->prefix . 'meliconnect_products_to_export';
 	}
 
+    public static function truncate_table() {
+        global $wpdb;
+        self::init();
+
+		$table_name = self::$table_name;
+
+        $wpdb->query("TRUNCATE TABLE {$table_name}");
+    }
+
 
 
 	public static function count_products_to_export() {

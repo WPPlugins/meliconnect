@@ -37,6 +37,20 @@ class ExportController implements ControllerInterface {
 		return $data;
 	}
 
+    public static function handleSaveDefaultSeller() {
+        check_ajax_referer('meliconnect_nonce', 'nonce');
+
+        if (!current_user_can('manage_woocommerce')) {
+            wp_send_json_error();
+        }
+
+        $seller_id = sanitize_text_field($_POST['seller_id'] ?? '');
+
+        update_option('meliconnect_default_seller_id', $seller_id);
+
+        wp_send_json_success();
+    }
+
 
 
 	/* START HANDLE AJAX METHODS */
@@ -66,6 +80,10 @@ class ExportController implements ControllerInterface {
         $offset = intval($_POST['offset'] ?? 0);
         $limit  = 500;
 
+        if ($offset === 0) {
+            ProductToExport::truncate_table();
+        }
+
         // Total de productos (una vez)
         $total = Helper::get_woo_active_products_count();
 
@@ -78,6 +96,7 @@ class ExportController implements ControllerInterface {
 
         // Traer batch
         $products = Helper::get_woo_active_products($limit, $offset);
+        
 
         if(empty($products)){
 
@@ -229,40 +248,53 @@ class ExportController implements ControllerInterface {
 	}
 
 	public static function initExportProcess( $products_ids = array() ) {
-		// Obtener los listados de productos a exportar, si se proporcionan IDs específicos
-		$items = ProductToExport::get_products_to_export( $products_ids );
 
-		// Si no hay ítems, detener el proceso
-		if ( empty( $items ) ) {
-			return false;
-		}
+        $items = ProductToExport::get_products_to_export( $products_ids );
 
-		// Formatear los ítems en un solo paso
-		$formatedItems = array();
-		foreach ( $items as $item ) {
-			$formatedItems[] = array(
-				'meli_user_id'    => $item->meli_seller_id,
-				'meli_listing_id' => $item->vinculated_listing_id,
-				'woo_product_id'  => $item->woo_product_id,
-				'template_id'     => $item->vinculated_template_id,
-				'process_status'  => 'pending',
-			);
-		}
+        $default_seller_id = get_option('meliconnect_default_seller_id', '');
 
-		// Registrar el proceso inicial en la tabla wp_meliconnect_processes
-		$process_id = Process::createProcess( 'custom-export', $formatedItems );
 
-		// Si no se puede crear el proceso, detener el proceso
-		if ( ! $process_id ) {
-			return false;
-		}
+        if ( empty( $items ) ) {
+            return false;
+        }
 
-		// Actualizar el estado de los ítems en un solo paso
-		$woo_product_ids = array_column( $items, 'woo_product_id' );
-		ProductToExport::update_product_to_export_status( $woo_product_ids, 'processing' );
+        $formatedItems = array();
 
-		return true;
-	}
+        foreach ( $items as $item ) {
+            $meli_user_id = !empty($item->meli_seller_id) ? $item->meli_seller_id : $default_seller_id;
+
+            $formatedItems[] = array(
+                'meli_user_id'    => $meli_user_id,
+                'meli_listing_id' => $item->vinculated_listing_id,
+                'woo_product_id'  => $item->woo_product_id,
+                'template_id'     => $item->vinculated_template_id,
+                'process_status'  => 'pending',
+            );
+        }
+
+        $process_id = Process::createProcess( 'custom-export', $formatedItems );
+
+        if ( ! $process_id ) {
+            return false;
+        }
+
+        $woo_product_ids = array_column( $items, 'woo_product_id' );
+        ProductToExport::update_product_to_export_status( $woo_product_ids, 'processing' );
+
+        // Limpiar flag de cancelación
+        delete_option( 'meliconnect_export_cancel_requested' );
+
+        /**
+         * DISPARAR EXPORT
+         */
+        wp_schedule_single_event(
+            time(),
+            'meliconnect_process_user_custom_export',
+            [$process_id]
+        );
+
+        return true;
+    }
 
 	public static function handleDesvinculateListing() {
 		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'desvinculate_product_nonce' ) ) {

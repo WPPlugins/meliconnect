@@ -37,6 +37,14 @@ jQuery(document).ready(function ($) {
 
     });
 
+    jQuery(document).on('change', '[name="meliconnect_default_seller_id"]', function() {
+        jQuery.post(ajaxurl, {
+            action: 'meliconnect_save_default_seller',
+            seller_id: jQuery(this).val(),
+            nonce: meliconnect.nonce
+        });
+    });
+
     function openProgressModal() {
 
         MeliconSwal.fire({
@@ -390,66 +398,74 @@ jQuery(document).ready(function ($) {
 
     });
 
-    $('.meliconnect-toggle-json').on('click', function (e) {
+    $(document).on('click', '.meliconnect-toggle-json', function (e) {
         e.preventDefault();
 
-        var json_sent = $(this).data('json-sent');
+        let raw = $(this).attr('data-json-sent'); // usar attr, no data
 
-        var jsonContent = '';
-        if (typeof json_sent === 'object') {
-            jsonContent += `<p class="meliconnect-copy-json-sent-unformated" style="display:none">${JSON.stringify(json_sent, null, 2)}</p>`;
+        let jsonObj;
+        let formattedJson;
 
-            // Iterar sobre las claves del objeto y formatear cada una en un párrafo
-            for (var key in json_sent) {
-                if (json_sent.hasOwnProperty(key)) {
-                    var value = JSON.stringify(json_sent[key], null, 2);
-                    jsonContent += `<p><strong>${key}:</strong></p><pre>${value}</pre>`;
-                }
-            }
-        } else {
-            // Si no es un objeto, simplemente mostrar el valor como cadena
-            jsonContent = `<p>${json_sent}</p>`;
+        try {
+            jsonObj = JSON.parse(raw);
+            formattedJson = JSON.stringify(jsonObj, null, 2);
+        } catch (e) {
+            console.error('Error parseando JSON', e);
+            formattedJson = raw; // fallback
         }
 
         MeliconSwal.fire({
             icon: 'info',
             title: meliconnect_translations.alert_last_json_sent_title,
-            html: jsonContent, // Mostrar el JSON formateado en formato HTML
-            customClass: {
-                popup: 'meliconnect-swal-popup', // Clase personalizada para el popup
-                title: 'meliconnect-swal-title', // Clase personalizada para el título
-                content: 'meliconnect-swal-content' // Clase personalizada para el contenido
-            },
-            showCancelButton: true,
-            confirmButtonText: meliconnect_translations.copy_to_clipboard,
-            cancelButtonText: meliconnect_translations.back,
-            customClass: {
-                confirmButton: 'meliconnect-button meliconnect-is-primary',
-                cancelButton: 'meliconnect-button meliconnect-is-secondary'
-            },
-            preConfirm: function () {
-                // Función para copiar el JSON al portapapeles
-                var jsonContent = $('.meliconnect-copy-json-sent-unformated').html();
+            html: `
+                <pre id="meliconnect-json-content" style="text-align:left; max-height:400px; overflow:auto;">
+                ${formattedJson}
+                </pre>
 
-                var $temp = $("<div>");
-                $("body").append($temp);
-                $temp.attr("contenteditable", true)
-                    .html(jsonContent).select()
-                    .on("focus", function () { document.execCommand('selectAll', false, null); })
-                    .focus();
-                document.execCommand("copy");
-                $temp.remove();
-            }
-        }).then((result) => {
-            if (result.isConfirmed) {
-                // Alerta de éxito después de copiar al portapapeles
-                MeliconSwal.fire({
-                    icon: 'success',
-                    title: meliconnect_translations.copy_to_clipboard_success
-                });
+                <button id="meliconnect-copy-json-btn" class="meliconnect-button meliconnect-is-primary">
+                    ${meliconnect_translations.copy_to_clipboard}
+                </button>
+            `,
+            showConfirmButton: false,
+            showCloseButton: true,
+            customClass: {
+                popup: 'meliconnect-swal-popup',
+                title: 'meliconnect-swal-title',
+                content: 'meliconnect-swal-content'
+            },
+            didOpen: () => {
+                document.getElementById('meliconnect-copy-json-btn')
+                    .addEventListener('click', () => {
+
+                        const text = document.getElementById('meliconnect-json-content').innerText;
+
+                        navigator.clipboard.writeText(text).then(() => {
+                            MeliconSwal.fire({
+                                icon: 'success',
+                                title: meliconnect_translations.copy_to_clipboard_success,
+                                timer: 1200,
+                                showConfirmButton: false
+                            });
+                        }).catch(() => {
+                            // fallback
+                            const textarea = document.createElement('textarea');
+                            textarea.value = text;
+                            document.body.appendChild(textarea);
+                            textarea.select();
+                            document.execCommand('copy');
+                            document.body.removeChild(textarea);
+
+                            MeliconSwal.fire({
+                                icon: 'success',
+                                title: meliconnect_translations.copy_to_clipboard_success,
+                                timer: 1200,
+                                showConfirmButton: false
+                            });
+                        });
+
+                    });
             }
         });
-
     });
 
 

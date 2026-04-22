@@ -183,6 +183,8 @@ class WooCommerceProductCreationService {
 		// Asignar el título del producto
 		if ( isset( $product_data['title'] ) && $product_data['title'] !== false ) {
 			$woo_product->set_name( $product_data['title'] );
+
+            Helper::logData( 'Title: ' . $product_data['title'] . 'updated in product.', 'custom-import' );
 		} else {
 			Helper::logData( 'Title ignored by settings', 'custom-import' );
 		}
@@ -200,10 +202,10 @@ class WooCommerceProductCreationService {
 
 			if ( $existing_product_id ) {
 				// Si el SKU ya existe, puedes optar por omitir la asignación o manejarlo de otra manera
-				Helper::logData( 'El SKU ya existe: ' . $product_data['sku'] . '. Para el producto con ID: ' . $existing_product_id, 'custom-import' );
+				Helper::logData( 'Sku ' . $product_data['sku'] . ' already exists. Para el producto con ID: ' . $existing_product_id, 'custom-import' );
 			} else {
 				// Si el SKU no existe, lo asignamos al producto
-				Helper::logData( 'SKU: ' . $product_data['sku'], 'custom-import' );
+				Helper::logData( 'SKU: ' . $product_data['sku'] . ' updated in product.' , 'custom-import' );
 				$woo_product->set_sku( $product_data['sku'] );
 			}
 		} else {
@@ -212,7 +214,7 @@ class WooCommerceProductCreationService {
 
 		if ( isset( $product_data['gtin'] ) && $product_data['gtin'] !== false ) {
             
-            Helper::logData( 'GTIN: ' . $product_data['gtin'], 'custom-import' );
+            Helper::logData( 'GTIN: ' . $product_data['gtin'] . ' updated in product.', 'custom-import' );
 
 
             //Because GTIN is validated by woocommerce, we need to save it as a postmeta
@@ -237,6 +239,8 @@ class WooCommerceProductCreationService {
 			}
 
 			$woo_product->set_short_description( $product_data['short_description'] );
+
+            Helper::logData( 'Short description UPDATED succesfully', 'custom-import' );
 		} else {
 			Helper::logData( 'Short description ignored by settings', 'custom-import' );
 		}
@@ -248,6 +252,7 @@ class WooCommerceProductCreationService {
 			}
 
 			$woo_product->set_description( $product_data['description'] );
+            Helper::logData( 'Description UPDATED succesfully', 'custom-import' );
 		} else {
 			Helper::logData( 'Description ignored by settings', 'custom-import' );
 		}
@@ -288,20 +293,23 @@ class WooCommerceProductCreationService {
 		// Imágenes
 		if ( isset( $product_data['pictures']['main_image'] ) && $product_data['pictures']['main_image'] !== false ) {
 			$this->create_or_update_main_image( $woo_product->get_id(), $product_data['pictures']['main_image'], $meli_seller_id );
-		} else {
+            Helper::logData( 'Main image UPDATED succesfully', 'custom-import' );
+        } else {
 			Helper::logData( 'Main image ignored by settings', 'custom-import' );
 		}
 
 		if ( isset( $product_data['pictures']['gallery_images'] ) && $product_data['pictures']['gallery_images'] !== false ) {
 			$this->create_or_update_gallery_images( $woo_product->get_id(), $product_data['pictures']['gallery_images'], $meli_seller_id  );
-		} else {
+            Helper::logData( 'Gallery images UPDATED succesfully', 'custom-import' );
+        } else {
 			Helper::logData( 'Gallery images ignored by settings', 'custom-import' );
 		}
 
 		// Categorías y etiquetas
 		if ( isset( $product_data['extra_data']['categories'] ) && $product_data['extra_data']['categories'] !== false ) {
 			$this->createOrUpdateCategories( $woo_product->get_id(), $product_data['extra_data']['categories'] );
-		} else {
+            Helper::logData( 'Categories UPDATED succesfully', 'custom-import' );
+        } else {
 			Helper::logData( 'Categories ignored by settings', 'custom-import' );
 		}
 
@@ -311,7 +319,23 @@ class WooCommerceProductCreationService {
 
 		// Estado del producto
 		if ( isset( $product_data['status'] ) && $product_data['status'] !== false ) {
-			$woo_product->set_status( $product_data['status'] ); // (draft, pending, private, publish)
+            $prev_status = $woo_product->get_status();
+            $new_status  = $product_data['status'];
+
+            if ( $prev_status !== $new_status ) {
+
+                $woo_product->set_status( $new_status ); // (draft, pending, private, publish)
+                
+                Helper::logData(
+                    "STATUS CHANGED. FROM: {$prev_status} → TO: {$new_status}",
+                    'custom-import'
+                );
+            } else { 
+                Helper::logData(
+                    "STATUS unchanged: {$prev_status}",
+                    'custom-import'
+                );
+            }
 		} else {
 			Helper::logData( 'Status ignored by settings', 'custom-import' );
 		}
@@ -321,19 +345,50 @@ class WooCommerceProductCreationService {
 	}
 
 	private function add_simple_product_data( $woo_product, $product_data ) {
-		// Establecer el precio regular
-		$woo_product->set_regular_price( $product_data['price'] );
 
-		// Manejo del stock
-		$woo_product->set_manage_stock( $product_data['manage_stock'] );
-		$woo_product->set_stock_quantity( $product_data['available_quantity'] );
+        // ====== PREVIOUS VALUES ======
+        $prev_regular_price = $woo_product->get_regular_price();
+        $prev_sale_price    = $woo_product->get_sale_price();
+        $prev_manage_stock  = $woo_product->get_manage_stock();
+        $prev_stock_qty     = $woo_product->get_stock_quantity();
+        $prev_stock_status  = $woo_product->get_stock_status();
 
-		// Establecer el estado del stock de forma dinámica
-		$stock_status = ( $product_data['available_quantity'] > 0 ) ? 'instock' : 'outofstock';
-		$woo_product->set_stock_status( $stock_status );
+        // ====== NEW VALUES ======
+        $new_regular_price = $product_data['regular_price'];
+        $new_sale_price    = $product_data['sale_price'] ?? '';
+        $new_manage_stock  = $product_data['manage_stock'];
+        $new_stock_qty     = $product_data['available_quantity'];
+        $new_stock_status  = ( $new_stock_qty > 0 ) ? 'instock' : 'outofstock';
 
-		return true;
-	}
+        // ====== PRICE ======
+        $woo_product->set_regular_price( $new_regular_price );
+
+        if (!empty($new_sale_price) && $new_sale_price < $new_regular_price) {
+            $woo_product->set_sale_price( $new_sale_price );
+        } else {
+            // limpia promo si no corresponde
+            $woo_product->set_sale_price( '' );
+        }
+
+        // ====== STOCK ======
+        $woo_product->set_manage_stock( $new_manage_stock );
+        $woo_product->set_stock_quantity( $new_stock_qty );
+        $woo_product->set_stock_status( $new_stock_status );
+
+        // ====== LOGGING ======
+        Helper::logData(
+            'Product stock/price diff: ' . wp_json_encode([
+                'regular_price' => ['old' => $prev_regular_price, 'new' => $new_regular_price],
+                'sale_price'    => ['old' => $prev_sale_price, 'new' => $new_sale_price],
+                'manage_stock'  => ['old' => $prev_manage_stock, 'new' => $new_manage_stock],
+                'stock_qty'     => ['old' => $prev_stock_qty, 'new' => $new_stock_qty],
+                'stock_status'  => ['old' => $prev_stock_status, 'new' => $new_stock_status],
+            ]),
+            'custom-import'
+        );
+
+        return true;
+    }
 
 	private function assignVariableAttributes( $woo_product, $variations ) {
 		$attributes              = array();
@@ -399,7 +454,19 @@ class WooCommerceProductCreationService {
 				Helper::logData( 'Creating variation: ' . $product_id, 'custom-import' );
 			}
 
-			$variation->set_regular_price( $variation_data['price'] );
+            // ====== PREVIOUS VALUES ======
+            $prev_price        = $variation->get_regular_price();
+            $prev_stock_qty    = $variation->get_stock_quantity();
+            $prev_manage_stock = $variation->get_manage_stock();
+            $prev_stock_status = $variation->get_stock_status();
+
+            // ====== NEW VALUES ======
+            $new_price        = $variation_data['price'];
+            $new_stock_qty    = $variation_data['available_quantity'];
+            $new_manage_stock = $variation_data['manage_stock'];
+            $new_stock_status = ( $new_stock_qty > 0 ) ? 'instock' : 'outofstock';
+
+			$variation->set_regular_price( $new_price  );
 			
             $final_sku = $this->resolveVariationSku( $variation_data, $existing_variation_id );
 
@@ -407,8 +474,26 @@ class WooCommerceProductCreationService {
                 $variation->set_sku( $final_sku );
             }
 
-			$variation->set_stock_quantity( $variation_data['available_quantity'] );
-			$variation->set_manage_stock( $variation_data['manage_stock'] );
+			$variation->set_manage_stock( $new_manage_stock );
+
+            if ( $new_manage_stock ) {
+                $variation->set_stock_quantity( $new_stock_qty );
+                $variation->set_stock_status( $new_stock_status );
+            } else {
+                $variation->set_stock_quantity( null );
+                $variation->set_stock_status( $new_stock_status );
+            }
+
+            Helper::logData(
+                'Variation diff: ' . wp_json_encode([
+                    'variation_id' => $existing_variation_id ?: 'NEW',
+                    'price' => ['old' => $prev_price, 'new' => $new_price],
+                    'stock_qty' => ['old' => $prev_stock_qty, 'new' => $new_stock_qty],
+                    'manage_stock' => ['old' => $prev_manage_stock, 'new' => $new_manage_stock],
+                    'stock_status' => ['old' => $prev_stock_status, 'new' => $new_stock_status],
+                ]),
+                'custom-import'
+            );
 
 			// Asignar atributos de la variación
 			$attributes = array();
@@ -688,35 +773,7 @@ class WooCommerceProductCreationService {
 	}
 
 
-	private function add_variable_product_data( $woo_product, $product_data ) {
-		$variations = $product_data['variations'];
 
-		foreach ( $variations as $variation_data ) {
-			// Crear una nueva variación
-			$variation = new \WC_Product_Variation();
-			$variation->set_parent_id( $woo_product->get_id() );
-
-			// Establecer los atributos de la variación
-			$variation->set_attributes( $variation_data['attributes'] );
-
-			// Establecer el precio y stock de la variación
-			$variation->set_regular_price( $variation_data['price'] );
-			$variation->set_stock_quantity( $variation_data['available_quantity'] );
-
-			$stock_status = ( $product_data['available_quantity'] > 0 ) ? 'instock' : 'outofstock';
-			$variation->set_stock_status( $stock_status );
-
-			// Guardar la variación
-			$variation_id = $variation->save();
-
-			if ( is_wp_error( $variation_id ) ) {
-				Helper::logData( 'Error creating variation: ' . $variation_id, 'custom-import' );
-				continue;
-			}
-		}
-
-		return true;
-	}
 
 	private function createOrUpdateProductAttributes( $product, $attrs ) {
 		$productAttributes = $product->get_attributes(); // Obtener los atributos existentes

@@ -148,7 +148,19 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
                                 <div class="meliconnect-column meliconnect-is-6">
 							        <h2><?php esc_html_e( 'Woocommerce Products', 'meliconnect' ); ?></h2>
                                 </div>
-                                
+                                <div class="meliconnect-column meliconnect-is-3">
+                                    <div class="meliconnect-field">
+                                        <label class="meliconnect-label">
+                                            <?php esc_html_e('Default Seller for New Listings', 'meliconnect'); ?>
+                                        </label>
+
+                                        <?php
+                                        $selectName = 'meliconnect_default_seller_id';
+                                        $selected   = get_option('meliconnect_default_seller_id', '');
+                                        include MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/meliconnect_sellers_select.php';
+                                        ?>
+                                    </div>
+                                </div>
                                 <div class="meliconnect-column meliconnect-is-2">
 									<button 
 										type="button"

@@ -74,11 +74,11 @@ class UserListingToImport {
 
         $families        = self::groupListingsByFamily( $meli_user_listings_data );
 
-        //Helper::logData( 'Families: ' . $families, 'import' );
+        //Helper::logData( 'Families: ' . $families, 'import-actions' );
 
 
         $family_parents  = self::calculateFamilyParents( $families );
-        //Helper::logData( 'family_parents: ' . $family_parents, 'import' );
+        //Helper::logData( 'family_parents: ' . $family_parents, 'import-actions' );
 
         foreach ( $meli_user_listings_data as $meli_listing_id => $listing_data ) {
 
@@ -474,7 +474,7 @@ class UserListingToImport {
 
 		$table_name = self::$table_name;
 
-		Helper::logData( 'Updating user listing with id: ' . $user_listing_id, 'import' );
+		Helper::logData( 'Updating user listing with id: ' . $user_listing_id, 'import-actions' );
 
 		$is_match_by_sku   = ( $match_by == 'sku' ) ? 1 : 0;
 		$is_match_by_name  = ( $match_by == 'name' ) ? 1 : 0;
@@ -488,7 +488,7 @@ class UserListingToImport {
 			'updated_at'                => current_time( 'mysql' ),
 		);
 
-		Helper::logData( 'Data to update:' . wp_json_encode( $data_to_update ), 'import' );
+		Helper::logData( 'Data to update:' . wp_json_encode( $data_to_update ), 'import-actions' );
 
 		$result = $wpdb->update(
 			$table_name,
@@ -508,9 +508,9 @@ class UserListingToImport {
 		);
 
 		if ( $result === false ) {
-			Helper::logData( 'Failed to update the vinculated product with id:' . $product_id, 'import' );
+			Helper::logData( 'Failed to update the vinculated product with id:' . $product_id, 'import-actions' );
 			$error = $wpdb->last_error;
-			Helper::logData( $error, 'import' );
+			Helper::logData( $error, 'import-actions' );
 			return false;
 		}
 
@@ -526,7 +526,7 @@ class UserListingToImport {
 
 		// Validar el status
 		if ( empty( $status ) ) {
-			Helper::logData( 'Invalid status provided for update', 'import' );
+			Helper::logData( 'Invalid status provided for update', 'import-actions' );
 			return false;
 		}
 
@@ -540,7 +540,7 @@ class UserListingToImport {
 
 		if ( $result === false ) {
 			$error = $wpdb->last_error;
-			Helper::logData( $error, 'import' );
+			Helper::logData( $error, 'import-actions' );
 			return false;
 		}
 
@@ -597,7 +597,7 @@ class UserListingToImport {
 			$meli_listing_ids = array( $meli_listing_ids );
 		}
 
-		Helper::logData( 'meli_listing_ids: ' . wp_json_encode( $meli_listing_ids ) );
+		Helper::logData( 'Clearing matches for meli_listing_ids: ' . wp_json_encode( $meli_listing_ids ), 'import-actions' );
 
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.NotPrepared
 		// Construir query y argumentos dinámicamente
@@ -622,6 +622,7 @@ class UserListingToImport {
                 OR is_product_match_manually = 1
             )
         ";
+            Helper::logData( 'SQL: ' . $sql, 'import-actions' );
 
 			$result = $wpdb->query( $wpdb->prepare( $sql, ...$args ) );
 		} else {
@@ -637,6 +638,7 @@ class UserListingToImport {
                 OR is_product_match_by_name = 1
                 OR is_product_match_manually = 1
         ";
+            Helper::logData( 'SQL: ' . $sql, 'import-actions' );
 
 			$result = $wpdb->query( $wpdb->prepare( $sql, current_time( 'mysql' ) ) );
 		}
@@ -644,7 +646,7 @@ class UserListingToImport {
 
 		// Manejo de errores
 		if ( $result === false ) {
-			Helper::logData( 'Failed to clear the matches: ' . $wpdb->last_error );
+			Helper::logData( 'Failed to clear the matches: ' . $wpdb->last_error , 'import-actions' );
 			return false;
 		}
 
@@ -767,4 +769,33 @@ class UserListingToImport {
 
 		return $result;
 	}
+
+    public static function mark_as_deleted($meli_listing_id) {
+        if (empty($meli_listing_id)) {
+            return false;
+        }
+
+        global $wpdb;
+        self::init();
+
+        $table_name = self::$table_name;
+
+        $result = $wpdb->update(
+            $table_name,
+            [
+                'vinculated_product_id' => 0,
+                'import_status'         => 'pending',
+            ],
+            [
+                'meli_listing_id' => $meli_listing_id,
+            ]
+        );
+
+        if ($result === false) {
+            Helper::logData('Error updating listing: ' . $wpdb->last_error, 'delete-worker');
+            return false;
+        }
+
+        return $result;
+    }
 }

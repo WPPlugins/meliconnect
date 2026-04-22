@@ -1,5 +1,10 @@
 jQuery(document).ready(function ($) {
 
+    const totalElement = $('#meliconnect-products-to-process-total');
+    const totalLabel = $('#meliconnect-total-label');
+    const originalTotal = parseInt(totalElement.text());
+
+
     $('#action-to-do').select2();
 
     $(document).on('click', '.meliconnect-remove-filter', function (e) {
@@ -192,30 +197,46 @@ jQuery(document).ready(function ($) {
 
     // Manejar el clic en el checkbox "Seleccionar todos"
     $('#cb-select-all-1').on('change', function () {
-        // Comprobar si el checkbox "Seleccionar todos" está marcado
         const isChecked = $(this).is(':checked');
 
-        // Seleccionar o deseleccionar todos los checkboxes en la página
-        $('.bulk-checkbox').prop('checked', isChecked);
+        let currentValues = localStorage.getItem(storageKey)
+            ? localStorage.getItem(storageKey).split(',')
+            : [];
 
-        // Actualizar el conteo y el almacenamiento local
-        let selectedIds = [];
-        if (isChecked) {
-            // Obtener los valores de los checkboxes en la página actual
-            $('.bulk-checkbox:checked').each(function () {
-                selectedIds.push($(this).val());
-            });
-        }
-        saveSelectedIds(selectedIds);
-        updateSelectedCount();
+        $('.bulk-checkbox').each(function () {
+            const val = $(this).val();
+
+            if (isChecked) {
+                $(this).prop('checked', true);
+                if (!currentValues.includes(val)) {
+                    currentValues.push(val);
+                }
+            } else {
+                $(this).prop('checked', false);
+                currentValues = currentValues.filter(v => v !== val);
+            }
+        });
+
+        saveSelectedIds(currentValues);
     });
 
+
     function updateSelectedCount() {
-        // Obtener el total de IDs almacenados en el localStorage
         let savedIds = localStorage.getItem(storageKey);
-        let selectedCount = savedIds ? savedIds.split(',').length : 0;
+        let selectedCount = savedIds ? savedIds.split(',').filter(id => id).length : 0;
+
+        // contador del tag
         $('#selected-items-count').text(selectedCount);
         $('.meliconnect-import-selected-items-tag-column').toggle(selectedCount > 0);
+
+        // 🔥 cambiar label + valor
+        if (selectedCount > 0) {
+            totalElement.text(selectedCount);
+            totalLabel.text('Selected to import');
+        } else {
+            totalElement.text(originalTotal);
+            totalLabel.text('Total to import');
+        }
     }
 
     // Cargar los IDs seleccionados del localStorage al cargar la página
@@ -240,19 +261,28 @@ jQuery(document).ready(function ($) {
 
     $('.bulk-checkbox').on('change', function () {
         let checkboxValue = $(this).val();
-        let currentValues = localStorage.getItem(storageKey) ? localStorage.getItem(storageKey).split(',') : [];
+        let currentValues = localStorage.getItem(storageKey)
+            ? localStorage.getItem(storageKey).split(',')
+            : [];
 
         if ($(this).is(':checked')) {
             if (!currentValues.includes(checkboxValue)) {
                 currentValues.push(checkboxValue);
             }
         } else {
-            currentValues = currentValues.filter(function (value) {
-                return value !== checkboxValue;
-            });
+            currentValues = currentValues.filter(value => value !== checkboxValue);
         }
 
         saveSelectedIds(currentValues);
+
+        // 🔥 sync header checkbox
+        const totalCheckboxes = $('.bulk-checkbox').length;
+        const checkedCheckboxes = $('.bulk-checkbox:checked').length;
+
+        $('#cb-select-all-1').prop(
+            'checked',
+            totalCheckboxes === checkedCheckboxes
+        );
     });
 
     $('#meliconnect-clear-selected-items').on('click', function () {
@@ -311,13 +341,23 @@ jQuery(document).ready(function ($) {
 
     $('#meliconnect-process-import-button').on('click', function (e) {
         e.preventDefault();
-    
-        clearSelectedItems();
-    
+
+        let selectedAction = $('#meliconnect-bulk-action-select').val();
+        let selectedIds = localStorage.getItem('selected-listing-ids');
+
+        if (!selectedAction) {
+            MeliconSwal.fire({
+                icon: 'warning',
+                title: meliconnect_translations.error,
+                text: meliconnect_translations.select_action_first
+            });
+            return;
+        }
+
         MeliconSwal.fire({
-            icon: 'info',
-            title: meliconnect_translations.alert_title_import_process_init,
-            text: meliconnect_translations.alert_body_import_process_init,
+            icon: 'warning',
+            title: meliconnect_translations.confirm,
+            text: meliconnect_translations.confirm_action_execution,
             showCancelButton: true,
             confirmButtonText: meliconnect_translations.confirm,
             cancelButtonText: meliconnect_translations.cancel,
@@ -326,29 +366,97 @@ jQuery(document).ready(function ($) {
                 cancelButton: 'meliconnect-button meliconnect-is-secondary'
             }
         }).then((result) => {
-            if (result.isConfirmed) {
-                $.ajax({
-                    url: meliconnect_translations.admin_ajax_url,
-                    type: 'POST',
-                    data: {
-                        action: 'meliconnect_init_import_process',
-                        nonce: meliconnect_translations.init_import_process_nonce,
-                        filters: window.location.search
-                    },
-                    success: function (response) {
+
+            if (!result.isConfirmed) return;
+
+            $.ajax({
+                url: meliconnect_translations.admin_ajax_url,
+                type: 'POST',
+                data: {
+                    action: 'meliconnect_process_action_import',
+                    nonce: meliconnect_translations.process_action_nonce,
+                    action_to_do: selectedAction,
+                    selected_ids: selectedIds, // puede ser null
+                    filters: window.location.search
+                },
+                success: function (response) {
+                    if (response.success) {
+                        clearSelectedItems();
                         location.reload();
-                    },
-                    error: function (xhr, status, error) {
+                    } else {
                         MeliconSwal.fire({
                             icon: 'error',
                             title: meliconnect_translations.error,
-                            text: error || meliconnect_translations.default_error_message,
+                            text: response.data.message || meliconnect_translations.default_error_message,
                         });
                     }
-                });
-            }
+                },
+                error: function (xhr, status, error) {
+                    MeliconSwal.fire({
+                        icon: 'error',
+                        title: meliconnect_translations.error,
+                        text: error || meliconnect_translations.default_error_message,
+                    });
+                }
+            });
+
         });
     });
+
+    $('#meliconnect-bulk-action-select').on('change', function () {
+
+        let action = $(this).val();
+
+        // defaults desde traducciones
+        let label = meliconnect_translations.process_import_label || 'Process Import';
+        let description = meliconnect_translations.action_desc_default;
+
+        switch (action) {
+
+            case 'import-selected':
+                label = meliconnect_translations.label_import;
+                description = meliconnect_translations.action_desc_import;
+                break;
+
+            case 'match-items-products-by-name':
+                label = meliconnect_translations.label_match_name;
+                description = meliconnect_translations.action_desc_match_name;
+                break;
+
+            case 'match-items-products-by-sku':
+                label = meliconnect_translations.label_match_sku;
+                description = meliconnect_translations.action_desc_match_sku;
+                break;
+
+            case 'desvinculate-items-products':
+                label = meliconnect_translations.label_desvinculate;
+                description = meliconnect_translations.action_desc_desvinculate;
+                break;
+
+            case 'delete-items-in-woocommerce':
+                label = meliconnect_translations.label_delete;
+                description = meliconnect_translations.action_desc_delete;
+                break;
+
+            case 'delete-items-in-woocommerce-and-images':
+                label = meliconnect_translations.label_delete_with_images;
+                description = meliconnect_translations.action_desc_delete_with_images;
+                break;
+        }
+
+        // actualizar UI
+        $('#meliconnect-process-import-button span:last').text(label);
+
+        $('#meliconnect-action-description').removeClass('meliconnect-has-text-danger meliconnect-has-text-warning');
+        $('#meliconnect-action-description').text(description);
+
+        if (action.includes('delete')) {
+            $('#meliconnect-action-description').addClass('meliconnect-has-text-danger');
+        }
+
+    });
+
+
     
 
     $('#meliconnect-importer-cancel-process').on('click', function (e) {
@@ -451,77 +559,7 @@ jQuery(document).ready(function ($) {
     setInterval(updateProgress, 5000);
 
 
-    $('#meliconnect-import-bulk-actions-form').on('submit', function (e) {
-        e.preventDefault();
     
-        // Obtener los IDs seleccionados desde localStorage
-        let selectedIds = localStorage.getItem('selected-listing-ids');
-    
-        if (selectedIds) {
-            let selectedAction = $('#action-to-do').val();
-    
-            if (selectedAction === '-1') {
-                // Mostrar una alerta si la acción es inválida
-                MeliconSwal.fire({
-                    icon: 'error',
-                    title: meliconnect_translations.invalid_action,
-                    text: meliconnect_translations.please_select_a_valid_bulk_action,
-                });
-            } else {
-                // Confirmar la acción
-                MeliconSwal.fire({
-                    icon: 'warning',
-                    title: meliconnect_translations.alert_title_apply_bulk_action,
-                    text: meliconnect_translations.alert_body_apply_bulk_action,
-                    showCancelButton: true,
-                    confirmButtonText: meliconnect_translations.confirm,
-                    cancelButtonText: meliconnect_translations.cancel,
-                    customClass: {
-                        confirmButton: 'meliconnect-button meliconnect-is-primary',
-                        cancelButton: 'meliconnect-button meliconnect-is-secondary'
-                    }
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        $.ajax({
-                            url: meliconnect_translations.admin_ajax_url,
-                            type: 'POST',
-                            data: {
-                                action: 'meliconnect_bulk_import_action',
-                                action_to_do: selectedAction,
-                                meli_listing_ids: selectedIds,
-                                nonce: meliconnect_translations.import_bulk_action_nonce
-                            },
-                            success: function (response) {
-                                if (response.success) {
-                                    location.reload();
-                                } else {
-                                    MeliconSwal.fire({
-                                        icon: 'error',
-                                        title: 'Error',
-                                        text: response.data.message || meliconnect_translations.default_error_message,
-                                    });
-                                }
-                            },
-                            error: function (xhr, status, error) {
-                                MeliconSwal.fire({
-                                    icon: 'error',
-                                    title: meliconnect_translations.error,
-                                    text: error || meliconnect_translations.default_error_message,
-                                });
-                            }
-                        });
-                    }
-                });
-            }
-        } else {
-            // Mostrar alerta si no hay ítems seleccionados
-            MeliconSwal.fire({
-                icon: 'warning',
-                title: meliconnect_translations.no_items_selected,
-                text: meliconnect_translations.select_items_to_apply_action,
-            });
-        }
-    });
     
 
     $('.meliconnect-delete-product-vinculation').on('click', function (e) {

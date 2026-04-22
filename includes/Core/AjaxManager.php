@@ -31,11 +31,15 @@ class AjaxManager {
 		/* Import Ajax */
 		add_action( 'wp_ajax_meliconnect_get_meli_user_listings', array( ImportController::class, 'handleGetMeliUserListings' ) );// get_meli_user_listings_nonce
 		add_action( 'wp_ajax_meliconnect_reset_user_listings', array( ImportController::class, 'handleResetMeliUserListings' ) );// reset_listings_nonce
-		add_action( 'wp_ajax_meliconnect_init_import_process', array( ImportController::class, 'handleInitImportProcess' ) );// init_import_process_nonce
-		add_action( 'wp_ajax_meliconnect_cancel_custom_import', array( ImportController::class, 'handleCancelCustomImport' ) );// cancel_custom_import_nonce
+		//add_action( 'wp_ajax_meliconnect_init_import_process', array( ImportController::class, 'handleInitImportProcess' ) );// init_import_process_nonce
+		
+        add_action ( 'wp_ajax_meliconnect_process_action_import', array( ImportController::class, 'handleProcessActionImport' ) );// process_action_nonce
+
+        add_action( 'wp_ajax_meliconnect_cancel_custom_import', array( ImportController::class, 'handleCancelCustomImport' ) );// cancel_custom_import_nonce
 		add_action( 'wp_ajax_meliconnect_cancel_finished_processes', array( ImportController::class, 'handleCancelFinishedProcesses' ) );// cancel_finished_processes_nonce
-		add_action( 'wp_ajax_meliconnect_bulk_import_action', array( ImportController::class, 'handleBulkImportAction' ) );// import_bulk_action_nonce
-		add_action( 'wp_ajax_meliconnect_desvinculate_woo_product', array( ImportController::class, 'handleDesvinculateWooProduct' ) );// desvinculate_product_nonce
+		//add_action( 'wp_ajax_meliconnect_bulk_import_action', array( ImportController::class, 'handleBulkImportAction' ) );// import_bulk_action_nonce
+		
+        add_action( 'wp_ajax_meliconnect_desvinculate_woo_product', array( ImportController::class, 'handleDesvinculateWooProduct' ) );// desvinculate_product_nonce
 		add_action( 'wp_ajax_meliconnect_match_listings_with_products', array( ImportController::class, 'handleMatchListingsWithProducts' ) );// match_listings_with_products_nonce
 		add_action( 'wp_ajax_meliconnect_clear_matches', array( ImportController::class, 'handleClearMatches' ) );// clear_all_matches_nonce
 		add_action( 'wp_ajax_meliconnect_get_match_available_products', array( ImportController::class, 'handleGetMatchAvailableProducts' ) );// get_match_available_products_nonce
@@ -49,6 +53,7 @@ class AjaxManager {
 		add_action( 'wp_ajax_meliconnect_clean_custom_export_process', array( ExportController::class, 'handleCleanCustomExportProcess' ) );// clean_custom_export_nonce
         /* add_action( 'wp_ajax_meliconnect_fill_products', array( ExportController::class, 'handleFillExportProductsTable' )); */
         add_action( 'wp_ajax_meliconnect_fill_products_step', array( ExportController::class, 'handleFillProductsStep' ));
+        add_action( 'wp_ajax_meliconnect_save_default_seller', array( ExportController::class, 'handleSaveDefaultSeller' ));
 
 		/* Product Edit Ajax */
 		add_action( 'wp_ajax_meliconnect_load_meli_categories', array( Helper::class, 'handleLoadMeliCategories' ) ); // meliconnect_load_meli_categories_nonce

@@ -20,29 +20,144 @@ class ImportController implements ControllerInterface {
 	public function __construct() {}
 
 	public function getData() {
-		// Logic to get and return data
-		$data             = array();
-		$process          = Process::getCurrentProcessData( 'custom-import' );
-		$process_finished = Process::getCurrentProcessData( 'custom-import', array( 'finished' ) );
 
-		$data = array(
-            'sellers_exceeding_limit'                   => UserConnection::getSellersExceedingLimit(),
-			'import_process_finished'                   => $process_finished,
-			'import_process_data'                       => $process,
-			'execution_time'                            => Process::calculateExecutionTime( $process ),
-			'meli_user_listings_to_import_count'        => UserListingToImport::get_user_listings_count(),
-			'meli_user_listings_active_to_import_count' => UserListingToImport::get_user_listings_count_by_status( 'active' ),
-			'woo_total_active_products'                 => Helper::get_woo_active_products_count(),
-			'woo_total_vinculated_products'             => count( Helper::getProductsWithMeta( 'meliconnect_meli_listing_id' ) ),
-		);
+        $import_process  = Process::getCurrentProcessData('custom-import');
+        $delete_process  = Process::getCurrentProcessData('delete-products-and-images');
 
-		return $data;
-	}
+        $import_finished = Process::getCurrentProcessData('custom-import', ['finished']);
+        $delete_finished = Process::getCurrentProcessData('delete-products-and-images', ['finished']);
+
+        // Elegir el proceso activo (prioridad: el que esté en processing)
+        $current_process = null;
+        $current_finished = null;
+
+        if (!empty($import_process) && $import_process->status === 'processing') {
+            $current_process = $import_process;
+        } elseif (!empty($delete_process) && $delete_process->status === 'processing') {
+            $current_process = $delete_process;
+        }
+
+        if (!$current_process) {
+            if (!empty($import_finished)) {
+                $current_finished = $import_finished;
+            } elseif (!empty($delete_finished)) {
+                $current_finished = $delete_finished;
+            }
+        }
+
+        return [
+            'current_process'  => $current_process,
+            'current_finished' => $current_finished,
+            'execution_time'   => Process::calculateExecutionTime($current_process),
+            'meli_user_listings_to_import_count' => UserListingToImport::get_user_listings_count(),
+            'meli_user_listings_active_to_import_count' => UserListingToImport::get_user_listings_count_by_status('active'),
+            'woo_total_active_products' => Helper::get_woo_active_products_count(),
+            'woo_total_vinculated_products' => count(Helper::getProductsWithMeta('meliconnect_meli_listing_id')),
+        ];
+    }
 
 
 
 
 	/* START HANDLE AJAX METHODS */
+
+    public static function handleProcessActionImport() {
+
+        if (
+            ! isset( $_POST['nonce'] ) ||
+            ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'process_action_nonce' )
+        ) {
+            wp_send_json_error( esc_html__( 'Invalid nonce', 'meliconnect' ) );
+        }
+
+        if ( ! current_user_can( 'meliconnect_manage_plugin' ) ) {
+            wp_send_json_error( esc_html__( 'You do not have permission', 'meliconnect' ) );
+        }
+
+        $action = sanitize_text_field( wp_unslash( $_POST['action_to_do'] ?? '' ) );
+        $selected_ids = sanitize_text_field( wp_unslash( $_POST['selected_ids'] ?? '' ) );
+
+        
+
+        $filters = [];
+        if ( ! empty( $_POST['filters'] ) ) {
+            parse_str( ltrim( $_POST['filters'], '?' ), $filters );
+        }
+
+        $selected_ids_arr = ! empty( $selected_ids ) ? explode( ',', $selected_ids ) : [];
+
+        
+
+        // 🔥 PRIORIDAD: seleccionados > filtros
+        if ( ! empty( $selected_ids_arr ) ) {
+            $items = UserListingToImport::get_user_listings_to_import( $selected_ids_arr );
+        } else {
+            $items = UserListingToImport::get_user_listings_to_import_filtered( $filters );
+        }
+
+        if ( empty( $items ) ) {
+            wp_send_json_error( esc_html__( 'No items found', 'meliconnect' ) );
+        }
+
+        switch ( $action ) {
+
+            case 'import-selected':
+                self::runImportProcess( $items );
+                break;
+            case 'clear-matches':
+                Helper::logData( 'Clearing matches', 'import-actions' );
+                UserListingToImport::clear_matches( (!empty($selected_ids_arr)) ? $selected_ids_arr : 'all' );
+                break;
+
+            case 'match-items-products-by-name':
+            case 'match-items-products-by-sku':
+                Helper::logData( 'Matching items with products by ' . ( $action === 'match-items-products-by-name' ? 'name' : 'sku' ), 'import-actions' );
+                foreach ( $items as $user_listing ) {
+
+                    $product = ( $action === 'match-items-products-by-name' )
+                        ? Helper::get_product_by_name( $user_listing->meli_listing_title )
+                        : Helper::get_product_by_sku( $user_listing->meli_sku );
+
+                    if ( $product ) {
+                        UserListingToImport::update_vinculated_product(
+                            $user_listing->id,
+                            $product->ID,
+                            $action === 'match-items-products-by-name' ? 'name' : 'sku'
+                        );
+                    }
+                }
+                break;
+
+            case 'desvinculate-items-products':
+            case 'delete-items-in-woocommerce':
+
+                $delete = $action === 'delete-items-in-woocommerce';
+
+                foreach ( $items as $item ) {
+
+                    if ( empty( $item->vinculated_product_id ) ) continue;
+
+                    Helper::unlinkProduct( $item->vinculated_product_id );
+                    UserListingToImport::unlink_woo_product( $item->meli_listing_id );
+
+                    if ( $delete ) {
+                        Helper::change_woo_product_status( $item->vinculated_product_id, 'trash' );
+                    }
+                }
+                break;
+
+            case 'delete-items-in-woocommerce-and-images':
+
+                $ids = array_column( $items, 'meli_listing_id' );
+                self::initDeleteProcess( $ids );
+                break;
+
+            default:
+                wp_send_json_error( esc_html__( 'Invalid action', 'meliconnect' ) );
+        }
+
+        wp_send_json_success();
+    }
 
 	public static function handleClearSelectedProductsMatch() {
 
@@ -119,17 +234,17 @@ class ImportController implements ControllerInterface {
 			return;
 		}
 
-		Helper::logData( '------ START Match listings with products ------', 'import' );
+		Helper::logData( '------ START Match listings with products ------', 'import-actions' );
 
 		$match_by = isset( $_POST['match_by'] ) ? sanitize_text_field( wp_unslash( $_POST['match_by'] ) ) : 'name';
 
-		Helper::logData( 'Match by: ' . $match_by . '', 'import' );
+		Helper::logData( 'Match by: ' . $match_by . '', 'import-actions' );
 
 		$user_listings_to_import = UserListingToImport::get_not_vinculated_user_listings_to_import();
 
 		if ( ! $user_listings_to_import ) {
-			Helper::logData( 'No listings to import with pending vinculation', 'import' );
-			Helper::logData( '------ END Match listings with products ------', 'import' );
+			Helper::logData( 'No listings to import with pending vinculation', 'import-actions' );
+			Helper::logData( '------ END Match listings with products ------', 'import-actions' );
 			wp_send_json_error( esc_html__( 'No listings to import with pending vinculation', 'meliconnect' ) );
 			return;
 		}
@@ -139,24 +254,24 @@ class ImportController implements ControllerInterface {
 			$product = null;
 
 			if ( $match_by == 'name' ) {
-				Helper::logData( 'NAME to find: ' . $user_listing->meli_listing_title . '', 'import' );
+				Helper::logData( 'NAME to find: ' . $user_listing->meli_listing_title . '', 'import-actions' );
 				$product = Helper::get_product_by_name( $user_listing->meli_listing_title );
 			}
 
 			if ( $match_by == 'sku' ) {
-				Helper::logData( 'SKU to find: ' . $user_listing->meli_sku . '', 'import' );
+				Helper::logData( 'SKU to find: ' . $user_listing->meli_sku . '', 'import-actions' );
 				$product = Helper::get_product_by_sku( $user_listing->meli_sku );
 			}
 
 			if ( $product ) {
-				Helper::logData( 'Product found: ' . $product->post_title . '', 'import' );
+				Helper::logData( 'Product found: ' . $product->post_title . '', 'import-actions' );
 
 				UserListingToImport::update_vinculated_product( $user_listing->id, $product->ID, $match_by );
 			} else {
-				Helper::logData( 'Product NOT found by name or sku.', 'import' );
+				Helper::logData( 'Product NOT found by name or sku.', 'import-actions' );
 			}
 		}
-		Helper::logData( '------ END Match listings with products ------', 'import' );
+		Helper::logData( '------ END Match listings with products ------', 'import-actions' );
 		wp_send_json_success( esc_html__( 'Listings matched with products', 'meliconnect' ) );
 	}
 
@@ -348,99 +463,31 @@ class ImportController implements ControllerInterface {
 			return;
 		}
 
-		$deleted = Process::cancelFinishedProcesses( 'custom-import' );
+		$process_types = [
+            'custom-import',
+            'delete-products-and-images',
+        ];
 
-		if ( ! $deleted ) {
-			wp_send_json_error();
-		}
+        $deleted = false;
 
-		// unlock custom import process cron
-		delete_option( 'meliconnect_custom_import_lock' );
+        foreach ($process_types as $type) {
+            if (Process::cancelFinishedProcesses($type)) {
+                $deleted = true;
+            }
+        }
 
-		wp_send_json_success();
+        // limpiar locks
+        delete_option('meliconnect_custom_import_lock');
+        delete_option('meliconnect_delete_worker_lock');
+
+        if ( ! $deleted ) {
+            wp_send_json_error();
+        }
+
+        wp_send_json_success();
 	}
 
-	public static function handleBulkImportAction() {
-		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'import_bulk_action_nonce' ) ) {
-			Helper::logData( 'Invalid nonce', 'bulk-actions-import' );
-			wp_send_json_error( esc_html__( 'Invalid nonce', 'meliconnect' ) );
-			return;
-		}
-
-		// Verifica los permisos del usuario
-		if ( ! current_user_can( 'meliconnect_manage_plugin' ) ) {
-			Helper::logData( 'Permission denied', 'bulk-actions-import' );
-			wp_send_json_error( esc_html__( 'You do not have permission to perform this action', 'meliconnect' ) );
-			return;
-		}
-
-		$selected_ids = isset( $_POST['meli_listing_ids'] ) ? sanitize_text_field( wp_unslash( $_POST['meli_listing_ids'] ) ) : '';
-		$action       = isset( $_POST['action_to_do'] ) ? sanitize_text_field( wp_unslash( $_POST['action_to_do'] ) ) : '';
-
-		if ( ! $selected_ids || ! $action || $action == -1 ) {
-			Helper::logData( 'Invalid data: missing selected_ids or action', 'bulk-actions-import' );
-			wp_send_json_error( esc_html__( 'Invalid data', 'meliconnect' ) );
-		}
-
-		$selected_ids_arr = explode( ',', $selected_ids );
-		Helper::logData( 'Processing action: ' . $action, 'bulk-actions-import' );
-		Helper::logData( 'Selected IDs: ' . implode( ',', $selected_ids_arr ), 'bulk-actions-import' );
-
-		switch ( $action ) {
-			case 'import-selected':
-				Helper::logData( 'Initiating import process', 'bulk-actions-import' );
-				self::initImportProcess( $selected_ids_arr );
-				break;
-
-			case 'match-items-products-by-name':
-			case 'match-items-products-by-sku':
-				Helper::logData( 'Matching items by ' . ( $action == 'match-items-products-by-name' ? 'name' : 'SKU' ), 'bulk-actions-import' );
-				$selected_user_listings_to_import = UserListingToImport::get_user_listings_to_import( $selected_ids_arr );
-
-				foreach ( $selected_user_listings_to_import as $user_listing ) {
-					$product = ( $action == 'match-items-products-by-name' )
-						? Helper::get_product_by_name( $user_listing->meli_listing_title )
-						: Helper::get_product_by_sku( $user_listing->meli_sku );
-
-					if ( $product ) {
-						Helper::logData( "Product matched: {$product->ID} for listing {$user_listing->id}", 'bulk-actions-import' );
-						UserListingToImport::update_vinculated_product( $user_listing->id, $product->ID, $action == 'match-items-products-by-name' ? 'name' : 'sku' );
-					} else {
-						Helper::logData( "No product matched for listing {$user_listing->id}", 'bulk-actions-import' );
-					}
-				}
-				break;
-
-			case 'desvinculate-items-products':
-			case 'delete-items-in-woocommerce':
-				$deleting = ( $action == 'delete-items-in-woocommerce' );
-				Helper::logData( 'Unlinking items, deleting: ' . ( $deleting ? 'yes' : 'no' ), 'bulk-actions-import' );
-
-				foreach ( $selected_ids_arr as $meli_listing_id ) {
-					$meliListingdata = UserListingToImport::get_user_listing_by_listing_id( $meli_listing_id );
-
-					if ( ! isset( $meliListingdata->vinculated_product_id ) || empty( $meliListingdata->vinculated_product_id ) ) {
-						Helper::logData( "No vinculated product found for listing {$meli_listing_id}", 'bulk-actions-import' );
-						continue;
-					}
-
-					Helper::unlinkProduct( $meliListingdata->vinculated_product_id );
-					UserListingToImport::unlink_woo_product( $meli_listing_id );
-
-					if ( $deleting ) {
-						Helper::logData( "Setting product {$meliListingdata->vinculated_product_id} to trash", 'bulk-actions-import' );
-						Helper::change_woo_product_status( $meliListingdata->vinculated_product_id, 'trash' );
-					}
-				}
-				break;
-            
-			default:
-				Helper::logData( 'Unknown action', 'bulk-actions-import' );
-				break;
-		}
-
-		wp_send_json_success( array( 'message' => 'Bulk action processed successfully.' ) );
-	}
+	
 
 
 	public static function handleDesvinculateWooProduct() {
@@ -563,6 +610,13 @@ class ImportController implements ControllerInterface {
 
 	/* START CUSTOM METHODS */
 
+    public static function initDeleteProcess( $meli_listings_ids = [] ) {
+
+        $items = UserListingToImport::get_user_listings_to_import( $meli_listings_ids );
+
+        return self::runDeleteProcess( $items );
+    }
+
 	public static function initImportProcess( $meli_listings_ids = [] ) {
 
         $items = UserListingToImport::get_user_listings_to_import( $meli_listings_ids );
@@ -632,10 +686,49 @@ class ImportController implements ControllerInterface {
         return true;
     }
 
+    private static function runDeleteProcess( $items ) {
+
+        if ( empty( $items ) ) {
+            return false;
+        }
+
+        $formattedItems = array_map(
+            function ( $item ) {
+                return [
+                    'meli_user_id'    => $item->meli_user_id,
+                    'meli_listing_id' => $item->meli_listing_id,
+                    'woo_product_id'  => $item->vinculated_product_id,
+                    'process_status'  => 'pending',
+                ];
+            },
+            $items
+        );
+
+        $process_id = Process::createProcess( 'delete-products-and-images', $formattedItems );
+
+
+        if ( ! $process_id ) {
+            return false;
+        }
+
+        UserListingToImport::update_user_listing_item_import_status(
+            array_column( $items, 'meli_listing_id' ),
+            'processing'
+        );
+
+        wp_schedule_single_event(
+            time() + 10,
+            'meliconnect_process_delete_products_and_images',
+            [ $process_id ]
+        );
+
+        return true;
+    }
+
 	public static function multiGetListingsData( $seller_data, $meli_user_listings_ids ) {
 		$meli_user_listings_ids_chunk = array_chunk( $meli_user_listings_ids, 20 );
 
-		Helper::logData( 'Getting imported products extra data from seller: ' . $seller_data->user_id, 'importer' );
+		Helper::logData( 'Getting imported products extra data from seller: ' . $seller_data->user_id, 'import-actions');
 
 		$base_url = 'items?ids=';
 
@@ -649,12 +742,12 @@ class ImportController implements ControllerInterface {
 			$listingsWithExtraData = MeliconMeli::getWithHeader( $current_url, $seller_data->access_token );
 
 			if ( ! isset( $listingsWithExtraData['body'] ) || $listingsWithExtraData['httpCode'] !== 200 ) {
-				Helper::logData( 'Error getting chunk extra data in listings: ' . implode( ',', $chunk ), 'importer' );
+				Helper::logData( 'Error getting chunk extra data in listings: ' . implode( ',', $chunk ), 'import-actions');
 
-				Helper::logData( 'ListingsWithExtraData: ' . wp_json_encode( $listingsWithExtraData, JSON_PRETTY_PRINT ), 'importer' );
+				Helper::logData( 'ListingsWithExtraData: ' . wp_json_encode( $listingsWithExtraData, JSON_PRETTY_PRINT ), 'import-actions');
 
-				Helper::logData( 'Access Token: ' . $seller_data->access_token, 'importer' );
-				Helper::logData( 'current_url: ' . $current_url, 'importer' );
+				Helper::logData( 'Access Token: ' . $seller_data->access_token, 'import-actions');
+				Helper::logData( 'current_url: ' . $current_url, 'import-actions');
 
 				continue;
 			}
@@ -671,23 +764,23 @@ class ImportController implements ControllerInterface {
 		}
 
 		if ( ! empty( $listings_with_errors ) ) {
-			Helper::logData( 'Listings with errors: ' . wp_json_encode( $listings_with_errors, JSON_PRETTY_PRINT ), 'importer' );
+			Helper::logData( 'Listings with errors: ' . wp_json_encode( $listings_with_errors, JSON_PRETTY_PRINT ), 'import-actions');
 		}
 
-		Helper::logData( 'Obteined extra data from:' . count( $meli_user_listings_with_data ) . ' listings', 'importer' );
+		Helper::logData( 'Obteined extra data from:' . count( $meli_user_listings_with_data ) . ' listings', 'import-actions');
 
 		return $meli_user_listings_with_data;
 	}
 
 	public static function getMeliUserLisntingIds( $seller_data ) {
 		$meli_user_listings = array();
-		Helper::logData( 'Getting products from seller: ' . $seller_data->user_id, 'importer' );
+		Helper::logData( 'Getting products from seller: ' . $seller_data->user_id, 'import-actions');
 
 		$base_url = 'users/' . $seller_data->user_id . '/items/search?search_type=scan';
 		$items    = MeliconMeli::getWithHeader( $base_url, $seller_data->access_token );
 
 		if ( ! isset( $items['body']->results ) || ! is_iterable( $items['body']->results ) ) {
-			Helper::logData( 'Error getting products from seller: ' . $seller_data->user_id, 'importer' );
+			Helper::logData( 'Error getting products from seller: ' . $seller_data->user_id, 'import-actions');
 			return false;
 		}
 
@@ -717,7 +810,7 @@ class ImportController implements ControllerInterface {
 			}
 		}
 
-		Helper::logData( 'Listings from seller: ' . $seller_data->user_id . ' are: ' . wp_json_encode( $meli_user_listings, JSON_PRETTY_PRINT ), 'importer' );
+		Helper::logData( 'Listings from seller: ' . $seller_data->user_id . ' are: ' . wp_json_encode( $meli_user_listings, JSON_PRETTY_PRINT ), 'import-actions');
 
 		return $meli_user_listings;
 	}

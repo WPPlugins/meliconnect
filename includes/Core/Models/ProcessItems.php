@@ -141,10 +141,10 @@ class ProcessItems {
 						$table_name,
 						array(
 							'process_id'      => $process_id,
-							'meli_user_id'    => $item['meli_user_id'],
-							'meli_listing_id' => $item['meli_listing_id'],
-							'woo_product_id'  => $item['woo_product_id'],
-							'template_id'     => $item['template_id'],
+							'meli_user_id'    => $item['meli_user_id'] ?? null,
+							'meli_listing_id' => $item['meli_listing_id'] ?? null,
+							'woo_product_id'  => $item['woo_product_id'] ?? null,
+							'template_id'     => $item['template_id'] ?? null,
 							'process_status'  => 'pending',
 						)
 					);

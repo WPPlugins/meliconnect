@@ -25,6 +25,8 @@ $sellerSelectAddAll = isset( $sellerSelectAddAll ) ? $sellerSelectAddAll : false
 		$seller = $sellers[0];
 		echo '<p>' . esc_html( $seller->nickname ) . '</p>';
 		echo '<input type="hidden" name="' . esc_attr( $selectName ) . '" value="' . esc_attr( $seller->user_id ) . '">';
+
+        update_option('meliconnect_default_seller_id', $seller->user_id);
 	?>
 <?php else : ?>
 	<div class="meliconnect-control">
@@ -34,7 +36,11 @@ $sellerSelectAddAll = isset( $sellerSelectAddAll ) ? $sellerSelectAddAll : false
 					<option value="all" <?php selected( $selected_seller, 'all' ); ?>>
 						<?php echo esc_html__( 'All Sellers', 'meliconnect' ); ?>
 					</option>
-				<?php endif; ?>
+				<?php else : ?>
+                    <option value="">
+                        <?php echo esc_html__('Select a seller...', 'meliconnect'); ?>
+                    </option>
+                <?php endif; ?>
 				<?php foreach ( $sellers as $seller ) : ?>
 					<option value="<?php echo esc_attr( $seller->user_id ); ?>" <?php selected( $selected_seller, $seller->user_id ); ?>>
 						<?php echo esc_html( $seller->nickname ); ?>

@@ -24,6 +24,7 @@ class ComposerStaticInitabd149bf9c5a888436dd79f18e1de70c
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
         'Meliconnect\\Meliconnect\\Core\\AjaxManager' => __DIR__ . '/../..' . '/includes/Core/AjaxManager.php',
         'Meliconnect\\Meliconnect\\Core\\ApiManager' => __DIR__ . '/../..' . '/includes/Core/ApiManager.php',
+        'Meliconnect\\Meliconnect\\Core\\BatchProcessor' => __DIR__ . '/../..' . '/includes/Core/BatchProcessor.php',
         'Meliconnect\\Meliconnect\\Core\\Controllers\\ConnectionController' => __DIR__ . '/../..' . '/includes/Core/Controllers/ConnectionController.php',
         'Meliconnect\\Meliconnect\\Core\\Controllers\\SettingController' => __DIR__ . '/../..' . '/includes/Core/Controllers/SettingController.php',
         'Meliconnect\\Meliconnect\\Core\\CronManager' => __DIR__ . '/../..' . '/includes/Core/CronManager.php',

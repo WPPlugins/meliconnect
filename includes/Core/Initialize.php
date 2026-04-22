@@ -117,6 +117,7 @@ class Initialize {
 			'meliconnect_import_title'                   => 'always',
 			'meliconnect_import_stock'                   => 'always',
 			'meliconnect_import_price'                   => 'always',
+            'meliconnect_import_promotional_price'       => 'no',
 			'meliconnect_import_images'                  => 'always',
 			'meliconnect_import_sku'                     => 'always',
 			'meliconnect_import_categories'              => 'always',

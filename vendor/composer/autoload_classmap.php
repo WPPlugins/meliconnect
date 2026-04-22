@@ -9,6 +9,7 @@ return array(
     'Composer\\InstalledVersions' => $vendorDir . '/composer/InstalledVersions.php',
     'Meliconnect\\Meliconnect\\Core\\AjaxManager' => $baseDir . '/includes/Core/AjaxManager.php',
     'Meliconnect\\Meliconnect\\Core\\ApiManager' => $baseDir . '/includes/Core/ApiManager.php',
+    'Meliconnect\\Meliconnect\\Core\\BatchProcessor' => $baseDir . '/includes/Core/BatchProcessor.php',
     'Meliconnect\\Meliconnect\\Core\\Controllers\\ConnectionController' => $baseDir . '/includes/Core/Controllers/ConnectionController.php',
     'Meliconnect\\Meliconnect\\Core\\Controllers\\SettingController' => $baseDir . '/includes/Core/Controllers/SettingController.php',
     'Meliconnect\\Meliconnect\\Core\\CronManager' => $baseDir . '/includes/Core/CronManager.php',

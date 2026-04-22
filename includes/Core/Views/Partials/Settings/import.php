@@ -67,6 +67,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 									);
 									?>
 
+                                    <?php
+                                    self::print_setting_select(
+                                        'meliconnect_import_promotional_price',
+                                        esc_html__( 'Promotional Price', 'meliconnect' ),
+                                        $import_data['meliconnect_import_promotional_price'] ?? 'no',
+                                        array(
+                                            'no'        => esc_html__( 'Do not import', 'meliconnect' ),
+                                            'always'    => esc_html__( 'Always', 'meliconnect' ),
+                                            'on_create' => esc_html__( 'On Create', 'meliconnect' ),
+                                        )
+                                    );
+                                    ?>
+
 									<?php self::print_setting_select( 'meliconnect_import_images', esc_html__( 'Images', 'meliconnect' ), $import_data['meliconnect_import_images'] ); ?>
 
 									<?php self::print_setting_select( 'meliconnect_import_sku', esc_html__( 'SKU', 'meliconnect' ), $import_data['meliconnect_import_sku'] ); ?>

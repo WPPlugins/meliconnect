@@ -215,7 +215,8 @@ class SettingController implements ControllerInterface {
 		$import_title          = isset( $_POST['meliconnect_import_title'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_title'] ) ) : '';
 		$import_stock          = isset( $_POST['meliconnect_import_stock'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_stock'] ) ) : '';
 		$import_price          = isset( $_POST['meliconnect_import_price'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_price'] ) ) : '';
-		$import_images         = isset( $_POST['meliconnect_import_images'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_images'] ) ) : '';
+		$import_promotional_price = isset( $_POST['meliconnect_import_promotional_price'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_promotional_price'] ) ) : '';
+        $import_images         = isset( $_POST['meliconnect_import_images'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_images'] ) ) : '';
 		$import_sku            = isset( $_POST['meliconnect_import_sku'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_sku'] ) ) : '';
 		$import_categories     = isset( $_POST['meliconnect_import_categories'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_import_categories'] ) ) : '';
 		$import_max_categories_level = isset( $_POST['meliconnect_max_category_level'] ) ? sanitize_text_field( wp_unslash( $_POST['meliconnect_max_category_level'] ) ) : '';
@@ -240,6 +241,7 @@ class SettingController implements ControllerInterface {
 		update_option( 'meliconnect_import_title', $import_title );
 		update_option( 'meliconnect_import_stock', $import_stock );
 		update_option( 'meliconnect_import_price', $import_price );
+        update_option( 'meliconnect_import_promotional_price', $import_promotional_price );
 		update_option( 'meliconnect_import_images', $import_images );
 		update_option( 'meliconnect_import_sku', $import_sku );
 		update_option( 'meliconnect_import_categories', $import_categories );

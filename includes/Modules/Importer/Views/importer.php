@@ -103,20 +103,32 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 
 			<!-- END FIND MATCH MODAL -->
 			<div id="meliconnect-importer-container" class="meliconnect-container meliconnect-importer-container meliconnect-overflow-x">
-				<?php if ( isset( $data['import_process_data']->status ) && $data['import_process_data']->status == 'processing' ) { ?>
+				<?php if ( isset( $data['current_process']->status ) && $data['current_process']->status == 'processing' ) { ?>
 					<div id="meliconnect-process-in-progress" class="meliconnect-box">
 						<div class="meliconnect-columns meliconnect-is-align-items-center">
 							<!-- Progreso del proceso -->
 							<div class="meliconnect-column meliconnect-is-6">
-								<input type="hidden" id="meliconnect-process-id-hidden" name="process_id" value="<?php echo esc_attr( $data['import_process_data']->process_id ?? 0 ); ?>">
-								<label class="meliconnect-label" id="meliconnect-process-text-title"><?php esc_html_e( 'Importing is in progress', 'meliconnect' ); ?></label>
+								<input type="hidden" id="meliconnect-process-id-hidden" name="process_id" value="<?php echo esc_attr( $data['current_process']->process_id ?? 0 ); ?>">
+								
+                                <?php
+                                $process_type = $data['current_process']->process_type ?? '';
+
+                                $title = $process_type === 'delete-products-and-images'
+                                    ? esc_html__('Deleting products and images in progress', 'meliconnect')
+                                    : esc_html__('Importing is in progress', 'meliconnect');
+                                ?>
+
+                                <label class="meliconnect-label" id="meliconnect-process-text-title">
+                                    <?php echo $title; ?>
+                                </label>
+
 								<progress id="meliconnect-process-progress-bar" class="progress meliconnect-is-info meliconnect-meliconnect-mb-2" value="0" max="100">0%</progress>
 								<p><?php esc_html_e( 'Progress:', 'meliconnect' ); ?><span id="meliconnect-process-progress">0%</span> </p>
 
 
 								<div class="meliconnect-buttons meliconnect-mt-4">
 
-									<button id="meliconnect-importer-cancel-process" data-process-id="<?php echo esc_attr( $data['import_process_data']->process_id ?? 0 ); ?>" class="meliconnect-button meliconnect-is-danger">
+									<button id="meliconnect-importer-cancel-process" data-process-id="<?php echo esc_attr( $data['current_process']->process_id ?? 0 ); ?>" class="meliconnect-button meliconnect-is-danger">
 										<span class="meliconnect-icon">
 											<i class="fas fa-trash"></i>
 										</span>
@@ -136,14 +148,14 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 								<div class="meliconnect-columns">
 									<div class="meliconnect-column meliconnect-is-6">
 										<div class="content">
-											<p><strong><?php esc_html_e( 'Executed:', 'meliconnect' ); ?></strong><span id="meliconnect-process-executed"><?php echo esc_html( $data['import_process_data']->executed ?? 0 ); ?></span> </p>
-											<p><strong><?php esc_html_e( 'Total:', 'meliconnect' ); ?></strong><span id="meliconnect-process-total"><?php echo esc_html( $data['import_process_data']->total ?? 0 ); ?></span></p>
+											<p><strong><?php esc_html_e( 'Executed:', 'meliconnect' ); ?></strong><span id="meliconnect-process-executed"><?php echo esc_html( $data['current_process']->executed ?? 0 ); ?></span> </p>
+											<p><strong><?php esc_html_e( 'Total:', 'meliconnect' ); ?></strong><span id="meliconnect-process-total"><?php echo esc_html( $data['current_process']->total ?? 0 ); ?></span></p>
 										</div>
 									</div>
 									<div class="meliconnect-column meliconnect-is-6">
 										<div class="content">
-											<p><strong><?php esc_html_e( 'Success:', 'meliconnect' ); ?></strong><span id="meliconnect-process-total-success"> <?php echo esc_html( $data['import_process_data']->total_success ?? 0 ); ?></span></p>
-											<p><strong><?php esc_html_e( 'Fails:', 'meliconnect' ); ?></strong><span id="meliconnect-process-total-fails"> <?php echo esc_html( $data['import_process_data']->total_fails ?? 0 ); ?></span></p>
+											<p><strong><?php esc_html_e( 'Success:', 'meliconnect' ); ?></strong><span id="meliconnect-process-total-success"> <?php echo esc_html( $data['current_process']->total_success ?? 0 ); ?></span></p>
+											<p><strong><?php esc_html_e( 'Fails:', 'meliconnect' ); ?></strong><span id="meliconnect-process-total-fails"> <?php echo esc_html( $data['current_process']->total_fails ?? 0 ); ?></span></p>
 										</div>
 									</div>
 								</div>
@@ -156,7 +168,7 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 						</div>
 
 					</div>
-				<?php } elseif ( isset( $data['import_process_finished']->status ) && $data['import_process_finished']->status == 'finished' ) { ?>
+				<?php } elseif ( isset( $data['current_finished']->status ) && $data['current_finished']->status == 'finished' ) { ?>
 					<div id="meliconnect-process-finished" class="meliconnect-box">
 						<div class="meliconnect-columns meliconnect-is-align-items-center">
 							<!-- Progreso del proceso -->
@@ -170,7 +182,7 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 										</span>
 										<span><?php esc_html_e( 'View log details', 'meliconnect' ); ?></span>
 									</button>
-									<button id="meliconnect-importer-delete-finished" data-process-id="<?php echo esc_attr( $data['import_process_finished']->process_id ?? 0 ); ?>" class="meliconnect-button meliconnect-is-success">
+									<button id="meliconnect-importer-delete-finished" data-process-id="<?php echo esc_attr( $data['current_finished']->process_id ?? 0 ); ?>" class="meliconnect-button meliconnect-is-success">
 										<span class="meliconnect-icon">
 											<i class="fas fa-sync"></i>
 										</span>
@@ -189,8 +201,8 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 							<div class="meliconnect-column meliconnect-is-6">
 
 								<div class="content">
-									<p><strong><?php esc_html_e( 'Success:', 'meliconnect' ); ?></strong><span id="meliconnect-process-total-success"> <?php echo esc_html( $data['import_process_finished']->total_success ?? 0 ); ?></span></p>
-									<p><strong><?php esc_html_e( 'Fails:', 'meliconnect' ); ?></strong><span id="meliconnect-process-total-fails"> <?php echo esc_html( $data['import_process_finished']->total_fails ?? 0 ); ?></span></p>
+									<p><strong><?php esc_html_e( 'Success:', 'meliconnect' ); ?></strong><span id="meliconnect-process-total-success"> <?php echo esc_html( $data['current_finished']->total_success ?? 0 ); ?></span></p>
+									<p><strong><?php esc_html_e( 'Fails:', 'meliconnect' ); ?></strong><span id="meliconnect-process-total-fails"> <?php echo esc_html( $data['current_finished']->total_fails ?? 0 ); ?></span></p>
 								</div>
 
 							</div>
@@ -237,18 +249,54 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 
 								<div class="meliconnect-column meliconnect-is-4">
 
-									<div class="meliconnect-control meliconnect-mb-2">
-										<button data-match-by="sku" class="match-all-listings-with-products meliconnect-button meliconnect-is-link meliconnect-is-light  meliconnect-is-fullwidth"><?php esc_html_e( 'Match Listings with Products by SKU', 'meliconnect' ); ?></button>
-									</div>
-									<div class="meliconnect-control meliconnect-mb-2">
-										<button data-match-by="name" class="match-all-listings-with-products meliconnect-button meliconnect-is-link meliconnect-is-light  meliconnect-is-fullwidth"><?php esc_html_e( 'Match Listings with Products by Name', 'meliconnect' ); ?></button>
-									</div>
-									<!-- <div class="meliconnect-control meliconnect-mb-2">
-										<button class="meliconnect-button meliconnect-is-link  meliconnect-is-fullwidth"><?php esc_html_e( 'Match Items with Templates', 'meliconnect' ); ?></button>
-									</div> -->
-									<div class="meliconnect-control meliconnect-mb-2">
-										<button id="clear-all-matches" class="meliconnect-button meliconnect-is-primary  meliconnect-is-light meliconnect-is-fullwidth"><?php esc_html_e( 'Clear Matches', 'meliconnect' ); ?></button>
-									</div>
+									<div class="meliconnect-field">
+                                        <label class="meliconnect-label"><?php esc_html_e('Action', 'meliconnect'); ?></label>
+
+                                        <div class="meliconnect-field has-addons">
+                                            
+                                            <div class="meliconnect-control is-expanded">
+                                                <div class="meliconnect-select meliconnect-is-fullwidth">
+                                                    <select id="meliconnect-bulk-action-select">
+                                                        <option value="">
+                                                            <?php esc_html_e('Select an action', 'meliconnect'); ?>
+                                                        </option>
+
+                                                        <option value="import-selected">
+                                                            <?php esc_html_e('Create or update products', 'meliconnect'); ?>
+                                                        </option>
+
+                                                        <option value="match-items-products-by-name">
+                                                            <?php esc_html_e('Match with products by name', 'meliconnect'); ?>
+                                                        </option>
+
+                                                        <option value="match-items-products-by-sku">
+                                                            <?php esc_html_e('Match with products by SKU', 'meliconnect'); ?>
+                                                        </option>
+
+                                                        <option value="clear-matches">
+                                                            <?php esc_html_e('Clear matches', 'meliconnect'); ?>
+                                                        </option>
+
+                                                        <option value="desvinculate-items-products">
+                                                            <?php esc_html_e('Desvinculate listings with products', 'meliconnect'); ?>
+                                                        </option>
+
+                                                        <option value="delete-items-in-woocommerce">
+                                                            <?php esc_html_e('Delete products in Woo', 'meliconnect'); ?>
+                                                        </option>
+
+                                                        <option value="delete-items-in-woocommerce-and-images">
+                                                            <?php esc_html_e('Delete products + images in Woo', 'meliconnect'); ?>
+                                                        </option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <p id="meliconnect-action-description" class="meliconnect-help-text" style="margin-top:8px; color:#6b7280;">
+                                            <?php esc_html_e('Select an action to see details.', 'meliconnect'); ?>
+                                        </p>
+                                    </div>
+                                    
 
 								</div>
 
@@ -348,10 +396,12 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 									<?php endif; ?>
 
 									<div>
-										<strong class="meliconnect-is-size-5"><?php esc_html_e( 'Total to import', 'meliconnect' ); ?> </strong> :
-										<span id="meliconnect-products-to-process-total">
-											<?php echo esc_html( $total_filtered_items ); ?>
-										</span>
+										<strong id="meliconnect-total-label" class="meliconnect-is-size-5">
+                                            <?php esc_html_e( 'Total to import', 'meliconnect' ); ?>
+                                        </strong> :
+                                        <span id="meliconnect-products-to-process-total">
+                                            <?php echo esc_html( $total_filtered_items ); ?>
+                                        </span>
                                     </div>
 									<div class="meliconnect-control meliconnect-mt-4">
 										<button id="meliconnect-process-import-button" class="meliconnect-button meliconnect-is-success  meliconnect-is-fullwidth">
@@ -369,7 +419,7 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 
 
 				<div id="meliconnect-importer-table" class="meliconnect-card meliconnect-p-4">
-					<?php if ( isset( $data['import_process_data']->status ) && $data['import_process_data']->status == 'processing' ) { ?>
+					<?php if ( isset( $data['current_process']->status ) && $data['current_process']->status == 'processing' ) { ?>
 						<div id="meliconnect-import-table-overlay" class="active"></div>
 					<?php } ?>
 					<div class="meliconnect-columns">
@@ -464,36 +514,7 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 
 									</div>
 								</form>
-								<form id="meliconnect-import-bulk-actions-form" method="post">
-									<input type="hidden" name="meli-listings-ids-checked" id="meli-listings-ids-checked" value="">
-									<div class="actions-bulk mb-4">
-										<div class="meliconnect-columns">
-											<div class="meliconnect-column meliconnect-is-6">
-												<select name="action-to-do" id="action-to-do">
-													<option value="-1"><?php esc_html_e( 'Bulk Actions', 'meliconnect' ); ?></option>
-													<option value="import-selected"><?php esc_html_e( 'Import Selected', 'meliconnect' ); ?></option>
-													<option value="match-items-products-by-name"><?php esc_html_e( 'Match selected with products by name', 'meliconnect' ); ?></option>
-													<option value="match-items-products-by-sku"><?php esc_html_e( 'Match selected with products by sku', 'meliconnect' ); ?></option>
-													<option value="desvinculate-items-products"><?php esc_html_e( 'Desvinculate selected with products', 'meliconnect' ); ?></option>
-													<option value="delete-items-in-woocommerce"><?php esc_html_e( 'Delete selected in woocommerce', 'meliconnect' ); ?></option>
-                                                    <option value="delete-items-in-woocommerce-and-images"><?php esc_html_e( 'Delete selected products and images in woo', 'meliconnect' ); ?></option>
-												</select>
 
-											</div>
-
-											<div class="meliconnect-column meliconnect-is-2">
-												<?php submit_button( esc_html__( 'Apply', 'meliconnect' ), 'meliconnect-button ', 'meliconnect-import-bulk-actions', false ); ?>
-											</div>
-											<div class="meliconnect-column meliconnect-import-selected-items-tag-column" style="display:none">
-												<span class="tag meliconnect-is-success meliconnect-is-light meliconnect-is-large">
-													<span id="selected-items-count"></span> &nbsp; <?php esc_html_e( 'Items selected', 'meliconnect' ); ?>
-													<button type="button" class="delete" id="meliconnect-clear-selected-items"></button>
-												</span>
-											</div>
-
-										</div>
-									</div>
-								</form>
 							</div>
 
 

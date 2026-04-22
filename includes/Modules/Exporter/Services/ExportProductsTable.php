@@ -297,7 +297,13 @@ class ExportProductsTable extends \WP_List_Table {
 		$last_json_sent         = get_post_meta( $item['woo_product_id'], 'meliconnect_last_export_json_sent', true );
 		$escaped_last_json_sent = self::unserialize_column_data( $last_json_sent );
 
-		$html_last_json_sent_link = '<p><a href="#" class="meliconnect-toggle-json" data-json-sent="' . $escaped_last_json_sent . '">' . esc_html__( 'Last Json Sent', 'meliconnect' ) . '</a></p>';
+		$html_last_json_sent_link = '<p>
+            <a href="#" 
+            class="meliconnect-toggle-json" 
+            data-json-sent=\'' . esc_attr( $escaped_last_json_sent ) . '\'>
+            ' . esc_html__( 'Last Json Sent', 'meliconnect' ) . '
+            </a>
+        </p>';
 
 		switch ( $item['export_status'] ) {
 
@@ -336,12 +342,10 @@ class ExportProductsTable extends \WP_List_Table {
 
 	private static function unserialize_column_data( $column_data ) {
 
-		$unserialized = maybe_unserialize( $column_data );
-		$json         = wp_json_encode( $unserialized );
+        $unserialized = maybe_unserialize( $column_data );
 
-		$escaped_json = esc_attr( $json );
-		return maybe_unserialize( $escaped_json );
-	}
+        return wp_json_encode( $unserialized, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG );
+    }
 
 
 	// Define sortable columns
@@ -398,16 +402,16 @@ class ExportProductsTable extends \WP_List_Table {
 		}
 
 		if ( ! empty( $filters['vinculation'] ) ) {
-			if ( $filters['vinculation'] == 'yes_product' ) {
-				$where_clauses[] = 'vinculated_listing_id IS NOT NULL AND vinculated_listing_id > 0';
-			} elseif ( $filters['vinculation'] == 'no_product' ) {
-				$where_clauses[] = 'vinculated_listing_id IS NULL OR vinculated_listing_id = 0';
-			} elseif ( $filters['vinculation'] == 'yes_template' ) {
-				$where_clauses[] = 'vinculated_template_id IS NOT NULL AND vinculated_template_id > 0';
-			} elseif ( $filters['vinculation'] == 'no_template' ) {
-				$where_clauses[] = 'vinculated_template_id IS NULL OR vinculated_template_id = 0';
-			}
-		}
+            if ( $filters['vinculation'] == 'yes_product' ) {
+                $where_clauses[] = '(vinculated_listing_id IS NOT NULL AND vinculated_listing_id != "")';
+            } elseif ( $filters['vinculation'] == 'no_product' ) {
+                $where_clauses[] = '(vinculated_listing_id IS NULL OR vinculated_listing_id = 0 OR vinculated_listing_id = "")';
+            } elseif ( $filters['vinculation'] == 'yes_template' ) {
+                $where_clauses[] = '(vinculated_template_id IS NOT NULL AND vinculated_template_id != "")';
+            } elseif ( $filters['vinculation'] == 'no_template' ) {
+                $where_clauses[] = '(vinculated_template_id IS NULL OR vinculated_template_id = 0 OR vinculated_template_id = "")';
+            }
+        }
 
 		if ( ! empty( $filters['listing_type'] ) ) {
 			$where_clauses[] = 'woo_product_type = %s';
@@ -437,10 +441,10 @@ class ExportProductsTable extends \WP_List_Table {
 
 		if ( ! empty( $query_params ) ) {
             // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql no contiene datos de usuario aquí
-			return $wpdb->get_var( $wpdb->prepare( $sql, $query_params ) );
+			return $wpdb->get_var( $wpdb->prepare( $sql, ...$query_params ) );
 		} else {
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql no contiene datos de usuario aquí
-			return $wpdb->get_var( $wpdb->prepare( $sql ) );
+			return $wpdb->get_var( $sql );
 		}
 	}
 }

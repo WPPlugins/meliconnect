@@ -45,6 +45,36 @@ class HelperJSTranslations {
 			'no_items_selected'                       => esc_html__( 'No items selected', 'meliconnect' ),
 			'select_items_to_apply_action'            => esc_html__( 'Please select items before proceeding', 'meliconnect' ),
 			'import_bulk_action_nonce'                => wp_create_nonce( 'import_bulk_action_nonce' ),
+            
+            'process_action_nonce'                    => wp_create_nonce( 'process_action_nonce' ),
+            'select_action_first'                     => esc_html__( 'Please select an action first.', 'meliconnect' ),
+            'confirm_action_execution' => esc_html__( 'Are you sure you want to execute this action?', 'meliconnect' ),
+			'confirm_bulk_action' => esc_html__( 'This action will be applied to the selected or filtered items.', 'meliconnect' ),
+            'action_completed' => esc_html__( 'Action completed successfully.', 'meliconnect' ),
+			'process_started' => esc_html__( 'The process has been started successfully.', 'meliconnect' ),
+
+            'action_desc_default' => esc_html__( 'Select an action to see details.', 'meliconnect' ),
+
+			'action_desc_import' => esc_html__( 'Create or update WooCommerce products from selected listings.', 'meliconnect' ),
+
+			'action_desc_match_name' => esc_html__( 'Match listings with WooCommerce products using the product name.', 'meliconnect' ),
+
+			'action_desc_match_sku' => esc_html__( 'Match listings with WooCommerce products using the SKU.', 'meliconnect' ),
+
+			'action_desc_desvinculate' => esc_html__( 'Unlink listings from their associated WooCommerce products.', 'meliconnect' ),
+
+			'action_desc_delete' => esc_html__( 'Move linked WooCommerce products to trash.', 'meliconnect' ),
+
+			'action_desc_delete_with_images' => esc_html__( 'Delete WooCommerce products and their associated images permanently.', 'meliconnect' ),
+            'process_import_label' => esc_html__( 'Process Import', 'meliconnect' ),
+
+            'label_import' => esc_html__( 'Import listings', 'meliconnect' ),
+            'label_match_name' => esc_html__( 'Match by name', 'meliconnect' ),
+            'label_match_sku' => esc_html__( 'Match by SKU', 'meliconnect' ),
+            'label_desvinculate' => esc_html__( 'Unlink products', 'meliconnect' ),
+            'label_delete' => esc_html__( 'Delete products', 'meliconnect' ),
+            'label_delete_with_images' => esc_html__( 'Delete products + images', 'meliconnect' ),
+
 			'invalid_action'                          => esc_html__( 'Invalid Action', 'meliconnect' ),
 			'please_select_a_valid_bulk_action'       => esc_html__( 'Please select a valid bulk action', 'meliconnect' ),
 			'alert_title_desvinculate_product'        => esc_html__( 'Are you sure you want to unlink this product?', 'meliconnect' ),
@@ -97,6 +127,8 @@ class HelperJSTranslations {
 
             'confirm' => __('Confirm', 'meliconnect'),
             'cancel'  => __('Cancel', 'meliconnect'),
+
+
 		);
 	}
 

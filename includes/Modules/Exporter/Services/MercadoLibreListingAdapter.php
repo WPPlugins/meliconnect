@@ -25,6 +25,22 @@ class MercadoLibreListingAdapter {
 	}
 
 	public function getTransformedListingData( $meli_user_data, $woo_product_id, $template_id, $meliListingId = null, $sync_options = null ) {
+        
+        if (empty($template_id)) {
+            $saved_template_id = get_post_meta($woo_product_id, 'meliconnect_template_id', true);
+
+            if (!empty($saved_template_id)) {
+                $template_id = $saved_template_id;
+            }
+        }
+
+        $template_id = $this->resolveOrCreateTemplate($woo_product_id, $meli_user_data, $template_id);
+
+        Helper::logData('Template resolved', 'custom-export');
+        Helper::logData([
+            'woo_product_id' => $woo_product_id,
+            'template_id'    => $template_id,
+        ], 'custom-export');
 
 		$rawData = array(
 			'extra_data'      => array(
@@ -54,6 +70,159 @@ class MercadoLibreListingAdapter {
 
 		return json_decode( $server_response, true );
 	}
+
+    protected function resolveOrCreateTemplate($woo_product_id, $meli_user_data, $template_id)
+    {
+        Helper::logData('Resolving template...', 'custom-export');
+        Helper::logData([
+            'woo_product_id' => $woo_product_id,
+            'incoming_template_id' => $template_id,
+        ], 'custom-export');
+
+        // Si ya tiene template válido → usarlo
+        if (!empty($template_id)) {
+            $existing = Template::getTemplateData($template_id);
+            
+            if (!empty($existing)) {
+                Helper::logData('Template found and reused', 'custom-export');
+                Helper::logData(['template_id' => $template_id], 'custom-export');
+                
+                return $template_id;
+            }
+        }
+
+        // 1. Obtener producto
+        $product = wc_get_product($woo_product_id);
+        if (!$product) {
+            return null;
+        }
+
+        // 2. Detectar categoría ML automáticamente
+        $category_id = $this->detectMeliCategory($product->get_name(),$meli_user_data);
+
+        if (!$category_id) {
+
+            Helper::logData('No category detected. Using fallback', 'custom-export');
+            Helper::logData(['category_id' => 'MLA3530'], 'custom-export');
+            
+            $category_id = 'MLA3530';
+        }
+
+        Helper::logData('Category detected', 'custom-export');
+        Helper::logData(['category_id' => $category_id], 'custom-export');
+
+        // 3. Crear template automático
+        $data = [
+            'used_by'        => 'product',
+            'used_asoc_id'   => $woo_product_id,
+            'seller_meli_id' => $meli_user_data->user_id,
+            'name'           => $product->get_name(),
+            'category_id'    => $category_id,
+            'status'         => 1,
+        ];
+
+        Helper::logData('Creating new template...', 'custom-export');
+        Helper::logData(['data' => $data], 'custom-export');
+
+        $new_template_id = Template::createUpdateTemplate($data);
+
+        Helper::logData('Template created', 'custom-export');
+        Helper::logData(['template_id' => $new_template_id], 'custom-export');
+
+        update_post_meta($woo_product_id, 'meliconnect_asoc_template_id', $new_template_id);
+
+        if (!$new_template_id) {
+            return null;
+        }
+
+        // 4. Armar metas dinámicas
+        $template_metas = $this->buildTemplateMetas($meli_user_data, $category_id);
+
+        Helper::logData('Creating template metas...', 'custom-export');
+        Helper::logData($template_metas, 'custom-export');
+
+        // 5. Crear metas
+        Template::createCustomTemplateMetas($new_template_id, $template_metas);
+
+        return $new_template_id;
+    }
+
+    protected function buildTemplateMetas($meli_user_data, $category_id)
+    {
+        
+        $meli_countries = [
+            "MCR" => "CRC",
+            "MLA" => "ARS",
+            "MLM" => "MXN",
+            "MLV" => "VES",
+            "MPY" => "PYG",
+            "MLC" => "CLP",
+            "MLU" => "UYU",
+            "MPA" => "PAB",
+            "MRD" => "DOP",
+            "MCU" => "CUP",
+            "MPE" => "PEN",
+            "MCO" => "COP",
+            "MLB" => "BRL",
+            "MHN" => "HNL",
+            "MEC" => "USD",
+            "MBO" => "BOB",
+            "MSV" => "USD",
+            "MNI" => "NIO",
+            "MGT" => "GTQ",
+        ];
+
+        $siteId = $meli_user_data->site_id ?? 'MLA';
+
+        $currency = $meli_countries[$siteId] ?? 'USD';
+
+        // (opcional) obtener domain desde categoría si ya lo tenés cacheado
+        $catalog_domain = $this->getDomainFromCategory($category_id);
+
+        return [
+            'currency_id'     => $currency,
+            'domain_id'       => '',
+            'catalog_domain'  => $catalog_domain, // o null si no aplica
+            'listing_type_id' => 'gold_special',
+            'buying_mode'     => 'buy_it_now',
+            'condition'       => 'new',
+        ];
+    }
+
+    protected function getDomainFromCategory($category_id)
+    {
+        Helper::logData('Getting domain from category ', 'custom-export');
+        $meli_category_data =  MeliconMeli::simpleGet( 'https://api.mercadolibre.com/categories/' . $category_id );
+
+
+        Helper::logData($meli_category_data, 'custom-export');
+        return $meli_category_data['settings']['catalog_domain'] ?? null;
+    }
+
+    protected function detectMeliCategory($query, $meli_user_data)
+    {
+        $site_id = $meli_user_data->site_id ?? 'MLA';
+
+        $url = 'https://api.mercadolibre.com/sites/' . $site_id . '/domain_discovery/search?q=' . urlencode($query);
+
+        Helper::logData('Calling ML domain_discovery', 'custom-export');
+        Helper::logData(['url' => $url], 'custom-export');
+
+        $response = wp_remote_get($url);
+
+        if (is_wp_error($response)) {
+            Helper::logData('ML request error', 'custom-export');
+            Helper::logData($response->get_error_message(), 'custom-export');
+            return null;
+        }
+
+        $body = json_decode(wp_remote_retrieve_body($response), true);
+
+        Helper::logData('ML response', 'custom-export');
+        Helper::logData($body, 'custom-export');
+
+        return $body[0]['category_id'] ?? null;
+    }
 
 	public function getMeliconTemplateData( $template_id ) {
 		$template['data'] = Template::getTemplateData( $template_id );

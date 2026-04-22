@@ -249,6 +249,8 @@ class UserListingsTable extends \WP_List_Table {
 		if ( $hasMatch ) {
 			// Si hay coincidencia, mostrar solo la opción "Clear Match"
 			$actions = array(
+                'view'               => sprintf( '<a href="%s" target="_blank">' . esc_html__( 'View', 'meliconnect' ) . '</a>', esc_url( get_permalink( $item['vinculated_product_id'] ) ) ),
+				'edit'               => sprintf( '<a href="%s" target="_blank">' . esc_html__( 'Edit', 'meliconnect' ) . '</a>', esc_url( get_edit_post_link( $item['vinculated_product_id'] ) ) ),
 				'clear-match' => sprintf(
 					'<a href="#" class="meliconnect-clear-product-match" data-meli-listing-id="%s">' . esc_html__( 'Clear Match', 'meliconnect' ) . '</a>',
 					esc_attr( $item['meli_listing_id'] )
