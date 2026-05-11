@@ -177,6 +177,39 @@ class MeliconMeli {
 		return $this->execute( $path, $opts, $params );
 	}
 
+    public function put_v2($path, $body = null, $params = array())
+    {
+        $headers = [
+            'Authorization' => 'Bearer ' . $this->access_token,
+            'Content-Type'  => 'application/json',
+            'Accept'        => 'application/json',
+        ];
+
+        $args = [
+            'method'  => 'PUT',
+            'headers' => $headers,
+            'body'    => wp_json_encode($body),
+            'timeout' => 15,
+        ];
+
+        $url = $this->make_path($path, []);
+
+        $response = wp_remote_request($url, $args);
+
+        if (is_wp_error($response)) {
+            return [
+                'body'     => null,
+                'httpCode' => 500,
+                'error'    => $response->get_error_message(),
+            ];
+        }
+
+        return [
+            'body'     => json_decode(wp_remote_retrieve_body($response), true),
+            'httpCode' => wp_remote_retrieve_response_code($response),
+        ];
+    }
+
 	/**
 	 * Execute a DELETE Request
 	 *
@@ -306,7 +339,7 @@ class MeliconMeli {
 
 		// Manejo de errores
 		if ( is_wp_error( $response ) ) {
-			Helper::logData( 'Error HTTP in getWithHeader: ' . $response->get_error_message() ) . '. URL: ' . $url ;  // Guardar el error en el log
+			Helper::logData( 'Error HTTP in getWithHeader: ' . $response->get_error_message()  . '. URL: ' . $url ) ;  // Guardar el error en el log
 			return null;  // Retornar null en caso de error
 		}
 
@@ -315,7 +348,7 @@ class MeliconMeli {
 
 		// Verificar si el código HTTP no es 200
 		if ( $httpCode !== 200 ) {
-			Helper::logData( 'Error HTTP in getWithHeader : ' . $httpCode  .'.The response body is: ' . wp_remote_retrieve_body( $response ) );  // Guardar el error en el log
+			Helper::logData( 'Error HTTP in getWithHeader : ' . $httpCode  .' In URL: ' . $url . '.The response body is: ' . wp_remote_retrieve_body( $response ) );  // Guardar el error en el log
             return null;
 		}
 
@@ -326,7 +359,7 @@ class MeliconMeli {
 
 		// Verificar si hubo errores al decodificar el JSON
 		if ( json_last_error() !== JSON_ERROR_NONE ) {
-			Helper::logData( 'Error JSON in getWithHeader: ' . json_last_error_msg() );  // Guardar el error de JSON en error_log
+			Helper::logData( 'Error JSON in getWithHeader, URL: ' . $url . ': ' . json_last_error_msg() );  // Guardar el error de JSON en error_log
 		}
 
 		return $return;
@@ -477,4 +510,39 @@ class MeliconMeli {
 
 		return $data;
 	}
+
+    public static function get_meli_stock( $meliListingId, $access_token )
+    {
+        if ( empty( $meliListingId ) || empty( $access_token ) ) {
+            return null;
+        }
+
+        $response = self::getWithHeader(
+            'items/' . $meliListingId,
+            $access_token,
+            true
+        );
+
+        if ( ! isset( $response['body'] ) || empty( $response['body'] ) ) {
+            Helper::logData(
+                'Stock fetch failed: empty response for ' . $meliListingId,
+                'meli_stock'
+            );
+            return null;
+        }
+
+        $body = $response['body'];
+
+        // campo clave
+        if ( isset( $body['available_quantity'] ) ) {
+            return (int) $body['available_quantity'];
+        }
+
+        Helper::logData(
+            'Stock not found in response: ' . json_encode( $body ),
+            'meli_stock'
+        );
+
+        return null;
+    }
 }

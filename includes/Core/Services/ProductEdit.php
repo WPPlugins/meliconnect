@@ -123,7 +123,7 @@ class ProductEdit {
 			'free_shipping'           => false,
 			'catalog_listing'         => false,
 			'buying_mode'             => 'buy_it_now',
-			'listing_type'            => 'gold_premium',
+			'listing_type'            => 'gold_special',
 			'condition'               => 'new',
 			'warranty_type'           => '6150835', // Value for: No warranty
 			'warranty_time_unit'      => 'días',

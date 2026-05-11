@@ -61,6 +61,17 @@ class Initialize {
 		register_uninstall_hook( MELICONNECT_PLUGIN_ROOT, array( 'Initialize', 'uninstall' ) );
 	}
 
+    private function initSyncSystem()
+    {
+        $settings = Helper::getMeliconnectOptions('sync');
+
+        if (($settings['meliconnect_sync_enabled'] ?? 'false') !== 'true') {
+            return;
+        }
+
+        (new SyncObserver())->init();
+    }
+
 	public function showAdminNotices() {
 		// update_option('meliconnect_pending_connection_notifications', 'It works!');
 		$pending_connections = get_option( 'meliconnect_pending_connection_notifications', array() );
@@ -106,12 +117,14 @@ class Initialize {
 			'meliconnect_export_product_attributes'      => 'always',
 			'meliconnect_export_ml_status'               => 'always',
 			'meliconnect_export_variations'              => 'always',
+            'meliconnect_export_invalid_variations_mode' => 'split',
 			'meliconnect_export_description'             => 'always',
 			'meliconnect_export_description_to'          => 'description',
 			'meliconnect_export_type'                    => 'createAndUpdate',
 			'meliconnect_export_finalize_ml'             => 'none',
 			'meliconnect_export_state_paused'            => false,
 			'meliconnect_export_state_closed'            => false,
+            'meliconnect_export_use_generic_attributes'  => false,
 
 			'meliconnect_import_is_disabled'             => false,
 			'meliconnect_import_title'                   => 'always',
@@ -140,20 +153,46 @@ class Initialize {
 			'meliconnect_import_by_sku'                  => false,
 			'meliconnect_import_attrs'                   => false,
 
-            /* OLD to delete */
+            /* =========================
+            * NEW SYNC SYSTEM
+            * ========================= */
+
+            'meliconnect_sync_enabled'                 => 'false',
+
+
+            // Cron
+            'meliconnect_sync_enable_cron'             => 'false',
+            'meliconnect_sync_batch_size'              => 50,
+            'meliconnect_sync_frequency'               => 10,
+            'meliconnect_sync_reconcile_hours'         => 6,
+
+            // Direction
+            'meliconnect_sync_direction'               => 'woo_to_meli',
+
+            // What to sync
+            'meliconnect_sync_stock'                   => 'true',
+            'meliconnect_sync_price'                   => 'true',
+            'meliconnect_sync_status'                  => 'true',
+
+            // Conflict resolution
+            'meliconnect_sync_conflict_resolution'     => 'meli',
+            
+            // Events
+            'meliconnect_sync_enable_auto_sync'          => 'false',
+            'meliconnect_sync_on_orders'                 => 'false',
+            'meliconnect_sync_on_product_changes'        => 'false',
+            'meliconnect_sync_create_product'            => 'false',
+            'meliconnect_sync_on_stock_locations'        => 'false',
+            'meliconnect_sync_on_price_changes'          => 'false',
+
+            /* @deprecated - will be removed in future versions */
 			'meliconnect_sync_cron_status'               => 'deactive',
 			'meliconnect_sync_cron_items_batch'          => 10,
 			'meliconnect_sync_cron_frecuency_minutes'    => 10,
 			'meliconnect_sync_cron_method'               => 'wordpress',
 
 
-            'meliconnect_sync_enable_auto_sync'          => 'true',
-            'meliconnect_sync_on_orders'                 => 'true',
-            'meliconnect_sync_on_product_changes'        => 'true',
-            'meliconnect_sync_create_product'            => 'true',
-
-
-
+            
 		);
 
 		foreach ( $options as $key => $default_value ) {
@@ -199,6 +238,8 @@ class Initialize {
 		$this->loadHooks();
 
 		$this->loadModules();
+
+        $this->initSyncSystem();
 
 		$cron_manager = new CronManager();
 		$cron_manager->registerCrons();
@@ -306,6 +347,9 @@ class Initialize {
 
 			/* Setting page */
 			wp_enqueue_style( 'meliconnect-setting', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-setting.css', array(), '1.0.0' );
+
+            /* Connection page */
+			wp_enqueue_style( 'meliconnect-sync', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-sync.css', array(), '1.0.0' );
 		}
 	}
 
@@ -377,6 +421,9 @@ class Initialize {
 		/* Setting page */
 		wp_enqueue_script( 'meliconnect-setting', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-setting.js', array( 'jquery' ), '1.0.0', true );
 
+        /* Sync page */
+		wp_enqueue_script( 'meliconnect-sync', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-sync.js', array( 'jquery' ), '1.0.0', true );
+
 		/* Product edit page */
 		if ( $this->is_wordpress_page_used_by_plugin() ) {
             // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Solo lectura de parámetros de URL.
@@ -410,6 +457,16 @@ class Initialize {
             6
         );
 
+        add_submenu_page(
+			'meliconnect',                  // Slug del menú padre
+			__( 'Sync', 'meliconnect' ),    // Título de la página
+			__( 'Sync', 'meliconnect' ),    // Texto en el menú
+			'meliconnect_manage_plugin',    // Capacidad requerida
+			'meliconnect-sync',             // Slug del submenu
+			array( $this, 'renderSyncPage' ),
+			7
+		);
+
 		add_submenu_page(
 			'meliconnect', // parent_slug
 			esc_html__( 'Connection', 'meliconnect' ), // page_title
@@ -442,6 +499,8 @@ class Initialize {
 			}
 		);
 
+        
+
 		// Add a page not in submenu
 		/*
 		add_submenu_page(
@@ -466,4 +525,9 @@ class Initialize {
 	public function renderConnectionPage() {
 		include plugin_dir_path( __FILE__ ) . '/Views/connection.php';
 	}
+
+    public function renderSyncPage() {
+        $sync = new SyncDashboard();
+        $sync::render();
+    }
 }

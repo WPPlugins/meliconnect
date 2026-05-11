@@ -18,16 +18,111 @@ use Meliconnect\Meliconnect\Core\Models\UserConnection;
 class MercadoLibreListingAdapter {
 
 	protected $apiEndpoint;
+    protected $settings;
+
+    protected $attribute_synonyms = [
+
+        'marca' => [
+            'marca',
+            'brand',
+            'fabricante',
+            'maker',
+            'manufacturer',
+            'marca del producto',
+            'marca fabricante',
+            'marca do produto',       // PT
+        ],
+
+        'modelo' => [
+            'modelo',
+            'model',
+            'modelo del producto',
+            'modelo do produto',      // PT
+            'referencia',
+            'ref',
+        ],
+
+        'color' => [
+            'color',
+            'colour',
+            'cor',                   // PT
+            'color principal',
+            'color del producto',
+        ],
+
+        'talle' => [
+            'talle',
+            'tamaño',
+            'size',
+            'size name',
+            'talla',
+            'medida',
+            'tamano',                // sin acento
+            'tamanho',               // PT
+        ],
+
+        'material' => [
+            'material',
+            'materia',
+            'material principal',
+            'material do produto',   // PT
+        ],
+
+        'genero' => [
+            'genero',
+            'género',
+            'gender',
+            'sexo',
+            'genero del producto',
+            'gênero',               // PT
+        ],
+
+        'peso' => [
+            'peso',
+            'weight',
+            'peso del producto',
+            'peso do produto',      // PT
+        ],
+
+        'dimensiones' => [
+            'dimensiones',
+            'dimensions',
+            'tamaño del producto',
+            'medidas',
+            'medidas del producto',
+            'dimensoes',            // PT
+            'dimensões',            // PT con acento
+        ],
+
+        'capacidad' => [
+            'capacidad',
+            'capacity',
+            'volumen',
+            'volume',
+            'capacidad del producto',
+            'capacidade',           // PT
+        ],
+
+        'linea' => [
+            'linea',
+            'línea',
+            'line',
+            'linha',                // PT
+        ],
+
+    ];
 
 	public function __construct() {
 
 			$this->apiEndpoint = 'https://meliconnect.com/api/v1/process-listing-data-to-export';
+            $this->settings = Helper::getMeliconnectOptions('export');
+
 	}
 
 	public function getTransformedListingData( $meli_user_data, $woo_product_id, $template_id, $meliListingId = null, $sync_options = null ) {
         
         if (empty($template_id)) {
-            $saved_template_id = get_post_meta($woo_product_id, 'meliconnect_template_id', true);
+            $saved_template_id = get_post_meta($woo_product_id, 'meliconnect_asoc_template_id', true);
 
             if (!empty($saved_template_id)) {
                 $template_id = $saved_template_id;
@@ -42,6 +137,8 @@ class MercadoLibreListingAdapter {
             'template_id'    => $template_id,
         ], 'custom-export');
 
+        //$this->ensureRequiredAttributes($template_id, $meli_user_data);
+
 		$rawData = array(
 			'extra_data'      => array(
 				'meli_user_id'   => $meli_user_data->user_id,
@@ -51,14 +148,14 @@ class MercadoLibreListingAdapter {
 				'domain'         => Helper::getDomainName(),
 			),
 			'meli_user'       => $meli_user_data,
-			'export_settings' => Helper::getMeliconnectOptions( 'export' ),
+			'export_settings' => $this->settings,
 			'meli_listing'    => MeliconMeli::getMercadoLibreListingData( $meliListingId, $meli_user_data->access_token ),
 			'woo_product'     => $this->getWooProductData( $woo_product_id ),
 			'template'        => $this->getMeliconTemplateData( $template_id ),
 			'sync_options'    => $sync_options,
 		);
 
-		// Helper::logData('Raw data sent to hub: ' . wp_json_encode($rawData), 'custom-export');
+		//Helper::logData('Raw data sent to hub: ' . wp_json_encode($rawData), 'custom-export');
 		update_post_meta( $woo_product_id, 'meliconnect_last_export_json_sent', $rawData );
 
 
@@ -71,13 +168,35 @@ class MercadoLibreListingAdapter {
 		return json_decode( $server_response, true );
 	}
 
+
+        
+    protected function resolveDefaultAttributeValue($attr)
+    {
+        if ($attr['id'] === 'BRAND') {
+            return ['id' => null, 'name' => 'Genérica'];
+        }
+
+        if ($attr['id'] === 'MODEL') {
+            return ['id' => null, 'name' => 'Modelo genérico'];
+        }
+
+        if (!empty($attr['values'])) {
+            return [
+                'id'   => $attr['values'][0]['id'] ?? null,
+                'name' => $attr['values'][0]['name'] ?? null,
+            ];
+        }
+
+        return [
+            'id'   => null,
+            'name' => null,
+        ];
+    }
+
     protected function resolveOrCreateTemplate($woo_product_id, $meli_user_data, $template_id)
     {
-        Helper::logData('Resolving template...', 'custom-export');
-        Helper::logData([
-            'woo_product_id' => $woo_product_id,
-            'incoming_template_id' => $template_id,
-        ], 'custom-export');
+        //Helper::logData('Resolving template...', 'custom-export');
+        //Helper::logData(['woo_product_id' => $woo_product_id, 'incoming_template_id' => $template_id,], 'custom-export');
 
         // Si ya tiene template válido → usarlo
         if (!empty($template_id)) {
@@ -98,18 +217,19 @@ class MercadoLibreListingAdapter {
         }
 
         // 2. Detectar categoría ML automáticamente
-        $category_id = $this->detectMeliCategory($product->get_name(),$meli_user_data);
+        $category = $this->detectMeliCategory($product->get_name(),$meli_user_data);
+        $category_id = $category['category_id'] ?? null;
 
         if (!$category_id) {
 
-            Helper::logData('No category detected. Using fallback', 'custom-export');
+            Helper::logData('No category detected for new template. Using fallback', 'custom-export');
             Helper::logData(['category_id' => 'MLA3530'], 'custom-export');
             
             $category_id = 'MLA3530';
         }
 
-        Helper::logData('Category detected', 'custom-export');
-        Helper::logData(['category_id' => $category_id], 'custom-export');
+        //Helper::logData('Category detected', 'custom-export');
+        //Helper::logData(['category_id' => $category_id], 'custom-export');
 
         // 3. Crear template automático
         $data = [
@@ -118,16 +238,18 @@ class MercadoLibreListingAdapter {
             'seller_meli_id' => $meli_user_data->user_id,
             'name'           => $product->get_name(),
             'category_id'    => $category_id,
+            'category_name'  => $category['category_name'] ?? null,
+            'category_path'  => "",
             'status'         => 1,
         ];
 
-        Helper::logData('Creating new template...', 'custom-export');
-        Helper::logData(['data' => $data], 'custom-export');
+        //Helper::logData('Creating new template...', 'custom-export');
+        //Helper::logData(['data' => $data], 'custom-export');
 
         $new_template_id = Template::createUpdateTemplate($data);
 
-        Helper::logData('Template created', 'custom-export');
-        Helper::logData(['template_id' => $new_template_id], 'custom-export');
+        //Helper::logData('Template created', 'custom-export');
+        //Helper::logData(['template_id' => $new_template_id], 'custom-export');
 
         update_post_meta($woo_product_id, 'meliconnect_asoc_template_id', $new_template_id);
 
@@ -136,18 +258,419 @@ class MercadoLibreListingAdapter {
         }
 
         // 4. Armar metas dinámicas
-        $template_metas = $this->buildTemplateMetas($meli_user_data, $category_id);
+        $template_metas = $this->buildTemplateMetas($meli_user_data, $category);
 
-        Helper::logData('Creating template metas...', 'custom-export');
-        Helper::logData($template_metas, 'custom-export');
+        //Helper::logData('Creating template metas...', 'custom-export');
+        //Helper::logData($template_metas, 'custom-export');
 
         // 5. Crear metas
-        Template::createCustomTemplateMetas($new_template_id, $template_metas);
+        // 5.1. Guardar metas de ML (IMPORTANTISIMO)
+        $this->saveListingMetas($new_template_id, $template_metas);
+
+        // 5.2. Crear metas custom (defaults)
+        Template::createCustomTemplateMetas($new_template_id, []);
+
+        $category_attrs = MeliconMeli::getWithHeader(
+            'categories/' . $category_id . '/attributes',
+            $meli_user_data->access_token
+        );
+
+        $category_attrs = json_decode(json_encode($category_attrs), true);
+
+        /* Helper::logData('Category attrs', 'custom-export');
+        Helper::logData(var_export($category_attrs,true), 'custom-export'); */
+
+       if (
+            !empty($category_attrs['httpCode']) &&
+            (int) $category_attrs['httpCode'] === 200 &&
+            !empty($category_attrs['body']) &&
+            is_array($category_attrs['body'])
+        ) {
+
+            $relevant_attrs    = [];
+            $allows_variations = false;
+
+            foreach ($category_attrs['body'] as $attr) {
+
+                $tags = $attr['tags'] ?? [];
+
+                // detectar si permite variaciones (lo hacemos SIEMPRE)
+                if (!$allows_variations && !empty($tags['allow_variations'])) {
+                    $allows_variations = true;
+                }
+
+                // filtrar atributos relevantes
+                if (!empty($tags['hidden']) || !empty($tags['read_only'])) {
+                    continue;
+                }
+
+                if (!empty($tags['required']) || !empty($tags['catalog_required'])) {
+                    $relevant_attrs[] = $attr;
+                }
+            }
+
+            //Helper::logData('Relevant attrs', 'custom-export');
+            //Helper::logData($relevant_attrs, 'custom-export');
+
+            $this->createAttributesFromCategory(
+                $new_template_id,
+                $woo_product_id,
+                $relevant_attrs
+            );
+
+            Template::upsertTemplateMeta(
+                $new_template_id,
+                'meliconnect_allows_variations',
+                $allows_variations ? 1 : 0
+            );
+        }
+
+      
 
         return $new_template_id;
     }
 
-    protected function buildTemplateMetas($meli_user_data, $category_id)
+    
+
+    protected function createAttributesFromCategory($template_id, $woo_product_id, $required_attrs)
+    {
+        $useGenericAttributes = isset($this->settings['meliconnect_export_use_generic_attributes']) && $this->settings['meliconnect_export_use_generic_attributes'] === 'true';
+
+        foreach ($required_attrs as $attr) {
+            
+            $woo_value = $this->resolveWooAttributeValue($woo_product_id, $attr);
+
+            if ($woo_value) {
+                $default = $woo_value;
+
+                Helper::logData('Attribute matched from Woo', 'custom-export');
+
+            } else {
+                 if ($useGenericAttributes) {
+
+                    $default = $this->resolveDefaultAttributeValue($attr);
+
+                    Helper::logData('Using generic fallback value', 'custom-export');
+
+                } else {
+
+                    Helper::logData([
+                        'Attribute skipped (no match and use generic values are disabled)',
+                        'meli_attribute_id' => $attr['id'],
+                        'required' => !empty($attr['tags']['required'])
+                    ], 'custom-export');
+
+                    continue;
+                }
+                
+            }
+            
+            Helper::logData([
+                'meli_attribute_id' => $attr['id'],
+                'value' => $default
+            ], 'custom-export');
+
+            $data = [
+                'template_id'             => $template_id,
+                'used_by'                 => 'product',
+                'used_asoc_id'            => $woo_product_id,
+                'meli_attribute_id'       => $attr['id'],
+                'meli_attribute_name'     => $attr['name'],
+                'meli_value_type'         => $attr['value_type'],
+                'woo_attribute_id'        => '',
+                'product_parent_id'       => 0,
+                'allow_variations_tag'    => !empty($attr['tags']['allow_variations']) ? 1 : 0,
+                'variation_attribute_tag' => !empty($attr['tags']['variation_attribute']) ? 1 : 0,
+                'required_tag'            => !empty($attr['tags']['required']) ? 1 : 0,
+                'meli_value_id'           => $default['id'] ?? null,
+                'meli_value_name'         => $default['name'] ?? (is_string($default) ? $default : null),
+            ];
+
+            Template::createUpdateTemplateAttributes(
+                'product',
+                $woo_product_id,
+                $attr['id'],
+                $data
+            );
+
+            Helper::logData('Creating attribute', 'custom-export');
+            Helper::logData([
+                'meli_attribute_id' => $attr['id'],
+                'default' => $default
+            ], 'custom-export');
+        }
+    }
+
+    protected function resolveWooAttributeValue($woo_product_id, $meli_attr)
+    {
+        //Helper::logData('--- PRO Attribute Matching ---', 'custom-export');
+
+        $product = wc_get_product($woo_product_id);
+
+        if (!$product) {
+            //Helper::logData('Product not found', 'custom-export');
+            return null;
+        }
+
+        /**
+         * 🔥 Si es variación, también traer atributos del padre
+         */
+        $woo_attributes = $product->get_attributes();
+
+        if ($product->is_type('variation')) {
+            $parent = wc_get_product($product->get_parent_id());
+
+            if ($parent) {
+                $woo_attributes = array_merge(
+                    $parent->get_attributes(),
+                    $woo_attributes
+                );
+            }
+        }
+
+        $meli_name  = $this->normalize($meli_attr['name']);
+        $meli_id    = strtoupper($meli_attr['id'] ?? '');
+        $meli_group = $this->getSynonymGroup($meli_name);
+
+        $best_match = null;
+        $best_score = 0;
+
+        // =========================
+        // 1. MATCH CONTRA ATRIBUTOS WOO
+        // =========================
+        foreach ($woo_attributes as $key => $attribute) {
+
+            $woo_name = null;
+
+            /**
+             * ✔ Caso 1: atributo estándar
+             */
+            if (is_object($attribute) && method_exists($attribute, 'get_name')) {
+
+                $woo_name = wc_attribute_label($attribute->get_name());
+            }
+
+            /**
+             * ✔ Caso 2: variación (attribute_pa_color)
+             */
+            elseif (is_string($key)) {
+
+                $woo_name = str_replace('attribute_', '', $key);
+                $woo_name = str_replace('pa_', '', $woo_name);
+            }
+
+            if (!$woo_name) {
+                continue;
+            }
+
+            $woo_name = $this->normalize($woo_name);
+
+            $score = $this->scoreAttributeMatch($meli_name, $woo_name);
+
+            $woo_group = $this->getSynonymGroup($woo_name);
+
+            if ($meli_group && $woo_group && $meli_group === $woo_group) {
+                $score += 5;
+            }
+
+            //Helper::logData(['meli'  => $meli_name,'woo'   => $woo_name,'score' => $score], 'custom-export');
+
+            if ($score > $best_score) {
+                $best_score = $score;
+                $best_match = [
+                    'attribute' => $attribute,
+                    'key'       => $key
+                ];
+            }
+        }
+
+        /**
+         * ✔ MATCH ENCONTRADO
+         */
+        if ($best_score >= 3 && $best_match) {
+
+            //Helper::logData([ 'BEST MATCH FOUND','score' => $best_score], 'custom-export');
+
+            $attribute = $best_match['attribute'];
+            $key       = $best_match['key'];
+
+            /**
+             * 🔥 Caso 1: objeto (producto normal)
+             */
+            if (is_object($attribute) && method_exists($attribute, 'get_name')) {
+                return $this->extractWooAttributeValue($attribute, $woo_product_id);
+            }
+
+            /**
+             * 🔥 Caso 2: variación (key => value)
+             */
+            if (is_string($key)) {
+
+                $variation_attributes = $product->get_attributes();
+
+                if (isset($variation_attributes[$key])) {
+
+                    $value = $variation_attributes[$key];
+
+                    if (!empty($value)) {
+
+                        return [
+                            'id'     => null,
+                            'name'   => $value,
+                            'struct' => null
+                        ];
+                    }
+                }
+            }
+        }
+
+        // =========================
+        // 2. FALLBACK DIMENSIONES
+        // =========================
+        //Helper::logData('No attribute match, trying dimensions...', 'custom-export');
+
+        $dimension_attrs = ['WIDTH', 'HEIGHT', 'DEPTH', 'LENGTH', 'MAX_HEIGHT'];
+
+        if (in_array($meli_id, $dimension_attrs)) {
+
+            $length = $product->get_length();
+            $width  = $product->get_width();
+            $height = $product->get_height();
+
+            //Helper::logData(['length' => $length,'width'  => $width,'height' => $height,'meli_attr_id' => $meli_id], 'custom-export');
+
+            $value = null;
+
+            switch ($meli_id) {
+                case 'WIDTH':
+                    $value = $width;
+                    break;
+
+                case 'HEIGHT':
+                case 'MAX_HEIGHT':
+                    $value = $height;
+                    break;
+
+                case 'DEPTH':
+                case 'LENGTH':
+                    $value = $length;
+                    break;
+            }
+
+            if (!empty($value)) {
+
+                $unit = get_option('woocommerce_dimension_unit', 'cm');
+                $unit = strtolower($unit);
+
+                $unit_map = [
+                    'cm' => 'cm',
+                    'm'  => 'm',
+                    'mm' => 'mm',
+                    'in' => 'in',
+                ];
+
+                $unit = $unit_map[$unit] ?? 'cm';
+
+                return [
+                    'id'   => null,
+                    'name' => $value . ' ' . $unit,
+                    'struct' => [
+                        'number' => (float) $value,
+                        'unit'   => strtoupper($unit),
+                    ]
+                ];
+            }
+        }
+
+        //Helper::logData('No match found at all', 'custom-export');
+
+        return null;
+    }
+
+    protected function scoreAttributeMatch($meli_name, $woo_name)
+    {
+        $meli_tokens = explode(' ', $meli_name);
+        $woo_tokens  = explode(' ', $woo_name);
+
+        $score = 0;
+
+        foreach ($meli_tokens as $mt) {
+            foreach ($woo_tokens as $wt) {
+
+                // match exacto
+                if ($mt === $wt) {
+                    $score += 3;
+                }
+
+                // match parcial
+                elseif (strpos($wt, $mt) !== false || strpos($mt, $wt) !== false) {
+                    $score += 1;
+                }
+            }
+        }
+
+        return $score;
+    }
+
+    protected function getSynonymGroup($name)
+    {
+        foreach ($this->attribute_synonyms as $group => $synonyms) {
+
+            $normalized_synonyms = array_map([$this, 'normalize'], $synonyms);
+
+            if (in_array($name, $normalized_synonyms)) {
+                return $group;
+            }
+        }
+
+        return null;
+    }
+
+    protected function normalize($string)
+    {
+        return strtolower(remove_accents(trim($string)));
+    }
+
+    protected function extractWooAttributeValue($attribute, $woo_product_id)
+    {
+        if ($attribute->is_taxonomy()) {
+
+            $terms = wc_get_product_terms(
+                $woo_product_id,
+                $attribute->get_name(),
+                ['fields' => 'names']
+            );
+
+            if (!empty($terms)) {
+                return [
+                    'id'   => null,
+                    'name' => $terms[0],
+                ];
+            }
+
+        } else {
+
+            $options = $attribute->get_options();
+
+            if (!empty($options)) {
+                return [
+                    'id'   => null,
+                    'name' => $options[0],
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    protected function saveListingMetas($template_id, $metas)
+    {
+        foreach ($metas as $key => $value) {
+            Template::upsertTemplateMeta($template_id, $key, $value);
+        }
+    }
+
+    protected function buildTemplateMetas($meli_user_data, $category)
     {
         
         $meli_countries = [
@@ -176,28 +699,26 @@ class MercadoLibreListingAdapter {
 
         $currency = $meli_countries[$siteId] ?? 'USD';
 
-        // (opcional) obtener domain desde categoría si ya lo tenés cacheado
-        $catalog_domain = $this->getDomainFromCategory($category_id);
 
         return [
             'currency_id'     => $currency,
-            'domain_id'       => '',
-            'catalog_domain'  => $catalog_domain, // o null si no aplica
+            'domain_id'       => $category['domain_id'] ?? null,
+            'catalog_domain'  => $category['domain_id'] ?? null, 
             'listing_type_id' => 'gold_special',
             'buying_mode'     => 'buy_it_now',
             'condition'       => 'new',
         ];
     }
 
-    protected function getDomainFromCategory($category_id)
+    /* protected function getDomainFromCategory($category_id, $meli_user_data)
     {
         Helper::logData('Getting domain from category ', 'custom-export');
-        $meli_category_data =  MeliconMeli::simpleGet( 'https://api.mercadolibre.com/categories/' . $category_id );
+        $meli_category_data =  MeliconMeli::simpleGet( 'https://api.mercadolibre.com/categories/' . $category_id, ['access_token' => $meli_user_data->access_token] );
 
 
         Helper::logData($meli_category_data, 'custom-export');
         return $meli_category_data['settings']['catalog_domain'] ?? null;
-    }
+    } */
 
     protected function detectMeliCategory($query, $meli_user_data)
     {
@@ -221,7 +742,11 @@ class MercadoLibreListingAdapter {
         Helper::logData('ML response', 'custom-export');
         Helper::logData($body, 'custom-export');
 
-        return $body[0]['category_id'] ?? null;
+        if (!is_array($body) || empty($body[0]['category_id'])) {
+            return null;
+        }
+
+        return $body[0] ?? null;
     }
 
 	public function getMeliconTemplateData( $template_id ) {
@@ -256,13 +781,13 @@ class MercadoLibreListingAdapter {
 		$product_data = array(
 			'data' => array(
 				'id'                 => $product->get_id(),
-				'name'               => $product->get_name(),
+				'name'               => $this->sanitizeText($product->get_name()),
 				'price'              => $product->get_price(),
 				'regular_price'      => $product->get_regular_price(),
 				'sale_price'         => $product->get_sale_price(),
 				'sku'                => $product->get_sku(),
-				'description'        => $product->get_description(),
-				'short_description'  => $product->get_short_description(),
+				'description'        => $this->sanitizeText($product->get_description()),
+                'short_description'  => $this->sanitizeText($product->get_short_description()),
 				'status'             => $product->get_status(),
 				'date_created'       => $product->get_date_created(),
 				'date_modified'      => $product->get_date_modified(),
@@ -319,12 +844,50 @@ class MercadoLibreListingAdapter {
 		return $product_data;
 	}
 
+    private function sanitizeText($text)
+    {
+        if (empty($text)) return '';
+
+        // Decode HTML entities
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        // Remove HTML
+        $text = str_replace(['</p>', '</li>', '<br>', '<br/>'], "\n", $text);
+        
+        $text = wp_strip_all_tags($text);
+
+        // Remove emojis (más completo)
+        $text = preg_replace('/[\x{1F000}-\x{1FFFF}]/u', '', $text);
+
+        // Replace problematic chars
+        $replace = [
+            '–' => '-',
+            '—' => '-',
+            '•' => '-',
+            "\t" => ' ',
+        ];
+        $text = str_replace(array_keys($replace), array_values($replace), $text);
+
+        // Normalize line breaks
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+
+        // Clean excessive line breaks
+        $text = preg_replace("/\n{3,}/", "\n\n", $text);
+
+        // Trim + limitar largo (ML safe)
+        $text = trim($text);
+        $text = mb_substr($text, 0, 5000);
+
+        return $text;
+    }
+
 	private function getWooProductMeta( $product_id ) {
 		$meta_data   = array();
 		$meta_fields = get_post_meta( $product_id );
 
 		$metas_to_send = array(
 			'meliconnect_meli_listing_id',
+            'meliconnect_meli_user_product_id',
 			'meliconnect_meli_seller_id',
 			'meliconnect_meli_permalink',
 			'meliconnect_meli_listing_type_id',

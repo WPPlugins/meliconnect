@@ -22,11 +22,13 @@ class AjaxManager {
 		add_action( 'wp_ajax_meliconnect_settings_get_export_html', array( SettingController::class, 'handleSettingsGetExportHtml' ) ); // ajax_settings_nonce
 		add_action( 'wp_ajax_meliconnect_settings_get_import_html', array( SettingController::class, 'handleSettingsGetImportHtml' ) ); // ajax_settings_nonce
 		add_action( 'wp_ajax_meliconnect_settings_get_sync_html', array( SettingController::class, 'handleSettingsGetSyncHtml' ) ); // ajax_settings_nonce
+        add_action( 'wp_ajax_meliconnect_settings_get_mlEvents_html',[SettingController::class, 'handleSettingsGetMlEventsHtml']); // ajax_settings_nonce
 
 		add_action( 'wp_ajax_meliconnect_save_general_settings', array( SettingController::class, 'handleSaveGeneralSettings' ) ); // ajax_settings_nonce
 		add_action( 'wp_ajax_meliconnect_save_export_settings', array( SettingController::class, 'handleSaveExportSettings' ) ); // ajax_settings_nonce
 		add_action( 'wp_ajax_meliconnect_save_import_settings', array( SettingController::class, 'handleSaveImportSettings' ) ); // ajax_settings_nonce
 		add_action( 'wp_ajax_meliconnect_save_sync_settings', array( SettingController::class, 'handleSaveSyncSettings' ) ); // ajax_settings_nonce
+        add_action('wp_ajax_meliconnect_save_mlEvents_settings',[SettingController::class, 'handleSaveMlEventsSettings']); // ajax_settings_nonce
 
 		/* Import Ajax */
 		add_action( 'wp_ajax_meliconnect_get_meli_user_listings', array( ImportController::class, 'handleGetMeliUserListings' ) );// get_meli_user_listings_nonce
@@ -68,5 +70,14 @@ class AjaxManager {
 
         /* Notifications */
         add_action( 'wp_ajax_meliconnect_dismiss_message', array( Helper::class, 'handleDismissNotifications' ) );// ajax_settings_nonce
+
+        /* Sync dashboard */
+        add_action('wp_ajax_meliconnect_get_sync_items', array( SyncDashboard::class, 'ajaxGetItems' ));
+        add_action('wp_ajax_meliconnect_get_sync_logs', array( SyncDashboard::class, 'ajaxGetSyncLogs' ));
+        add_action('wp_ajax_meliconnect_update_item', array( SyncDashboard::class, 'ajaxUpdateItem' ));
+        add_action('wp_ajax_meliconnect_seed_sync_table', array( SyncDashboard::class, 'ajaxSeedSyncTable' ));
+
+        add_action('wp_ajax_meliconnect_clean_logs', array( SyncDashboard::class, 'ajaxCleanLogs' ));
+        
 	}
 }

@@ -16,8 +16,11 @@ jQuery(document).ready(function ($) {
             case "import":
                 selectAction = 'meliconnect_settings_get_import_html';
                 break;
-            case "synchronizer":
+            case "synchronization":
                 selectAction = 'meliconnect_settings_get_sync_html';
+                break;
+            case "ml_events":
+                selectAction = 'meliconnect_settings_get_mlEvents_html';
                 break;
             default:
                 console.error("Unknown Tab ID: ", tabId);
@@ -48,8 +51,11 @@ jQuery(document).ready(function ($) {
                     case 'import':
                         initImportSettings();
                         break;
-                    case 'synchronizer':
+                    case 'synchronization':
                         initSyncSettings();
+                        break;
+                    case 'ml_events':
+                        initMlEventsSettings();
                         break;
                     default:
                         initGeneralSettings();
@@ -314,10 +320,74 @@ function initImportSettings() {
 
 function initSyncSettings() {
     jQuery(document).ready(function ($) {
+
+        function toggleSyncUI() {
+            var direction = $('#meliconnect_sync_direction').val();
+            var cronEnabled = $('#meliconnect_sync_enable_cron').is(':checked');
+            var enabled = $('#meliconnect_sync_enabled').is(':checked');
+
+            // =========================
+            // MASTER ENABLE
+            // =========================
+            var $fields = $('#meliconnect-sync-settings-form')
+                .find('input, select, textarea')
+                .not('#meliconnect_sync_enabled');
+
+            $fields.prop('disabled', !enabled);
+            $('#meliconnect-sync-settings-form').toggleClass('meliconnect-disabled', !enabled);
+
+            if (!enabled) return;
+
+            // =========================
+            // CONFLICT RESOLUTION
+            // =========================
+            $('#meliconnect-conflict-section').toggle(direction === 'bidirectional');
+
+            // =========================
+            // REALTIME SECTION
+            // =========================
+            if (direction === 'meli_to_woo') {
+                $('#meliconnect-realtime-content').hide();
+                $('#meliconnect-realtime-disabled-message').show();
+
+                // reset checkboxes
+                $('#meliconnect-realtime-content input[type="checkbox"]').prop('checked', false);
+            } else {
+                $('#meliconnect-realtime-content').show();
+                $('#meliconnect-realtime-disabled-message').hide();
+            }
+
+            // =========================
+            // CRON SETTINGS
+            // =========================
+            $('#meliconnect-cron-section .meliconnect-columns')
+                .toggle(cronEnabled);
+        }
+
+        // =========================
+        // EVENTS
+        // =========================
+        $(document).off('change', '#meliconnect_sync_direction')
+            .on('change', '#meliconnect_sync_direction', toggleSyncUI);
+
+        $(document).off('change', '#meliconnect_sync_enable_cron')
+            .on('change', '#meliconnect_sync_enable_cron', toggleSyncUI);
+
+        $(document).off('change', '#meliconnect_sync_enabled')
+            .on('change', '#meliconnect_sync_enabled', toggleSyncUI);
+
+        // =========================
+        // INIT
+        // =========================
+        toggleSyncUI();
+
+        // =========================
+        // SUBMIT
+        // =========================
         $('#meliconnect-sync-settings-form').submit(function (e) {
             e.preventDefault();
-            var formData = new FormData(this);
 
+            var formData = new FormData(this);
             formData.append("action", "meliconnect_save_sync_settings");
             formData.append("nonce", meliconnect_translations.ajax_settings_nonce);
 
@@ -330,11 +400,43 @@ function initSyncSettings() {
                 beforeSend: function () {
                     $('#save-sync-button').addClass('meliconnect-is-loading');
                 },
+                success: function () {
+                    location.reload();
+                },
+                error: function (xhr) {
+                    $('#save-sync-button').removeClass('meliconnect-is-loading');
+                    console.log(xhr.responseText);
+                }
+            });
+        });
+
+    });
+}
+
+function initMlEventsSettings() {
+    jQuery(document).ready(function ($) {
+        $('#meliconnect-ml-events-settings-form').off('submit').on('submit', function (e) {
+            e.preventDefault();
+
+            var formData = new FormData(this);
+
+            formData.append("action", "meliconnect_save_mlEvents_settings");
+            formData.append("nonce", meliconnect_translations.ajax_settings_nonce);
+
+            $.ajax({
+                type: "POST",
+                url: meliconnect_translations.admin_ajax_url,
+                data: formData,
+                contentType: false,
+                processData: false,
+                beforeSend: function () {
+                    $('#save-ml-events-button').addClass('meliconnect-is-loading');
+                },
                 success: function (response) {
                     location.reload();
                 },
                 error: function (xhr, status, error) {
-                    $('#save-sync-button').removeClass('meliconnect-is-loading');
+                    $('#save-ml-events-button').removeClass('meliconnect-is-loading');
                     console.log(xhr.responseText);
                 }
             });

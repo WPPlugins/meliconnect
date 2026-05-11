@@ -41,6 +41,63 @@ class ProductToExport {
 		return $wpdb->get_var( "SELECT COUNT(*) FROM $table_name" );
 	}
 
+    public static function update_vinculated_listing_id( $woo_product_id, $listing_id ) {
+        global $wpdb;
+
+        self::init();
+
+        $table_name = self::$table_name;
+
+        return $wpdb->update(
+            $table_name,
+            array(
+                'vinculated_listing_id' => $listing_id,
+                'updated_at' => current_time('mysql')
+            ),
+            array(
+                'woo_product_id' => $woo_product_id
+            ),
+            array('%s', '%s'),
+            array('%d')
+        );
+    }
+
+    public static function mark_as_finished_with_listing_data( $woo_product_id, $listing_id, $permalink, $seller_id ) {
+
+        global $wpdb;
+
+        self::init();
+
+        $table_name = self::$table_name;
+
+        $data = array(
+            'export_status' => 'finished',
+            'export_error'  => null,
+            'updated_at'    => current_time('mysql')
+        );
+
+        // SOLO actualiza si hay datos válidos
+        if ( ! empty($listing_id) ) {
+            $data['vinculated_listing_id'] = $listing_id;
+        }
+
+        if ( ! empty($permalink) ) {
+            $data['meli_permalink'] = $permalink;
+        }
+
+        if ( ! empty($seller_id) ) {
+            $data['meli_seller_id'] = (int) $seller_id;
+        }
+
+        return $wpdb->update(
+            $table_name,
+            $data,
+            array('woo_product_id' => $woo_product_id),
+            null,
+            array('%d')
+        );
+    }
+
 	public static function fill_products_table($products) {
 
         if (empty($products)) return;

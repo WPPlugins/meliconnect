@@ -220,7 +220,7 @@ class UserConnection {
 			if ( $wpdb->last_error ) {
 				Helper::logData( 'Error creating user connection: ' . $wpdb->last_error, 'users_in_domain' );
 			} else {
-				Helper::logData( 'User connection created: ' . wp_json_encode( $insert_data, true ), 'users_in_domain' );
+				Helper::logData( 'User connection created successfully.', 'users_in_domain' );
 			}
 		}
 

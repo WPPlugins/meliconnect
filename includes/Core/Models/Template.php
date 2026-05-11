@@ -129,6 +129,46 @@ class Template
         return $template_id;
     }
 
+    public static function upsertTemplateMeta($template_id, $meta_key, $meta_value)
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'meliconnect_template_metas';
+
+        $existing = $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT meta_id FROM $table WHERE template_id = %d AND meta_key = %s",
+                $template_id,
+                $meta_key
+            )
+        );
+
+        $data = [
+            'meta_value' => maybe_serialize($meta_value),
+        ];
+
+        if ($existing) {
+            $wpdb->update(
+                $table,
+                $data,
+                ['id' => $existing->id]
+            );
+            return $existing->id;
+        } else {
+            $wpdb->insert(
+                $table,
+                [
+                    'template_id' => $template_id,
+                    'meta_key'    => $meta_key,
+                    'meta_value'  => maybe_serialize($meta_value),
+                ]
+            );
+            return $wpdb->insert_id;
+        }
+    }
+
+    
+
 
     public static function createProductTemplateAttrsFromPostData($template_post_data, $template_id, $product_id)
     {
@@ -137,7 +177,7 @@ class Template
         $table_name = $wpdb->prefix . 'meliconnect_template_attributes';
 
         if (empty($template_post_data['attrs'])) {
-            Helper::logData('attrs not found in post data');
+            //Helper::logData('attrs not found in post data');
             return false;
         }
 
@@ -899,6 +939,27 @@ class Template
         }
 
         return $template_data;
+    }
+
+    public static function getTemplateMeta($template_id, $meta_key, $default = null)
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'meliconnect_template_metas';
+
+        $value = $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT meta_value FROM $table WHERE template_id = %d AND meta_key = %s LIMIT 1",
+                $template_id,
+                $meta_key
+            )
+        );
+
+        if ($value === null) {
+            return $default;
+        }
+
+        return maybe_unserialize($value);
     }
 
     public static function getTemplateAttributes($template_id)

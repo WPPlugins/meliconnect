@@ -14,7 +14,13 @@ $data             = $exportController->getData();
 
 $headerTitle = esc_html__( 'Exporter', 'meliconnect' );
 
+$syncOptions = \Meliconnect\Meliconnect\Core\Helpers\Helper::getMeliconnectOptions('sync');
 
+$autoSyncEnabled = ( $syncOptions['meliconnect_sync_enable_auto_sync'] ?? 'false' ) === 'true';
+
+$onProductChanges = ( $syncOptions['meliconnect_sync_on_product_changes'] ?? 'false' ) === 'true';
+
+$settings_url = admin_url( 'admin.php?page=meliconnect-settings#synchronization' );
 
 require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 
@@ -40,6 +46,24 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 						</p>
 					</div>
 				<?php endif; ?>
+
+                <?php if ( $autoSyncEnabled && $onProductChanges ) : ?>
+                    <div class="meliconnect-notification meliconnect-is-info meliconnect-is-light">
+                        <button class="meliconnect-delete"></button>    
+                        <p>
+                            <i class="fas fa-sync-alt"></i>
+                            <strong><?php esc_html_e( 'Automatic synchronization is active.', 'meliconnect' ); ?></strong>
+                            <p><?php esc_html_e( 'If a MercadoLibre listing is canceled due to MercadoLibre policies during export, the WooCommerce product may be automatically updated based on your sync settings.', 'meliconnect' ); ?></p>
+                            
+                            <a href="<?php echo esc_url( $settings_url ); ?>"  target="_blank" class="meliconnect-button meliconnect-is-small meliconnect-ml-2">
+                                <span class="meliconnect-icon">
+                                    <i class="fas fa-cog"></i>
+                                </span>
+                                <span><?php esc_html_e( 'View sync settings', 'meliconnect' ); ?></span>
+                            </a>
+                        </p>
+                    </div>
+                <?php endif; ?>
 				<?php if ( isset( $data['export_process_data']->status ) && $data['export_process_data']->status == 'processing' ) { ?>
 					<div id="meliconnect-process-in-progress" class="meliconnect-box">
 						<div class="meliconnect-columns meliconnect-is-align-items-center">
@@ -170,7 +194,7 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 										<span class="meliconnect-icon meliconnect-is-small">
 											<i class="fas fa-sync-alt"></i>
 										</span>
-										<span> <?php esc_html_e( 'Sync Export Table', 'meliconnect' ); ?> </span>
+										<span> <?php esc_html_e( 'Refresh Export Table', 'meliconnect' ); ?> </span>
 									</button>
 
 								</div>

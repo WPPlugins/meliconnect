@@ -36,8 +36,16 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 						<li data-tab="general"><a><span class="meliconnect-icon meliconnect-is-small"><i class="fas fa-cog"></i></span><span><?php esc_html_e( 'General', 'meliconnect' ); ?></span></a></li>
 						<li data-tab="export"><a><span class="meliconnect-icon meliconnect-is-small"><i class="fas fa-file-export"></i></span><span><?php esc_html_e( 'Exporter', 'meliconnect' ); ?></span></a></li>
 						<li data-tab="import"><a><span class="meliconnect-icon meliconnect-is-small"><i class="fas fa-file-import"></i></span><span><?php esc_html_e( 'Importer', 'meliconnect' ); ?></span></a></li>
-						<li data-tab="synchronizer"><a><span class="meliconnect-icon meliconnect-is-small"><i class="fas fa-sync-alt"></i></span><span> <?php esc_html_e( 'Synchronizer', 'meliconnect' ); ?></span></a></li>
-					</ul>
+						<li data-tab="synchronization"><a><span class="meliconnect-icon meliconnect-is-small"><i class="fas fa-sync-alt"></i></span><span> <?php esc_html_e( 'Synchronization', 'meliconnect' ); ?></span></a></li>
+                        <li data-tab="ml_events">
+                            <a>
+                                <span class="meliconnect-icon meliconnect-is-small">
+                                    <i class="fas fa-bell"></i>
+                                </span>
+                                <span><?php esc_html_e( 'MercadoLibre Events', 'meliconnect' ); ?></span>
+                            </a>
+                        </li>
+                    </ul>
 				</div>
 				<div id="tab-content" class="meliconnect-box">
 					<div id="setting-loader" style="display: none;">

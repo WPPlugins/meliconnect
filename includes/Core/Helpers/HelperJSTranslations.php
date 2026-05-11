@@ -128,6 +128,8 @@ class HelperJSTranslations {
             'confirm' => __('Confirm', 'meliconnect'),
             'cancel'  => __('Cancel', 'meliconnect'),
 
+            'meliconnect_sync_nonce' => wp_create_nonce( 'meliconnect_sync_nonce' ),
+
 
 		);
 	}

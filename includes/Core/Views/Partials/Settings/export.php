@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 ?>
 <form id="meliconnect-export-settings-form">
-	<input type="hidden" name="checkbox_fields" id="checkbox_fields" value="meliconnect_export_is_disabled,meliconnect_export_state_paused,meliconnect_export_state_closed">
+	<input type="hidden" name="checkbox_fields" id="checkbox_fields" value="meliconnect_export_is_disabled,meliconnect_export_state_paused,meliconnect_export_state_closed, meliconnect_export_use_generic_attributes">
 	<section class="meliconnect-section">
 		<div class="meliconnect-container">
 
@@ -73,9 +73,37 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 									<?php self::print_setting_select( 'meliconnect_export_product_attributes', esc_html__( 'Product Attributes', 'meliconnect' ), $export_data['meliconnect_export_product_attributes'] ); ?>
 
+                                   
+
 									<?php self::print_setting_select( 'meliconnect_export_ml_status', esc_html__( 'Woo Status', 'meliconnect' ), $export_data['meliconnect_export_ml_status'] ); ?>
 
+                                    <hr>
 									<?php self::print_setting_select( 'meliconnect_export_variations', esc_html__( 'Variations', 'meliconnect' ), $export_data['meliconnect_export_variations'] ); ?>
+
+                                    
+
+                                    <?php
+                                    self::print_setting_select(
+                                        'meliconnect_export_invalid_variations_mode',
+                                        esc_html__( 'Invalid variation handling', 'meliconnect' ),
+                                        isset($export_data['meliconnect_export_invalid_variations_mode']) ? $export_data['meliconnect_export_invalid_variations_mode'] : 'single',
+                                        array(
+                                            'single' => esc_html__( 'Export as single product (ignore variations)', 'meliconnect' ),
+                                            'split'  => esc_html__( 'Create one publication per variation', 'meliconnect' ),
+                                            'fail'   => esc_html__( 'Do not export (mark as error)', 'meliconnect' ),
+                                        )
+                                    );
+                                    ?>
+
+                                    <div class="meliconnect-columns">
+                                        <div class="meliconnect-column">
+                                            <p>
+                                                <?php esc_html_e( 'When WooCommerce variations are not supported by MercadoLibre category', 'meliconnect' ); ?>
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <hr>
 
 									<?php self::print_setting_select( 'meliconnect_export_description', esc_html__( 'Description', 'meliconnect' ), $export_data['meliconnect_export_description'] ); ?>
 
@@ -134,6 +162,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 								<?php self::print_setting_checkbox( 'meliconnect_export_state_closed', esc_html__( 'If the publication ends, move to trash', 'meliconnect' ), $export_data['meliconnect_export_state_closed'], 'true' ); ?>
 
+                                 <?php self::print_setting_checkbox(
+                                        'meliconnect_export_use_generic_attributes',
+                                        esc_html__( 'Use generic values when WooCommerce attributes do not match MercadoLibre required attributes', 'meliconnect' ),
+                                        isset($export_data['meliconnect_export_use_generic_attributes']) ? $export_data['meliconnect_export_use_generic_attributes'] : 'false',
+                                        'true'
+                                    ); ?>
 							</div>
 						</div>
 

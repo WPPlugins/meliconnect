@@ -368,32 +368,44 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 
 									<?php if ( empty( $active_filters ) ) : ?>
 
-										<p class="has-text-grey">
-											<?php esc_html_e( 'No filters applied', 'meliconnect' ); ?>
-										</p>
+                                        <p class="has-text-grey" id="meliconnect-no-active-filters-text">
+                                            <?php esc_html_e( 'No filters or selections applied', 'meliconnect' ); ?>
+                                        </p>
 
-									<?php else : ?>
+                                    <?php endif; ?>
 
-									<div class="meliconnect-field meliconnect-is-grouped meliconnect-is-grouped-multiline meliconnect-active-filters">
+                                    <div class="meliconnect-field meliconnect-is-grouped meliconnect-is-grouped-multiline meliconnect-active-filters">
 
-										<?php foreach ( $active_filters as $key => $filter ) : ?>
-											<div class="meliconnect-control">
-												<div class="meliconnect-tags meliconnect-has-addons">
-													<span class="meliconnect-tag meliconnect-is-link">
-														<?php echo esc_html( $filter['value'] ); ?>
-													</span>
-													<a
-														href="#"
-														class="meliconnect-tag meliconnect-is-delete meliconnect-remove-filter"
-														data-filter="<?php echo esc_attr( $filter['name'] ); ?>">
-													</a>
-												</div>
-											</div>
-										<?php endforeach; ?>
+                                        <?php foreach ( $active_filters as $key => $filter ) : ?>
+                                            <div class="meliconnect-control">
+                                                <div class="meliconnect-tags meliconnect-has-addons">
+                                                    <span class="meliconnect-tag meliconnect-is-link">
+                                                        <?php echo esc_html( $filter['value'] ); ?>
+                                                    </span>
+                                                    <a
+                                                        href="#"
+                                                        class="meliconnect-tag meliconnect-is-delete meliconnect-remove-filter"
+                                                        data-filter="<?php echo esc_attr( $filter['name'] ); ?>">
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        <?php endforeach; ?>
 
-									</div>
+                                        <!-- 🔥 NUEVO: selección -->
+                                        <div class="meliconnect-control" id="selected-items-tag" style="display:none;">
+                                            <div class="meliconnect-tags meliconnect-has-addons">
+                                                <span class="meliconnect-tag meliconnect-is-warning">
+                                                    <span id="selected-items-count">0</span> &nbsp selected
+                                                </span>
+                                                <a
+                                                    href="#"
+                                                    class="meliconnect-tag meliconnect-is-delete"
+                                                    id="clear-selected-items-tag">
+                                                </a>
+                                            </div>
+                                        </div>
 
-									<?php endif; ?>
+                                    </div>
 
 									<div>
 										<strong id="meliconnect-total-label" class="meliconnect-is-size-5">

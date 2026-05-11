@@ -10,6 +10,9 @@ jQuery(document).ready(function ($) {
     $(document).on('click', '.meliconnect-remove-filter', function (e) {
         e.preventDefault();
 
+        clearSelectedItems();
+        console.log('meliconnect-remove-filter');
+
         const $tag = $(this).closest('.meliconnect-control');
 
         $tag.fadeOut(150, function () {
@@ -225,11 +228,18 @@ jQuery(document).ready(function ($) {
         let savedIds = localStorage.getItem(storageKey);
         let selectedCount = savedIds ? savedIds.split(',').filter(id => id).length : 0;
 
-        // contador del tag
         $('#selected-items-count').text(selectedCount);
-        $('.meliconnect-import-selected-items-tag-column').toggle(selectedCount > 0);
 
-        // 🔥 cambiar label + valor
+        // 🔥 mostrar tag
+        if (selectedCount > 0) {
+            $('#selected-items-tag').show();
+            $('#meliconnect-no-active-filters-text').hide();
+        } else {
+            $('#selected-items-tag').hide();
+            $('#meliconnect-no-active-filters-text').show();
+        }
+
+        // tu lógica actual
         if (selectedCount > 0) {
             totalElement.text(selectedCount);
             totalLabel.text('Selected to import');
@@ -238,6 +248,11 @@ jQuery(document).ready(function ($) {
             totalLabel.text('Total to import');
         }
     }
+
+    $('#clear-selected-items-tag').on('click', function (e) {
+        e.preventDefault();
+        clearSelectedItems();
+    });
 
     // Cargar los IDs seleccionados del localStorage al cargar la página
     function loadSelectedIds() {

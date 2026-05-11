@@ -160,6 +160,10 @@ class Helper {
 		return $options;
 	}
 
+
+
+
+
 	public static function getSellersIdsAndNames() {
 
 		$sellers = UserConnection::getUser();
@@ -483,7 +487,7 @@ class Helper {
 		$meli = new MeliconMeli( $seller_data->app_id, $seller_data->secret_key, $seller_data->access_token );
 
 		// Actualizar el estado del producto en MercadoLibre
-		$response = $meli->put( "/items/{$asoc_listing}", array( 'status' => $status ), array( 'access_token' => $seller_data->access_token ) );
+		$response = $meli->put_v2( "/items/{$asoc_listing}", array( 'status' => $status ), array( 'access_token' => $seller_data->access_token ) );
 
 		// Verificar el código de respuesta HTTP
 		if ( $response['httpCode'] !== 200 ) {
@@ -493,6 +497,7 @@ class Helper {
 
 		// Verificar si el estado se actualizó correctamente
 		if ( isset( $response['body']->status ) && $response['body']->status === $status ) {
+            self::logData( "Listing {$asoc_listing} status was successfully updated for product {$product_id}." );
 			return $response['body'];
 		}
 
@@ -811,6 +816,25 @@ class Helper {
 			wp_send_json_success( array( 'message' => 'Category updated successfully' ) );
 		}
 	}
+
+    public static function meliconnect_find_variation_by_meli_asoc_variation_id($meliVariationId)
+    {
+        $args = [
+            'post_type'  => 'product_variation',
+            'meta_query' => [
+                [
+                    'key'   => 'meliconnect_meli_asoc_variation_id',
+                    'value' => $meliVariationId,
+                ]
+            ],
+            'fields' => 'ids',
+            'posts_per_page' => 1
+        ];
+
+        $query = new \WP_Query($args);
+
+        return $query->have_posts() ? $query->posts[0] : null;
+    }
 
     public static function meliconnect_find_product_by_listing_id( string $listingId, $logChannel='sync_product_callback' ): ?int
     {

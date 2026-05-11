@@ -368,20 +368,21 @@ jQuery(document).ready(function ($) {
     $('.meliconnect-toggle-error').on('click', function (e) {
         e.preventDefault();
 
-        var error = $(this).data('error');
+        var rawError = $(this).attr('data-error');
+        var error;
 
-        // Convertir el error JSON a un formato legible
-        var errorContent = '';
+        try {
+            error = JSON.parse(rawError);
+        } catch (e) {
+            error = rawError;
+        }
+
+        let errorContent;
+
         if (typeof error === 'object') {
-            // Iterar sobre las claves del objeto y formatear cada una en un párrafo
-            for (var key in error) {
-                if (error.hasOwnProperty(key)) {
-                    var value = JSON.stringify(error[key], null, 2); // Formatear el valor
-                    errorContent += `<p><strong>${key}:</strong></p><pre>${value}</pre>`;
-                }
-            }
+            errorContent = `<pre>${JSON.stringify(error, null, 2)}</pre>`;
         } else {
-            errorContent = `<p>${error}</p>`; // Si el error es una cadena simple
+            errorContent = `<pre>${error}</pre>`;
         }
 
         MeliconSwal.fire({
@@ -389,13 +390,12 @@ jQuery(document).ready(function ($) {
             title: meliconnect_translations.error,
             html: errorContent,
             customClass: {
-                popup: 'meliconnect-swal-popup', // Clase personalizada para el popup
-                title: 'meliconnect-swal-title', // Clase personalizada para el título
-                content: 'meliconnect-swal-content' // Clase personalizada para el contenido
+                popup: 'meliconnect-swal-popup',
+                title: 'meliconnect-swal-title',
+                content: 'meliconnect-swal-content'
             },
             confirmButtonText: meliconnect_translations.close
         });
-
     });
 
     $(document).on('click', '.meliconnect-toggle-json', function (e) {
