@@ -43,6 +43,7 @@ class ComposerStaticInitabd149bf9c5a888436dd79f18e1de70c
         'Meliconnect\\Meliconnect\\Core\\Models\\Template' => __DIR__ . '/../..' . '/includes/Core/Models/Template.php',
         'Meliconnect\\Meliconnect\\Core\\Models\\UserConnection' => __DIR__ . '/../..' . '/includes/Core/Models/UserConnection.php',
         'Meliconnect\\Meliconnect\\Core\\Services\\ProductEdit' => __DIR__ . '/../..' . '/includes/Core/Services/ProductEdit.php',
+        'Meliconnect\\Meliconnect\\Core\\Services\\SyncContextResolver' => __DIR__ . '/../..' . '/includes/Core/Services/SyncContextResolver.php',
         'Meliconnect\\Meliconnect\\Core\\SyncDashboard' => __DIR__ . '/../..' . '/includes/Core/SyncDashboard.php',
         'Meliconnect\\Meliconnect\\Core\\SyncDirectionResolver' => __DIR__ . '/../..' . '/includes/Core/SyncDirectionResolver.php',
         'Meliconnect\\Meliconnect\\Core\\SyncObserver' => __DIR__ . '/../..' . '/includes/Core/SyncObserver.php',

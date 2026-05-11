@@ -28,6 +28,7 @@ return array(
     'Meliconnect\\Meliconnect\\Core\\Models\\Template' => $baseDir . '/includes/Core/Models/Template.php',
     'Meliconnect\\Meliconnect\\Core\\Models\\UserConnection' => $baseDir . '/includes/Core/Models/UserConnection.php',
     'Meliconnect\\Meliconnect\\Core\\Services\\ProductEdit' => $baseDir . '/includes/Core/Services/ProductEdit.php',
+    'Meliconnect\\Meliconnect\\Core\\Services\\SyncContextResolver' => $baseDir . '/includes/Core/Services/SyncContextResolver.php',
     'Meliconnect\\Meliconnect\\Core\\SyncDashboard' => $baseDir . '/includes/Core/SyncDashboard.php',
     'Meliconnect\\Meliconnect\\Core\\SyncDirectionResolver' => $baseDir . '/includes/Core/SyncDirectionResolver.php',
     'Meliconnect\\Meliconnect\\Core\\SyncObserver' => $baseDir . '/includes/Core/SyncObserver.php',
