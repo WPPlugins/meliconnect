@@ -301,40 +301,106 @@ class Helper {
 
 
 	public static function unlinkProduct( $woo_product_id ) {
-		// Delete product template
-		/* $template_id = get_post_meta($woo_product_id, 'meliconnect_asoc_template_id', true); */
 
-		/*
-		if (!empty($template_id)) {
-			//Delete template, template metas and template attributes
-			Template::deleteTemplate($template_id);
-		} */
+        self::maybeDeleteUnusedTemplate( $woo_product_id );
 
-		// Lista de metakeys a eliminar
-		$meta_keys = array(
-			'meliconnect_meli_listing_id',
-			'meliconnect_meli_permalink',
-			'meliconnect_meli_listing_type_id',
-			/* 'meliconnect_meli_category_id', */
-			'meliconnect_meli_status',
-			'meliconnect_meli_sub_status',
-			'meliconnect_meli_site_id',
-			'meliconnect_meli_catalog_product_id',
-			'meliconnect_meli_domain_id',
-			'meliconnect_meli_channels',
-			'meliconnect_meli_sold_quantity',
-			'meliconnect_meli_shipping_mode',
-			/*
-			'meliconnect_asoc_template_id' */
-			/* 'meliconnect_meli_seller_id', */
-		);
+        self::clearProductMeta( $woo_product_id );
 
-		foreach ( $meta_keys as $meta_key ) {
-			delete_post_meta( $woo_product_id, $meta_key );
-		}
+        self::clearVariationMeta( $woo_product_id );
 
-		return true;
-	}
+        clean_post_cache( $woo_product_id );
+
+        return true;
+    }
+
+    private static function maybeDeleteUnusedTemplate( $woo_product_id ) {
+
+        $template_id = get_post_meta(
+            $woo_product_id,
+            'meliconnect_asoc_template_id',
+            true
+        );
+
+        if ( empty( $template_id ) ) {
+            return;
+        }
+
+        if ( ! self::isTemplateUsedByOtherProducts( $template_id, $woo_product_id ) ) {
+
+            Template::deleteTemplate( $template_id );
+        }
+    }
+
+    private static function isTemplateUsedByOtherProducts( $template_id,$excluded_product_id ) {
+
+        global $wpdb;
+
+        $count = $wpdb->get_var(
+            $wpdb->prepare(
+                "
+                SELECT COUNT(post_id)
+                FROM {$wpdb->postmeta}
+                WHERE meta_key = %s
+                AND meta_value = %s
+                AND post_id != %d
+                ",
+                'meliconnect_asoc_template_id',
+                $template_id,
+                $excluded_product_id
+            )
+        );
+
+        return intval( $count ) > 0;
+    }
+
+    private static function clearProductMeta( $product_id ) {
+
+        foreach ( self::getUnlinkMetaKeys() as $meta_key ) {
+
+            delete_post_meta( $product_id, $meta_key );
+        }
+    }
+
+    private static function clearVariationMeta( $woo_product_id ) {
+
+        $product = wc_get_product( $woo_product_id );
+
+        if ( ! $product || ! $product->is_type( 'variable' ) ) {
+            return;
+        }
+
+        foreach ( $product->get_children() as $variation_id ) {
+
+            self::clearProductMeta( $variation_id );
+        }
+    }
+
+    private static function getUnlinkMetaKeys() {
+
+        return array(
+
+            // Association
+            'meliconnect_meli_listing_id',
+            'meliconnect_meli_permalink',
+            'meliconnect_meli_seller_id',
+            'meliconnect_meli_status',
+            'meliconnect_meli_sub_status',
+            'meliconnect_meli_catalog_product_id',
+            'meliconnect_meli_sold_quantity',
+            'meliconnect_meli_asoc_variation_id',
+            'meliconnect_meli_family_id',
+            'meliconnect_meli_family_name',
+            'meliconnect_meli_family_is_parent',
+            'meliconnect_meli_family_parent_id',
+            'meliconnect_meli_user_product_id',
+
+            'meliconnect_meli_image_id',
+            'meliconnect_meli_image_url',
+
+            // Template
+            'meliconnect_asoc_template_id',
+        );
+    }
 
 	public static function change_woo_product_status( $product_id, $status = 'draft' ) {
 

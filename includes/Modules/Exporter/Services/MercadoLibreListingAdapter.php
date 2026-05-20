@@ -739,8 +739,8 @@ class MercadoLibreListingAdapter {
 
         $body = json_decode(wp_remote_retrieve_body($response), true);
 
-        Helper::logData('ML response', 'custom-export');
-        Helper::logData($body, 'custom-export');
+        /* Helper::logData('ML response', 'custom-export');
+        Helper::logData($body, 'custom-export'); */
 
         if (!is_array($body) || empty($body[0]['category_id'])) {
             return null;

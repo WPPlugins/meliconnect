@@ -525,6 +525,9 @@ class DatabaseManager
                     'meli_family_is_parent'    => 'tinyint(1) DEFAULT 0',
                     'meli_parent_listing_id'   => 'varchar(50) DEFAULT NULL',
                 ),
+                'update' => array(
+                    'meli_sub_status' => 'TEXT DEFAULT NULL',
+                ),
             ),
         );
 

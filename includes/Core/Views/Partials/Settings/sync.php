@@ -7,7 +7,7 @@ use Meliconnect\Meliconnect\Core\Controllers\SettingController;
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
 
 $sync_data = Helper::getMeliconnectOptions('sync');
-
+update_option( 'meliconnect_hide_sync_notice', true );
 ?>
 
 <h2><?php esc_html_e('Synchronization Settings', 'meliconnect'); ?></h2>

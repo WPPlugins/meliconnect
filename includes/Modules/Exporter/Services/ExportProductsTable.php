@@ -278,14 +278,15 @@ class ExportProductsTable extends \WP_List_Table
 				]; */
             $actions = array();
         } else {
-            $actions = array(
+            $actions = array();
+            /* $actions = array(
                 'find-a-match' => sprintf(
                     '<a href="#" class="meliconnect-find-template-to-match meliconnect-js-modal-trigger" 
                             data-woo-product-id ="%s"
                             data-target="meliconnect-find-match-modal">' . esc_html__('Find match', 'meliconnect') . '</a>',
                     esc_attr($item['woo_product_id']),
                 ),
-            );
+            ); */
         }
 
         return '<div style="text-align: center;">' . $text . $subText . $this->row_actions($actions) . '</div>';
@@ -306,14 +307,15 @@ class ExportProductsTable extends \WP_List_Table
                 'delete-vinculation' => sprintf('<a href="#" class="meliconnect-delete-listing-vinculation" data-woo-product-id="%d">' . esc_html__('Desvinculate', 'meliconnect') . '</a>', esc_attr($item['woo_product_id'])),
             );
         } else {
-            $actions = array(
+            $actions = array();
+            /* $actions = array(
                 'vinculate-listing' => sprintf(
                     '<a href="#" class="meliconnect-find-listing-to-vinculate meliconnect-js-modal-trigger" 
                                 data-woo-product-id ="%s"
                                 data-target="meliconnect-find-vinculate-modal">' . esc_html__('Vinculate', 'meliconnect') . '</a>',
                     esc_attr($item['woo_product_id']),
                 ),
-            );
+            ); */
         }
 
         return '<div style="text-align: center;">' . $text . $this->row_actions($actions) . '</div>';
@@ -434,6 +436,8 @@ class ExportProductsTable extends \WP_List_Table
             'vinculation'  => isset($_REQUEST['product_vinculation_filter']) ? sanitize_text_field(wp_unslash($_REQUEST['product_vinculation_filter'])) : '',
             'listing_type' => isset($_REQUEST['product_type_filter']) ? sanitize_text_field(wp_unslash($_REQUEST['product_type_filter'])) : '',
         );
+
+        
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
         if (! empty($filters['search'])) {
             $search          = '%' . $wpdb->esc_like($filters['search']) . '%';
@@ -447,7 +451,7 @@ class ExportProductsTable extends \WP_List_Table
             if ($filters['vinculation'] == 'yes_product') {
                 $where_clauses[] = '(vinculated_listing_id IS NOT NULL AND vinculated_listing_id != "")';
             } elseif ($filters['vinculation'] == 'no_product') {
-                $where_clauses[] = '(vinculated_listing_id IS NULL OR vinculated_listing_id = 0 OR vinculated_listing_id = "")';
+                $where_clauses[] = '(vinculated_listing_id IS NULL OR vinculated_listing_id = "")';
             } elseif ($filters['vinculation'] == 'yes_template') {
                 $where_clauses[] = '(vinculated_template_id IS NOT NULL AND vinculated_template_id != "")';
             } elseif ($filters['vinculation'] == 'no_template') {

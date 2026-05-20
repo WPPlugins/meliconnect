@@ -50,10 +50,12 @@ class UserListingsTable extends \WP_List_Table {
 
         list( $where_sql, $query_params ) = self::build_filters_query( $filters );
 
+        $family_condition = self::get_family_visibility_condition();
+
         if ( empty( $where_sql ) ) {
-            $where_sql = "WHERE (meli_family_is_parent = 1 OR meli_family_is_parent IS NULL)";
+            $where_sql = "WHERE {$family_condition}";
         } else {
-            $where_sql .= " AND (meli_family_is_parent = 1 OR meli_family_is_parent IS NULL)";
+            $where_sql .= " AND {$family_condition}";
         }
 
         $offset = ( $page_number - 1 ) * $per_page;
@@ -73,6 +75,14 @@ class UserListingsTable extends \WP_List_Table {
             $wpdb->prepare( $sql, ...$query_params ),
             ARRAY_A
         );
+    }
+
+    private static function get_family_visibility_condition() {
+
+        return '(
+            meli_family_id IS NULL
+            OR meli_family_is_parent = 1
+        )';
     }
 
 	private static function build_filters_query( $filters ) {
@@ -156,11 +166,7 @@ class UserListingsTable extends \WP_List_Table {
         SELECT COUNT(*)
         FROM {$table_name}
         {$where_sql}
-        AND (
-            meli_family_is_parent = 1
-            OR meli_family_id IS NULL
-        )
-        ";
+        AND " . self::get_family_visibility_condition();
 
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.NotPrepared
         if ( ! empty( $query_params ) ) {

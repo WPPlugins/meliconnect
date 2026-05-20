@@ -494,6 +494,10 @@ class SettingController implements ControllerInterface
             // stock variation
             'meliconnect_import_stock_variation_operand',
             'meliconnect_import_stock_variation_type',
+
+            'meliconnect_import_dedupe_variations',
+            'meliconnect_import_dedupe_strategy',
+            'meliconnect_import_variable_update_strategy'
         ];
 
         foreach ($fields as $field) {
@@ -753,7 +757,6 @@ class SettingController implements ControllerInterface
             );
 
             $snapshot_id = $wpdb->insert_id;
-
         } else {
             $snapshot_id = $exists;
         }
@@ -854,8 +857,13 @@ class SettingController implements ControllerInterface
         FormHelper::print_checkbox($key, $label, $value, $check_compare_value, $helpText);
     }
 
-    public static function print_setting_select($key, $label, $selected_value_key = '', $options = null)
-    {
+    public static function print_setting_select(
+        $key,
+        $label,
+        $selected_value_key = '',
+        $options = null,
+        $inline_label = false
+    ) {
         // Definir las opciones por defecto traducibles
         if ($options === null) {
             $options = array(
@@ -865,19 +873,47 @@ class SettingController implements ControllerInterface
             );
         }
 
-        echo '<div class="meliconnect-columns">
-            <div class="meliconnect-column meliconnect-$&">
-                <label for="' . esc_attr($key) . '" class="meliconnect-label">' . esc_html($label) . '</label>
+        // Clase dinámica para controlar si el label va inline
+        $wrapper_class = $inline_label
+            ? 'meliconnect-columns meliconnect-is-vcentered'
+            : 'meliconnect-columns';
+
+        echo '<div class="' . esc_attr($wrapper_class) . '">';
+
+        // Si NO es inline, mostrar label en columna separada
+        if (! $inline_label) {
+            echo '
+            <div class="meliconnect-column meliconnect-is-4">
+                <label for="' . esc_attr($key) . '" class="meliconnect-label">'
+                . esc_html($label) .
+                '</label>
             </div>
             <div class="meliconnect-column meliconnect-is-8">
+        ';
+        } else {
+            // Inline: label y select en misma línea
+            echo '
+            <div class="meliconnect-column">
+                <label for="' . esc_attr($key) . '" class="meliconnect-label" style="margin-right:10px;">'
+                . esc_html($label) .
+                '</label>
+        ';
+        }
+
+        echo '
                 <div class="meliconnect-select meliconnect-is-fullwidth">
                     <select name="' . esc_attr($key) . '" id="' . esc_attr($key) . '">';
 
         foreach ($options as $option_key => $option_value) {
-            echo '<option value="' . esc_attr($option_key) . '" ' . selected($selected_value_key, $option_key, false) . '>' . esc_html($option_value) . '</option>';
+            echo '<option value="' . esc_attr($option_key) . '" '
+                . selected($selected_value_key, $option_key, false)
+                . '>'
+                . esc_html($option_value)
+                . '</option>';
         }
 
-        echo '</select>
+        echo '
+                    </select>
                 </div>
             </div>
         </div>';

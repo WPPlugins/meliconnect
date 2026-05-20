@@ -234,6 +234,7 @@ class ApiManager
             $autoCreate = ($syncOptions['meliconnect_sync_create_product'] ?? 'false') === 'true';
 
             if (!$woo_product_id && !$autoCreate) {
+
                 return rest_ensure_response([
                     'success' => true,
                     'skipped' => true,
@@ -243,6 +244,16 @@ class ApiManager
             $template_id = $woo_product_id
                 ? get_post_meta($woo_product_id, 'meliconnect_asoc_template_id', true)
                 : null;
+
+            $wasExistingProduct = !empty($woo_product_id);
+
+            if (!$wasExistingProduct && $autoCreate) {
+
+                Helper::logData(
+                    "AUTO CREATE DETECTED listing={$meli_listing_id}",
+                    'sync_product_callback'
+                );
+            }
 
             $facade = new ProductDataFacade(
                 new WooCommerceProductAdapter(),
@@ -255,6 +266,16 @@ class ApiManager
                 $template_id,
                 $woo_product_id
             );
+
+            if (!$wasExistingProduct && $autoCreate) {
+
+                $newWooId = Helper::meliconnect_find_product_by_listing_id($meli_listing_id);
+
+                Helper::logData(
+                    "AUTO CREATED PRODUCT listing={$meli_listing_id} woo_id={$newWooId}",
+                    'sync_product_callback'
+                );
+            }
 
             Helper::logData(
                 "Sync product result: {$createdOrUpdated}",
@@ -350,7 +371,7 @@ class ApiManager
         ]);
     }
 
-    private function markMeliChanges( $meli_listing_id, array $fields, $syncType = 'partial') 
+    private function markMeliChanges($meli_listing_id, array $fields, $syncType = 'partial')
     {
         global $wpdb;
 
