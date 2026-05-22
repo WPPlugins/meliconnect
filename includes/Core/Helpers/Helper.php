@@ -100,6 +100,16 @@ class Helper {
 		return $messageBox;
 	}
 
+    public static function canGenerateInternalGtin()
+    {
+        $settings = Helper::getMeliconnectOptions('export');
+
+        return (
+            !empty($settings['meliconnect_export_generate_internal_gtin']) &&
+            $settings['meliconnect_export_generate_internal_gtin'] === 'true'
+        );
+    }
+
 
 	public static function getDomainName() {
 		/*

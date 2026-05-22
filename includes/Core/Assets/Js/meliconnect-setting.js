@@ -1,4 +1,25 @@
 jQuery(document).ready(function ($) {
+
+    
+
+    function toggleGtinWarning() {
+        console.log('toggleGtinWarning');
+        const $checkboxGtin = $('#meliconnect_export_generate_gtin');
+        const $warningGtin  = $('#meliconnect-generate-gtin-warning');
+
+        if ($checkboxGtin.is(':checked')) {
+            console.log('gtin checked');
+            $warningGtin.show();
+        } else {
+            console.log('gtin unchecked');
+            $warningGtin.hide();
+        }
+    }
+
+    
+
+    $(document).on('change', '#meliconnect_export_generate_gtin' , toggleGtinWarning);
+
     // Function to change the active content and adjust the active state of the tabs
     function setActiveTab(tabId) {
         var $tabs = $('#meliconnect-settings-tabs li');
@@ -179,6 +200,8 @@ function initGeneralSettings() {
     });
 }
 function initExportSettings() {
+
+    
     function toggleExportSettings(isDisabled) {
         if (isDisabled) {
             jQuery('#meliconnect-export-settings-meliconnect-columns input, #meliconnect-export-settings-meliconnect-columns select, #meliconnect-export-settings-meliconnect-columns textarea').prop('disabled', true);

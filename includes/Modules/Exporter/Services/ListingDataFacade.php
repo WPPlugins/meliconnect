@@ -30,7 +30,7 @@ class ListingDataFacade
         $this->mercadoLibreListingAdapter = $mercadoLibreListingAdapter;
     }
 
-    public function getAndExportListing($meli_user_id, $woo_product_id, $template_id, $meliListingId = null, $sync_options = null)
+    public function getAndExportListing($meli_user_id, $woo_product_id, $template_id, $meliListingId = null, $sync_options = null, $retry_generated_gtin = false)
     {
         $meli_user_data = UserConnection::getUser($meli_user_id);
 
@@ -76,10 +76,126 @@ class ListingDataFacade
         } else {
             //Helper::logData('Exported listing data: ' . wp_json_encode($exportedResponse), 'custom-export');
         }
+        if (Helper::canGenerateInternalGtin()) {
+            $retryResponse = $this->retryExportWithGeneratedGtin(
+                $exportedResponse,
+                $meli_user_id,
+                $woo_product_id,
+                $template_id,
+                $meliListingId,
+                $sync_options,
+                $retry_generated_gtin
+            );
+
+            if ($retryResponse !== null) {
+                return $retryResponse;
+            }
+        }
 
         $this->processExportedResponse($exportedResponse, $woo_product_id);
 
         return $exportedResponse;
+    }
+
+    private function retryExportWithGeneratedGtin(
+        $exportedResponse,
+        $meli_user_id,
+        $woo_product_id,
+        $template_id,
+        $meliListingId = null,
+        $sync_options = null,
+        $retry_generated_gtin = false
+    ) {
+
+        /**
+         * Evitar loops infinitos
+         */
+        if ($retry_generated_gtin) {
+            return null;
+        }
+
+        if (
+            empty($exportedResponse['data']) ||
+            !is_array($exportedResponse['data'])
+        ) {
+            return null;
+        }
+
+        foreach ($exportedResponse['data'] as $listing) {
+
+            $itemResponse = $listing['item'] ?? [];
+
+            if (
+                !$this->hasMissingGtinError($itemResponse) ||
+                !Helper::canGenerateInternalGtin()
+            ) {
+                continue;
+            }
+
+            Helper::logData(
+                'Retrying export with generated GTIN',
+                'custom-export'
+            );
+
+            $generatedGtin =
+                $this->generateInternalGtin($woo_product_id);
+
+            update_post_meta(
+                $woo_product_id,
+                '_meliconnect_generated_gtin',
+                $generatedGtin
+            );
+
+            Helper::logData([
+                'Generated GTIN',
+                'woo_product_id' => $woo_product_id,
+                'gtin' => $generatedGtin,
+            ], 'custom-export');
+
+            /**
+             * Retry export
+             */
+            return $this->getAndExportListing(
+                $meli_user_id,
+                $woo_product_id,
+                $template_id,
+                $meliListingId,
+                $sync_options,
+                true
+            );
+        }
+
+        return null;
+    }
+
+    private function generateInternalGtin($woo_product_id)
+    {
+        /**
+         * 12 digits base for EAN13
+         */
+        $numericId = preg_replace('/\D/', '', (string) $woo_product_id);
+
+        $numericId = substr($numericId, -9);
+
+        $base = '200' . str_pad($numericId, 9, '0', STR_PAD_LEFT);
+
+        /**
+         * checksum EAN13
+         */
+        $sum = 0;
+
+        foreach (str_split($base) as $i => $digit) {
+
+            $digit = (int) $digit;
+
+            $sum += ($i % 2 === 0)
+                ? $digit
+                : $digit * 3;
+        }
+
+        $check = (10 - ($sum % 10)) % 10;
+
+        return $base . $check;
     }
 
 
@@ -120,7 +236,7 @@ class ListingDataFacade
             //Helper::logData('Updating errors: ' . var_export($all_errors,true), 'custom-export');
 
             ProductToExport::update_product_to_export_status($woo_product_id, 'failed', $all_errors);
-            
+
             update_post_meta($woo_product_id, 'meliconnect_export_meli_errors', maybe_serialize($all_errors));
             update_post_meta($woo_product_id, 'meliconnect_export_meli_error_time', time());
         } else {
@@ -129,6 +245,31 @@ class ListingDataFacade
             delete_post_meta($woo_product_id, 'meliconnect_export_meli_errors');
             delete_post_meta($woo_product_id, 'meliconnect_export_meli_error_time');
         }
+    }
+
+    private function hasMissingGtinError($response)
+    {
+        if (
+            empty($response['body']['cause']) ||
+            !is_array($response['body']['cause'])
+        ) {
+            return false;
+        }
+
+        foreach ($response['body']['cause'] as $cause) {
+
+            $message = $cause['message'] ?? '';
+            $code    = $cause['code'] ?? '';
+
+            if (
+                $code === 'item.attribute.missing_conditional_required' &&
+                strpos($message, '[GTIN]') !== false
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function processItemResponse($woo_product_id, $response)

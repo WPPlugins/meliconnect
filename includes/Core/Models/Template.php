@@ -129,45 +129,8 @@ class Template
         return $template_id;
     }
 
-    public static function upsertTemplateMeta($template_id, $meta_key, $meta_value)
-    {
-        global $wpdb;
 
-        $table = $wpdb->prefix . 'meliconnect_template_metas';
 
-        $existing = $wpdb->get_row(
-            $wpdb->prepare(
-                "SELECT meta_id FROM $table WHERE template_id = %d AND meta_key = %s",
-                $template_id,
-                $meta_key
-            )
-        );
-
-        $data = [
-            'meta_value' => maybe_serialize($meta_value),
-        ];
-
-        if ($existing) {
-            $wpdb->update(
-                $table,
-                $data,
-                ['id' => $existing->id]
-            );
-            return $existing->id;
-        } else {
-            $wpdb->insert(
-                $table,
-                [
-                    'template_id' => $template_id,
-                    'meta_key'    => $meta_key,
-                    'meta_value'  => maybe_serialize($meta_value),
-                ]
-            );
-            return $wpdb->insert_id;
-        }
-    }
-
-    
 
 
     public static function createProductTemplateAttrsFromPostData($template_post_data, $template_id, $product_id)
@@ -230,6 +193,38 @@ class Template
             // Insertar los datos en la base de datos
             $wpdb->insert($table_name, $data_to_insert);
         }
+    }
+
+    public static function deleteTemplateAttributes(
+        $template_id,
+        $used_by = 'product',
+        $used_asoc_id = null
+    ) {
+
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'meliconnect_template_attributes';
+
+        $where = [
+            'template_id' => $template_id,
+            'used_by'     => $used_by,
+        ];
+
+        $format = [
+            '%d',
+            '%s',
+        ];
+
+        if ($used_asoc_id !== null) {
+            $where['used_asoc_id'] = $used_asoc_id;
+            $format[] = '%d';
+        }
+
+        return $wpdb->delete(
+            $table,
+            $where,
+            $format
+        );
     }
 
     public static function getMeliOrWooValue($decoded_attr, $product_id, $woo_taxonomy_slug)
@@ -540,24 +535,60 @@ class Template
     public static function createTemplateMeta($template_id, $meta_key, $meta_value)
     {
         global $wpdb;
-        $template_metas_table_name = $wpdb->prefix . 'meliconnect_template_metas';
+
+        $table = $wpdb->prefix . 'meliconnect_template_metas';
 
         $template_id = intval($template_id);
         $meta_key    = sanitize_text_field($meta_key);
         $meta_value  = maybe_serialize($meta_value);
 
-        $data = array(
-            'meta_key'    => $meta_key,
-            'meta_value'  => $meta_value,
-            'template_id' => $template_id,
+        $existing = $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT meta_id FROM $table WHERE template_id = %d AND meta_key = %s LIMIT 1",
+                $template_id,
+                $meta_key
+            )
         );
 
-        $wpdb->insert($template_metas_table_name, $data);
+        if ($existing) {
 
-        if ($wpdb->last_error) {
-            Helper::logData('Error creating template meta: ' . $wpdb->last_error);
-            Helper::logData('Data: ' . wp_json_encode($data));
+            $updated = $wpdb->update(
+                $table,
+                [
+                    'meta_value' => $meta_value,
+                ],
+                [
+                    'meta_id' => $existing->meta_id,
+                ]
+            );
+
+            if ($updated === false) {
+
+                Helper::logData('Error updating template meta');
+                Helper::logData($wpdb->last_error);
+                Helper::logData('SQL: ' . $wpdb->last_query);
+
+                return false;
+            }
+
+            return $existing->meta_id;
+        }
+
+        $inserted = $wpdb->insert(
+            $table,
+            [
+                'template_id' => $template_id,
+                'meta_key'    => $meta_key,
+                'meta_value'  => $meta_value,
+            ]
+        );
+
+        if ($inserted === false) {
+
+            Helper::logData('Error creating template meta');
+            Helper::logData($wpdb->last_error);
             Helper::logData('SQL: ' . $wpdb->last_query);
+
             return false;
         }
 

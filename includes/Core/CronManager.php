@@ -444,7 +444,7 @@ class CronManager
 
     public function processUserCustomImport($process_id)
     {
-        Helper::logData('Iniciando proceso de importacion manual', 'custom-import');
+        Helper::logData('--------- Init manual IMPORT ---------', 'custom-import');
 
         Helper::logData('Process ID: ' . $process_id, 'custom-import');
 
@@ -456,7 +456,9 @@ class CronManager
 
     public function processUserCustomExport($process_id = null)
     {
-        Helper::logData('Iniciando export manual', 'custom-export');
+        Helper::logData('--------- Init manual EXPORT ---------', 'custom-export');
+
+        Helper::logData('Process ID: ' . $process_id, 'custom-import');
 
         $this->do_export('custom', 10, $process_id);
     }

@@ -388,8 +388,46 @@ class ProductEdit {
 		echo 'Función ejecutada correctamente 2';
 	}
 
+    public function productHasMeliCategory() {
+
+        global $post;
+
+        if ( ! $post ) {
+            return false;
+        }
+
+        $template_id = get_post_meta(
+            $post->ID,
+            'meliconnect_asoc_template_id',
+            true
+        );
+
+        if ( empty( $template_id ) ) {
+            return false;
+        }
+
+        $template_data = Template::selectCustomTemplateData(
+            $template_id,
+            array( 'category_id' )
+        );
+
+        if (
+            empty( $template_data ) ||
+            empty( $template_data['category_id'] )
+        ) {
+            return false;
+        }
+
+        return true;
+    }
+
 
 	public function match_mercadolibre_atts( $attribute, $i ) {
+
+       if( !$this->productHasMeliCategory()) {
+           return;
+       }
+
 		$data             = $this->get_match_data( $attribute, $i );
 		$data['instance'] = $this;
 
@@ -424,6 +462,8 @@ class ProductEdit {
 
 		// Buscar coincidencias en MercadoLibre
 		$find_in_meli_attr   = $this->findTaxonomyInMeliAttrs( $current_attr_name );
+
+
 		$template_attr_value = null;
 		$escaped_attr_value  = '';
 
@@ -951,35 +991,70 @@ class ProductEdit {
 
 
 
-	public function getPendingRequiredAttrs() {
-		$used_attrs = $this->matched_attrs;
-		$meli_attrs = $this->meli_category_attrs;
+	public function getPendingRequiredAttrs()
+    {
+        $used_attrs = $this->matched_attrs;
+        $meli_attrs = $this->meli_category_attrs;
 
-		// Array de IDs de atributos usados
-		$used_attr_ids = array_column( $used_attrs, 'id' );
+        // IDs de atributos usados
+        $used_attr_ids = array_column($used_attrs, 'id');
 
-		// Inicializar el array que contendrá los atributos pendientes
-		$pending_required_attrs_names = array();
+        // Detectar si existe algún GTIN cargado
+        $has_gtin = false;
 
-		// Recorrer los atributos de meli_attrs
-		foreach ( $meli_attrs as $meli_attr ) {
-			// Verificar si el tag 'required' está presente en los tags del atributo
-			if ( $this->isRequiredAttribute( $meli_attr ) ) {
+        $gtin_attr_ids = array(
+            'GTIN',
+            'EAN',
+            'UPC',
+            'ISBN',
+        );
 
-				$id   = is_array( $meli_attr ) ? ( $meli_attr['id'] ?? null ) : ( $meli_attr->id ?? null );
-				$name = is_array( $meli_attr ) ? ( $meli_attr['name'] ?? '' ) : ( $meli_attr->name ?? '' );
+        foreach ($used_attr_ids as $used_attr_id) {
 
-				// Verificar si el atributo no está en used_attrs
-				if ( ! in_array( $id, $used_attr_ids ) ) {
-					// Agregar el atributo pendiente al array
-					$pending_required_attrs_names[] = $name;
-				}
-			}
-		}
+            if (in_array($used_attr_id, $gtin_attr_ids, true)) {
+                $has_gtin = true;
 
-		// Devolver el array de atributos requeridos pendientes
-		return $pending_required_attrs_names;
-	}
+                //Helper::logData("Has GTIN as a required attribute: {$used_attr_id}", 'custom-export');
+                break;
+            }
+        }
+
+        $pending_required_attrs_names = array();
+
+        foreach ($meli_attrs as $meli_attr) {
+
+            if (! $this->isRequiredAttribute($meli_attr)) {
+                continue;
+            }
+
+            $id = is_array($meli_attr)
+                ? ($meli_attr['id'] ?? null)
+                : ($meli_attr->id ?? null);
+
+            $name = is_array($meli_attr)
+                ? ($meli_attr['name'] ?? '')
+                : ($meli_attr->name ?? '');
+
+            /*
+            * Si ya existe GTIN,
+            * EMPTY_GTIN_REASON deja de ser requerido
+            */
+            if (
+                $has_gtin &&
+                'EMPTY_GTIN_REASON' === $id
+            ) {
+                continue;
+            }
+
+            // Si no está usado => pendiente
+            if (! in_array($id, $used_attr_ids, true)) {
+
+                $pending_required_attrs_names[] = $name;
+            }
+        }
+
+        return $pending_required_attrs_names;
+    }
 
 	public function isRequiredAttribute( $meli_attr ) {
 		if ( is_object( $meli_attr ) ) {
@@ -1037,7 +1112,7 @@ class ProductEdit {
 		switch ( $attr['value_type'] ) {
 			case 'list':
 			case 'boolean':
-				return esc_html__( 'Value must be in list', 'meliconnect' );
+				return esc_html__( 'Value in list', 'meliconnect' );
 
 			case 'string':
 				return esc_html__( 'Any text', 'meliconnect' );
@@ -1049,14 +1124,14 @@ class ProductEdit {
 				// Verificamos si 'allowed_units' está disponible y no está vacío
 				if ( isset( $attr['allowed_units'] ) && is_array( $attr['allowed_units'] ) && ! empty( $attr['allowed_units'] ) ) {
 					$allowed_units = array_map( 'esc_html', array_column( $attr['allowed_units'], 'name' ) );
-					return esc_html__( 'Any number with units in: ', 'meliconnect' ) . implode( ' | ', $allowed_units );
+					return esc_html__( implode( ' | ', $allowed_units ));
 				} else {
 					return esc_html__( 'Any number', 'meliconnect' );
 				}
 
 			default:
 				// Si no hay coincidencia, retornar el tipo de valor
-				return esc_html__( 'Unknown value type: ', 'meliconnect' ) . esc_html( $attr['value_type'] );
+				return esc_html__( 'Unknown: ', 'meliconnect' ) . esc_html( $attr['value_type'] );
 		}
 	}
 

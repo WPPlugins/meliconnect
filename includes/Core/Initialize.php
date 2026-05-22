@@ -126,6 +126,7 @@ class Initialize
             'meliconnect_export_description_to'          => 'description',
             'meliconnect_export_type'                    => 'createAndUpdate',
             'meliconnect_export_finalize_ml'             => 'none',
+            'meliconnect_export_generate_gtin'           => false,
             'meliconnect_export_state_paused'            => false,
             'meliconnect_export_state_closed'            => false,
             'meliconnect_export_use_generic_attributes'  => false,

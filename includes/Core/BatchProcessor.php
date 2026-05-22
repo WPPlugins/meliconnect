@@ -104,7 +104,7 @@ class BatchProcessor
             $wpdb->query('START TRANSACTION');
 
             Helper::logData(
-                'START item ' . $item->id,
+                '-- START item ' . $item->id. ' --',
                 $config['log_channel']
             );
 
@@ -124,7 +124,7 @@ class BatchProcessor
             $wpdb->query('COMMIT');
 
             Helper::logData(
-                'END item ' . $item->id,
+                '-- END item -- ' . $item->id,
                 $config['log_channel']
             );
 

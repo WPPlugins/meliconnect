@@ -378,6 +378,7 @@ class SettingController implements ControllerInterface
             'meliconnect_export_is_disabled',
             'meliconnect_export_state_paused',
             'meliconnect_export_state_closed',
+            'meliconnect_export_generate_gtin',
             'meliconnect_export_use_generic_attributes',
         ];
 
