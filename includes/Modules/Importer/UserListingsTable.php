@@ -209,7 +209,7 @@ class UserListingsTable extends \WP_List_Table {
             'view' => sprintf(
                 '<a href="%s" target="_blank">%s</a>',
                 esc_url( $permalink ),
-                esc_html__( 'View', 'meliconnect' )
+                esc_html__( 'View in Meli', 'meliconnect' )
             ),
         );
 

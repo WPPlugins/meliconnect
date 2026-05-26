@@ -15,73 +15,71 @@ $accordion_id = 'meli-attr-' . uniqid();
 ?>
 
 <style>
+    .meliconnect-accordion {
+        margin: 12px 0 12px 15px;
+        border: 1px solid #dbdbdb;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #fff;
+    }
 
-.meliconnect-accordion {
-    margin: 12px 0 12px 15px;
-    border: 1px solid #dbdbdb;
-    border-radius: 6px;
-    overflow: hidden;
-    background: #fff;
-}
+    .meliconnect-accordion-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+        padding: 12px 14px;
+        transition: background 0.2s ease;
+        user-select: none;
+    }
 
-.meliconnect-accordion-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-    padding: 12px 14px;
-    transition: background 0.2s ease;
-    user-select: none;
-}
+    .meliconnect-accordion-header:hover {
+        background: #fafafa;
+    }
 
-.meliconnect-accordion-header:hover {
-    background: #fafafa;
-}
+    .meliconnect-accordion-header.is-success {
+        border-left: 4px solid #48c78e;
+    }
 
-.meliconnect-accordion-header.is-success {
-    border-left: 4px solid #48c78e;
-}
+    .meliconnect-accordion-header.is-danger {
+        border-left: 4px solid #f14668;
+    }
 
-.meliconnect-accordion-header.is-danger {
-    border-left: 4px solid #f14668;
-}
+    .meliconnect-accordion-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+    }
 
-.meliconnect-accordion-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
-}
+    .meliconnect-accordion-icon {
+        transition: transform 0.25s ease;
+        font-size: 12px;
+    }
 
-.meliconnect-accordion-icon {
-    transition: transform 0.25s ease;
-    font-size: 12px;
-}
+    .meliconnect-accordion.active .meliconnect-accordion-icon {
+        transform: rotate(180deg);
+    }
 
-.meliconnect-accordion.active .meliconnect-accordion-icon {
-    transform: rotate(180deg);
-}
+    .meliconnect-accordion-content {
+        display: none;
+        padding: 14px;
+        border-top: 1px solid #ededed;
+    }
 
-.meliconnect-accordion-content {
-    display: none;
-    padding: 14px;
-    border-top: 1px solid #ededed;
-}
+    .meliconnect-accordion.active .meliconnect-accordion-content {
+        display: block;
+    }
 
-.meliconnect-accordion.active .meliconnect-accordion-content {
-    display: block;
-}
+    .meliconnect-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
 
-.meliconnect-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.meliconnect-tag {
-    margin-bottom: 0 !important;
-}
-
+    .meliconnect-tag {
+        margin-bottom: 0 !important;
+    }
 </style>
 
 <div class="meliconnect-accordion" id="<?php echo esc_attr($accordion_id); ?>">
@@ -97,10 +95,20 @@ $accordion_id = 'meli-attr-' . uniqid();
                 </span>
 
                 <span>
-                    <?php esc_html_e(
-                        'Matched with Mercado Libre attribute',
-                        'meliconnect'
-                    ); ?>
+                    <?php
+                    if (! empty($find_in_meli_attr['name'])) {
+
+                        printf(
+                            wp_kses(
+                                __('Matched with MercadoLibre attribute: <strong>%s</strong>', 'meliconnect'),
+                                array(
+                                    'strong' => array(),
+                                )
+                            ),
+                            esc_html($find_in_meli_attr['name'])
+                        );
+                    }
+                    ?>
                 </span>
 
             <?php else : ?>
@@ -111,7 +119,7 @@ $accordion_id = 'meli-attr-' . uniqid();
 
                 <span>
                     <?php esc_html_e(
-                        'Attribute not matched with Mercado Libre attribute',
+                        'Attribute not matched with MercadoLibre attribute',
                         'meliconnect'
                     ); ?>
                 </span>
@@ -152,7 +160,7 @@ $accordion_id = 'meli-attr-' . uniqid();
                         <?php echo esc_html(
                             $instance->get_attr_value_type($find_in_meli_attr)
                         );
-                         ?>
+                        ?>
                     </span>
                 </p>
 
@@ -252,19 +260,17 @@ $accordion_id = 'meli-attr-' . uniqid();
     value="<?php echo esc_attr($escaped_attr_value); ?>" />
 
 <script>
+    document.addEventListener('click', function(e) {
 
-document.addEventListener('click', function(e) {
+        const header = e.target.closest('.meliconnect-accordion-header');
 
-    const header = e.target.closest('.meliconnect-accordion-header');
+        if (!header) {
+            return;
+        }
 
-    if (!header) {
-        return;
-    }
+        const accordion = header.parentElement;
 
-    const accordion = header.parentElement;
+        accordion.classList.toggle('active');
 
-    accordion.classList.toggle('active');
-
-});
-
+    });
 </script>

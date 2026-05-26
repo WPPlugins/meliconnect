@@ -122,9 +122,9 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 													?>
 												</p>
 												<p><strong><?php esc_html_e( 'Tags:', 'meliconnect' ); ?></strong> <?php echo esc_html( implode( ', ', $body->tags ?? array() ) ); ?></p>
-												<p class="<?php echo in_array( 'mshops', $body->tags ?? array() ) ? 'meliconnect-has-text-success' : 'meliconnect-has-text-danger'; ?>">
+												<!-- <p class="<?php echo in_array( 'mshops', $body->tags ?? array() ) ? 'meliconnect-has-text-success' : 'meliconnect-has-text-danger'; ?>">
 													<?php echo esc_html( in_array( 'mshops', $body->tags ?? array() ) ? esc_html__( 'Has MercadoShops', 'meliconnect' ) : esc_html__( 'Does Not Have MercadoShops', 'meliconnect' ) ); ?>
-												</p>
+												</p> -->
 											<?php else : ?>
 												<p class="meliconnect-has-text-danger">
 													<b><?php esc_html_e( 'Could Not Find User Data on MercadoLibre', 'meliconnect' ); ?></b>

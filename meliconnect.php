@@ -3,7 +3,7 @@
 Plugin Name: Meliconnect
 Plugin URI: https://mercadolibre.meliconnect.com/
 Description: WooCommerce & Mercado Libre integration to import, export, and synchronize products between your WooCommerce store and Mercado Libre accounts.
-Version: 1.8.6
+Version: 1.8.7
 Author: meliconnect
 Text Domain: meliconnect
 Domain Path: /languages
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Define constantes del plugin
  */
-define( 'MELICONNECT_VERSION', '1.8.6' );
+define( 'MELICONNECT_VERSION', '1.8.7' );
 define( 'MELICONNECT_DATABASE_VERSION', '1.3.0' );
 define( 'MELICONNECT_TEXTDOMAIN', 'meliconnect' );
 define( 'MELICONNECT_PLUGIN_ROOT', plugin_dir_path( __FILE__ ) );

@@ -361,22 +361,86 @@ class ListingDataFacade
     private function updateProductMetas($woo_product_id, $listing_item)
     {
 
-        $listing_item = $listing_item['body'];
-        //Helper::logData( 'listing_item: ' . wp_json_encode( $listing_item ) );
+        $listing_item = $listing_item['body'] ?? array();
 
-        update_post_meta($woo_product_id, 'meliconnect_meli_seller_id', $listing_item['seller_id']);
-        update_post_meta($woo_product_id, 'meliconnect_meli_category_id', $listing_item['category_id']);
-        update_post_meta($woo_product_id, 'meliconnect_meli_listing_id', $listing_item['id']);
-        update_post_meta($woo_product_id, 'meliconnect_meli_permalink', $listing_item['permalink']);
-        update_post_meta($woo_product_id, 'meliconnect_meli_listing_type_id', $listing_item['listing_type_id']);
-        update_post_meta($woo_product_id, 'meliconnect_meli_user_product_id', $listing_item['user_product_id'] ?? null);
+        // Helper::logData( 'listing_item: ' . wp_json_encode( $listing_item ) );
 
-        update_post_meta($woo_product_id, 'meliconnect_meli_status', $listing_item['status']);
-        update_post_meta($woo_product_id, 'meliconnect_meli_sub_status', $listing_item['sub_status']);
-        update_post_meta($woo_product_id, 'meliconnect_meli_site_id', $listing_item['site_id']);
-        update_post_meta($woo_product_id, 'meliconnect_meli_catalog_product_id', $listing_item['catalog_product_id']);
-        update_post_meta($woo_product_id, 'meliconnect_meli_domain_id', $listing_item['domain_id']);
-        update_post_meta($woo_product_id, 'meliconnect_meli_sold_quantity', $listing_item['sold_quantity']);
-        update_post_meta($woo_product_id, 'meliconnect_meli_shipping_mode', $listing_item['shipping']['mode']);
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_seller_id',
+            $listing_item['seller_id'] ?? ''
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_category_id',
+            $listing_item['category_id'] ?? ''
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_listing_id',
+            $listing_item['id'] ?? ''
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_permalink',
+            $listing_item['permalink'] ?? ''
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_listing_type_id',
+            $listing_item['listing_type_id'] ?? ''
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_user_product_id',
+            $listing_item['user_product_id'] ?? ''
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_status',
+            $listing_item['status'] ?? ''
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_sub_status',
+            $listing_item['sub_status'] ?? ''
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_site_id',
+            $listing_item['site_id'] ?? ''
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_catalog_product_id',
+            $listing_item['catalog_product_id'] ?? ''
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_domain_id',
+            $listing_item['domain_id'] ?? ''
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_sold_quantity',
+            $listing_item['sold_quantity'] ?? 0
+        );
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_shipping_mode',
+            $listing_item['shipping']['mode'] ?? ''
+        );
     }
 }

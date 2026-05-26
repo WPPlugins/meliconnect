@@ -341,11 +341,23 @@ class Initialize
         // Solo páginas del plugin
         if ($this->is_plugin_page()) {
             wp_enqueue_style(self::$css_pre . 'bulma-divider-css', MELICONNECT_PLUGIN_URL . 'assets/css/bulma/bulma-divider.min.css', array(), '1.0.1');
-            wp_enqueue_style(self::$css_pre . 'plugin-pages', MELICONNECT_PLUGIN_URL . 'assets/css/plugin-pages.css', array(), '1.0.0');
+            wp_enqueue_style(self::$css_pre . 'plugin-pages', MELICONNECT_PLUGIN_URL . 'assets/css/plugin-pages.css', array(), '2.0.0');
+            wp_enqueue_style(self::$css_pre . 'meliconnect-custom', MELICONNECT_PLUGIN_URL . 'assets/css/meliconnect-custom.css', array(), '2.0.0');
+
+            /* Connection page */
+            wp_enqueue_style('meliconnect-connection', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-connection.css', array(), '1.0.0');
+
+            /* Setting page */
+            wp_enqueue_style('meliconnect-setting', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-setting.css', array(), '1.0.0');
+
+            /* Connection page */
+            wp_enqueue_style('meliconnect-sync', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-sync.css', array(), '1.0.0');
         }
 
         // Si estás en páginas de WordPress que usa tu plugin
         if ($this->is_wordpress_page_used_by_plugin()) {
+            wp_enqueue_style(self::$css_pre . 'meliconnect-custom-no-dark', MELICONNECT_PLUGIN_URL . 'assets/css/meliconnect-no-dark.css', array(), '1.0.0');
+
             wp_enqueue_style(self::$css_pre . 'wordpress-pages', MELICONNECT_PLUGIN_URL . 'assets/css/wordpress-pages.css', array(), '1.0.0');
         }
 
@@ -358,35 +370,33 @@ class Initialize
             wp_enqueue_style(self::$css_pre . 'bulma-switch-css', MELICONNECT_PLUGIN_URL . 'assets/css/bulma/bulma-switch.min.css', array(), '1.0.1');
             wp_enqueue_style(self::$css_pre . 'select2', MELICONNECT_PLUGIN_URL . 'assets/css/select2/select2.min.css', array(), '4.1.0');
             wp_enqueue_style(self::$css_pre . 'swal-css', MELICONNECT_PLUGIN_URL . 'assets/css/sweetalert/sweetalert2.min.css', array(), '11.4.8', false);
-            wp_enqueue_style(self::$css_pre . 'meliconnect-custom', MELICONNECT_PLUGIN_URL . 'assets/css/meliconnect-custom.css', array(), '1.0.0');
 
-            /* Connection page */
-            wp_enqueue_style('meliconnect-connection', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-connection.css', array(), '1.0.0');
-
-            /* Setting page */
-            wp_enqueue_style('meliconnect-setting', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-setting.css', array(), '1.0.0');
-
-            /* Connection page */
-            wp_enqueue_style('meliconnect-sync', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-sync.css', array(), '1.0.0');
         }
     }
 
 
     protected function is_wordpress_page_used_by_plugin()
     {
-        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Solo lectura de parámetros de URL.
-        if (
-            isset($_GET['post'], $_GET['action'])
-            && sanitize_text_field(wp_unslash($_GET['action'])) === 'edit'
-            && get_post_type(absint(wp_unslash($_GET['post']))) === 'product'
-        ) {
-            if (! $this->is_plugin_page()) {
-                return true;
-            }
-        }
-        // phpcs:enable WordPress.Security.NonceVerification.Recommended
+        global $pagenow;
 
-        return false;
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
+
+        $is_product_edit =
+            $pagenow === 'post.php'
+            && isset($_GET['post'])
+            && get_post_type(absint(wp_unslash($_GET['post']))) === 'product';
+
+        $is_product_new =
+            $pagenow === 'post-new.php'
+            && isset($_GET['post_type'])
+            && sanitize_text_field(wp_unslash($_GET['post_type'])) === 'product';
+
+        // phpcs:enable
+
+        return (
+            ($is_product_edit || $is_product_new)
+            && ! $this->is_plugin_page()
+        );
     }
 
     protected function is_plugin_page()

@@ -1856,14 +1856,35 @@ class WooCommerceProductCreationService
         }
     }
 
-    private function createPostmetas($product_id, $meta_array)
-    {
-        if (! is_array($meta_array) || empty($product_id)) {
+    private function createPostmetas( $product_id, $meta_array ) {
+
+        if ( ! is_array( $meta_array ) || empty( $product_id ) ) {
             return false;
         }
 
-        foreach ($meta_array as $meta_key => $meta_value) {
-            update_post_meta($product_id, $meta_key, $meta_value);
+        foreach ( $meta_array as $meta_key => $meta_value ) {
+
+            // Normalize null values
+            if ( null === $meta_value ) {
+                $meta_value = '';
+            }
+
+            // Normalize booleans
+            if ( is_bool( $meta_value ) ) {
+                $meta_value = $meta_value ? '1' : '0';
+            }
+
+            // Skip unsupported objects
+            if ( is_object( $meta_value ) ) {
+                Helper::logData( 'Skipping unsupported object: ' . var_export( $meta_value , true ), 'custom-import' );
+                continue;
+            }
+
+            update_post_meta(
+                $product_id,
+                $meta_key,
+                $meta_value
+            );
         }
 
         return true;

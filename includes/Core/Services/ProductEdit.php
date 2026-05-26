@@ -1251,6 +1251,18 @@ class ProductEdit {
 
 
 	public function add_mercadolibre_product_tab( $tabs ) {
+
+        global $pagenow, $post;
+
+        // Do not show on new product screen
+        if ( $pagenow === 'post-new.php' ) {
+            return $tabs;
+        }
+
+        if ( ! $post || get_post_type( $post->ID ) !== 'product' ) {
+            return $tabs;
+        }
+
 		$tabs['mercadolibre'] = array(
 			'label'    => esc_html__( 'Mercadolibre', 'meliconnect' ),
 			'target'   => 'mercadolibre_product_data',
@@ -1269,6 +1281,16 @@ class ProductEdit {
 	}
 
 	public function add_mercadolibre_product_tab_content() {
+        global $pagenow;
+
+        if ( $pagenow === 'post-new.php' ) {
+            return;
+        }
+
+        if ( empty( $this->woo_product_id ) ) {
+            return;
+        }
+
 		// Desestructurar los datos del template
 		$template             = isset( $this->template_data ) ? $this->template_data : array();
 		$seller_ids_and_names = Helper::getSellersIdsAndNames();
@@ -1290,6 +1312,17 @@ class ProductEdit {
 	}
 
 	public function add_meliconnect_logs_product_tab_content() {
+
+         global $pagenow;
+
+        if ( $pagenow === 'post-new.php' ) {
+            return;
+        }
+
+        if ( empty( $this->woo_product_id ) ) {
+            return;
+        }
+        
 		$item_export_error = get_post_meta( $this->woo_product_id, 'meliconnect_export_meli_errors', true );
 
 		$item_export_error = ! empty( $item_export_error ) ? maybe_unserialize( $item_export_error ) : array();
@@ -1343,6 +1376,8 @@ class ProductEdit {
 	// Función para agregar el metabox en la página de edición de productos
 
 	public function add_meliconnect_meta_box_data() {
+
+        
 		$this->set_product_vars();
 
 		add_meta_box(

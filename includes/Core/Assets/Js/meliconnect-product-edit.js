@@ -389,10 +389,26 @@ jQuery(document).ready(function ($) {
                 if (response.success) {
                     MeliconSwal.fire({
                         icon: 'success',
-                        title: 'Success',
-                        text: response.data.message, // Mensaje de éxito
-                        timer: 2000,
-                        showConfirmButton: false
+                        title: 'Listing Created',
+                        html: `
+                            <p>${response.data.message}</p>
+
+                            <div class="meliconnect-content meliconnect-mt-3">
+                                <p>
+                                    If you made additional WooCommerce product changes,
+                                    save the product before reloading the page.
+                                </p>
+                            </div>
+                        `,
+                        showCancelButton: true,
+                        confirmButtonText: 'Reload Page',
+                        cancelButtonText: 'Close'
+                    }).then((result) => {
+
+                        if (result.isConfirmed) {
+                            window.location.reload();
+                        }
+
                     });
                 } else {
 

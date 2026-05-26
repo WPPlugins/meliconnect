@@ -22,23 +22,33 @@
         <div class="meliconnect-columns">
 
             <div class="meliconnect-column">
-                <label>Action</label>
-                <input id="log-action" class="meliconnect-input" placeholder="price_updated">
+                <div class="meliconnect-control">
+                    <label for="log-action">Action</label>
+                    <input id="log-action" class="meliconnect-input" placeholder="price_updated">
+                </div>
+
             </div>
 
             <div class="meliconnect-column">
-                <label>Status</label>
-                <select id="log-status" class="meliconnect-select meliconnect-is-fullwidth">
-                    <option value="">All</option>
-                    <option value="success">Success</option>
-                    <option value="error">Error</option>
-                    <option value="skipped">Skipped</option>
-                </select>
+                <div class="meliconnect-control">
+                    <label for="log-status">Status</label>
+                    <div class="meliconnect-select meliconnect-is-fullwidth">
+                        <select id="log-status">
+                            <option value="">All</option>
+                            <option value="success">Success</option>
+                            <option value="error">Error</option>
+                            <option value="skipped">Skipped</option>
+                        </select>
+                    </div>
+
+                </div>
             </div>
 
             <div class="meliconnect-column">
-                <label>Listing</label>
-                <input id="log-listing" class="meliconnect-input" placeholder="MLA...">
+                <div class="meliconnect-control">
+                    <label for="log-listing">Listing</label>
+                    <input id="log-listing" class="meliconnect-input" placeholder="MLA...">
+                </div>
             </div>
 
         </div>

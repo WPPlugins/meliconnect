@@ -247,7 +247,7 @@ class ExportProductsTable extends \WP_List_Table
             ),
         );
 
-        return '<div style="text-align: center;">' . esc_html($text) . $this->row_actions($actions) . '</div>';
+        return '<div class="meliconnect-columns" style="text-align: center;"><div class="meliconnect-column meliconnect-is-12"><strong>' . esc_html($text) .'</strong><p>'. $this->row_actions($actions) . '</p></div></div>';
     }
 
     public function column_has_template_vinculation($item)

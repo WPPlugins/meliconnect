@@ -32,7 +32,7 @@ $notifications = Notification::getNotifications();
                                 ),
                             ) );
                         ?>
-						<a href="https://wordpress.org/support/plugin/meliconnect/" target="_blank" class="text-white">
+						<a href="https://mercadolibre.meliconnect.com/soporte/" target="_blank">
 							<?php esc_html_e( 'Click here', 'meliconnect' ); ?>
 						</a>
 					</div>

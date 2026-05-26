@@ -1,5 +1,13 @@
 /* Header */
 
+#sync-hub-results .meliconnect-columns {
+    width: 100%;
+}
+
+.swal2-html-container {
+    max-height: 40vh;
+}
+
 .meliconnect-app .meliconnect-upgrade-bar {
     padding: 0 14px 0 40px;
 }
@@ -97,6 +105,7 @@ body[class*=meliconnect] .meliconnect-header, body[class*=meliconnect] .meliconn
 .meliconnect-header .meliconnect-header-content .header-actions {
     display: flex;
 }
+
 .meliconnect-header .meliconnect-header-content .header-actions a {
     color: #141b38;
 }
@@ -169,9 +178,11 @@ body[class*=meliconnect] .meliconnect-header, body[class*=meliconnect] .meliconn
     color: #4B657E;
     font-size: 13px;
 }
+
 .meliconnect-app .meliconnect-message-bar a {
     color: #4B657E;
 }
+
 .meliconnect-app .meliconnect-message-bar strong {
     font-weight: 600;
     color: #4B657E;
@@ -282,7 +293,7 @@ input[type=color], input[type=date], input[type=datetime-local], input[type=date
 
 body[class*=meliconnect] #sync-hub-results .meliconnect-card {
     border: 0;
-    
+
 }
 
 body[class*=meliconnect] .meliconnect-modal-card-title {
@@ -360,64 +371,65 @@ body[class*="meliconnect"] #wpcontent {
 
 @media screen and (min-width: 1024px) {
     .meliconnect-section {
-       padding: 2rem 2rem;
+        padding: 2rem 2rem;
     }
+
     #meliconnect-settings .meliconnect-section {
         padding: 2rem 1rem;
-     }
+    }
 }
 
 .meliconnect-colapse-arrow {
     transition: transform .2s;
     font-size: 1.8em;
- }
-  
+}
+
 .meliconnect-colapse-arrow.open {
     transform: rotateZ(180deg);
 }
 
-.meliconnect-is-pointer{
-    cursor:pointer;
+.meliconnect-is-pointer {
+    cursor: pointer;
 }
 
 /* Estilos para los resultados del export masivo */
-.meliconnect-export-error_product_name{
+.meliconnect-export-error_product_name {
     font-size: 0.9em;
     margin-bottom: 10px;
     border-top: 1px solid #d9cece;
     padding-top: 20px;
 }
 
-.meliconnect-export-error_list_title{
+.meliconnect-export-error_list_title {
     font-size: 0.7em;
     font-weight: bold;
 }
 
-.meliconnect-export-error_list_item{
+.meliconnect-export-error_list_item {
     font-size: 0.7em;
 }
 
 
 /* Estilos product box seccion variations*/
-.meliconnect-overflow-x{
+.meliconnect-overflow-x {
     overflow-x: auto;
     overflow-y: hidden;
 }
 
-#meliconnect-shipping-list .bulkactions,#meliconnect-shipping-list .tablenav.bottom{
+#meliconnect-shipping-list .bulkactions, #meliconnect-shipping-list .tablenav.bottom {
     display: none;
 }
 
-#meliconnect-shipping-list .meliconnect-comments-icon:hover, #meliconnect-shipping-list .meliconnect-shipping-icon{
+#meliconnect-shipping-list .meliconnect-comments-icon:hover, #meliconnect-shipping-list .meliconnect-shipping-icon {
     cursor: pointer;
 }
 
-#meliconnectAnswer, #meliconnectShipping{
+#meliconnectAnswer, #meliconnectShipping {
     text-align: left;
 }
 
-.hideMeliconnectComment{
-    display: none!important;
+.hideMeliconnectComment {
+    display: none !important;
 }
 
 .meliconnect-sidebar {
@@ -431,32 +443,32 @@ body[class*="meliconnect"] #wpcontent {
     position: fixed;
     top: 0;
     right: 0;
-  }
+}
 
-.meliconnect-sidebar.open, #meliconnect-sidebar-overlay.open{
+.meliconnect-sidebar.open, #meliconnect-sidebar-overlay.open {
     transform: translateX(0);
 }
 
 
-.meliconnect-sidebar-inner{
+.meliconnect-sidebar-inner {
     position: relative;
 }
 
-.meliconnect-sidebar-inner-header{
+.meliconnect-sidebar-inner-header {
     background-color: #2C3276;
     padding: 30px 20px 20px 20px;
 }
 
-.meliconnect-sidebar-inner-header-title, .meliconnect-sidebar-inner-header-cancel i{
+.meliconnect-sidebar-inner-header-title, .meliconnect-sidebar-inner-header-cancel i {
     color: white !important;
-    font-weight:bold ;
+    font-weight: bold;
 }
 
-.meliconnect-sidebar-inner-content{
+.meliconnect-sidebar-inner-content {
     padding: 20px;
 }
 
-#meliconnect-sidebar-overlay{
+#meliconnect-sidebar-overlay {
     position: fixed;
     z-index: 1052;
     top: 0;
@@ -467,65 +479,65 @@ body[class*="meliconnect"] #wpcontent {
     width: 100vw;
     transform: translateX(100vw);
 }
-.meliconnect-sidebar-inner-content{
+
+.meliconnect-sidebar-inner-content {
     height: 75vh;
     overflow-y: auto;
 }
 
-.meliconnect-sidebar-inner-content-item{
+.meliconnect-sidebar-inner-content-item {
     border-bottom: 1px solid #dbdbdb;
     padding-bottom: 20px;
     margin-bottom: 30px !important;
 }
 
-.meliconnect-sidebar-inner-content-item-body-header-title{
+.meliconnect-sidebar-inner-content-item-body-header-title {
     font-size: 1.2em;
     font-weight: bold;
 }
 
-.meliconnect-sidebar-inner-content-item-body-actions-btn{
-    margin-right:20px;
+.meliconnect-sidebar-inner-content-item-body-actions-btn {
+    margin-right: 20px;
 }
 
-.meliconnect-sidebar-inner-content-item-body-actions-link{
+.meliconnect-sidebar-inner-content-item-body-actions-link {}
+
+.meliconnect-sidebar-inner-content-item-body-actions-link a {
+    color: #8c8f9a !important;
 }
 
-.meliconnect-sidebar-inner-content-item-body-actions-link a{
-    color:#8c8f9a !important;
+.meliconnect-sidebar-inner-content-item-body-actions {
+    padding: 12px;
 }
 
-.meliconnect-sidebar-inner-content-item-body-actions{
-    padding:12px;
-}
-
-.meliconnect-sidebar-inner-header-title{
+.meliconnect-sidebar-inner-header-title {
     font-size: 1.4em !important;
     font-weight: bold !important;
 }
 
-.meliconnect-sidebar-inner-footer{
+.meliconnect-sidebar-inner-footer {
     height: 90px;
 }
 
-.meliconnect-sidebar-inner-footer-dismissAll{
-    margin:20px;
+.meliconnect-sidebar-inner-footer-dismissAll {
+    margin: 20px;
 }
 
 
 #meliconnect-duplicated-table .column-title {
-    width:150px;
+    width: 150px;
 }
 
 #meliconnect-duplicated-table .column-id {
-    width:300px;
+    width: 300px;
 }
 
-#meliconnect-duplicated-table .column-similar, 
-#meliconnect-duplicated-table .column-meliconDelete, 
-#meliconnect-duplicated-table .column-change, 
+#meliconnect-duplicated-table .column-similar,
+#meliconnect-duplicated-table .column-meliconDelete,
+#meliconnect-duplicated-table .column-change,
 #meliconnect-duplicated-table .column-woostatus,
-#meliconnect-duplicated-table .column-sells  {
-    width:60px;
+#meliconnect-duplicated-table .column-sells {
+    width: 60px;
     text-align: center;
 }
 
@@ -534,43 +546,43 @@ body[class*="meliconnect"] #wpcontent {
     margin-bottom: 80px;
 }
 
-.meliconnect-stats-cards .card{
+.meliconnect-stats-cards .card {
     text-align: center;
-    box-shadow: 0 0.5em 1em -0.125em rgba(10,10,10,.1), 0 0 0 1px rgba(10,10,10,.02) !important;
+    box-shadow: 0 0.5em 1em -0.125em rgba(10, 10, 10, .1), 0 0 0 1px rgba(10, 10, 10, .02) !important;
     border: none !important;
 }
 
-.meliconnect-stats-cards .card-content{
+.meliconnect-stats-cards .card-content {
     padding: 10px 0px 0px 0px !important;
     box-shadow: none !important;
 }
 
-.meliconnect-stats-cards .card-stat{
+.meliconnect-stats-cards .card-stat {
     font-weight: bolder;
     color: #14779f !important;
     text-transform: uppercase;
 }
 
-.meliconnect-stats-cards .card-stat-description{
+.meliconnect-stats-cards .card-stat-description {
     font-size: 1.2em !important;
     color: #14779f !important;
     text-transform: uppercase;
 }
 
-.meliconnect-user-box .meliconnect-userbox-data p{
+.meliconnect-user-box .meliconnect-userbox-data p {
     font-size: 1em !important;
 }
 
-.meliconnect-user-box .meliconnect-userbox-data span{
+.meliconnect-user-box .meliconnect-userbox-data span {
     font-size: 1.2em !important;
     font-weight: bolder;
 }
 
-.meliconnect-create-template-btn-disabled{
+.meliconnect-create-template-btn-disabled {
     background-color: rgb(244, 67, 54) !important;
     border-color: rgb(244, 67, 54) !important;
-    color:white !important;
-    cursor:not-allowed !important;
+    color: white !important;
+    cursor: not-allowed !important;
 }
 
 /* Sweetalert 2 wordpress admin styles */
@@ -596,25 +608,225 @@ body[class*="meliconnect"] #wpcontent {
 
 
 
-.meliconnect_custom_toast{
-    top: calc(1.5rem + 20px); 
+.meliconnect_custom_toast {
+    top: calc(1.5rem + 20px);
 }
 
 
-.meliconnect_log_container.wc-metabox.postbox{
+.meliconnect_log_container.wc-metabox.postbox {
     border-top: 0;
     border-left: 0;
     border-right: 0;
 }
 
 
-.meliconnect-is-fullwidth{
+.meliconnect-is-fullwidth {
     width: 100% !important;
 }
 
-.meliconnect-app .header-container, .meliconnect-app .meliconnect-main{
-    max-width:90% !important;
-    margin:auto;
+.meliconnect-app .header-container, .meliconnect-app .meliconnect-main {
+    max-width: 90% !important;
+    margin: auto;
+
+
+}
+
+@media (prefers-color-scheme: dark) {
+
     
 
+    body.wp-admin:has(.meliconnect-app) {
+
+        --meli-bg: #121212;
+        --meli-surface: #1a1d24;
+        --meli-surface-light: #232832;
+        --meli-border: #353a46;
+        --meli-input-bg: #1B1D24;
+        --meli-text: #f5f5f5;
+        --meli-text-muted: #c5cad3;
+        --meli-placeholder: #9aa3b2;
+
+        --meli-primary: #d4b11a;
+        --meli-primary-hover: #b99710;
+
+        --bulma-link-text: var(--meli-primary);
+        --wp-admin-theme-color: var(--meli-primary);
+        --wp-admin-theme-color-darker-20: var(--meli-primary-hover);
+        
+    }
+
+    /* =========================
+       Typography
+    ========================= */
+
+    .meliconnect-main h1,
+    .meliconnect-main h2,
+    .meliconnect-main h3,
+    .meliconnect-main h4,
+    .meliconnect-main h5,
+    .meliconnect-main h6 {
+        color: #d7d2a0;
+    }
+
+    .meliconnect-main p,
+    .meliconnect-main span,
+    .meliconnect-main td,
+    .meliconnect-main th,
+    .meliconnect-main label,
+    .meliconnect-main li {
+        color: var(--meli-text);
+    }
+
+    /* =========================
+       Layout
+    ========================= */
+    body.wp-admin:has(.meliconnect-main) #wpbody,
+    body.wp-admin:has(.meliconnect-main) #wpcontent {
+        background: var(--meli-bg) !important;
+        color: var(--meli-text) !important;
+    }
+
+    .meliconnect-main,
+    .meliconnect-app ,
+    .meliconnect-app .meliconnect-header,
+    .meliconnect-app .meliconnect-message-bar {
+        background: var(--meli-bg) !important;
+        color: var(--meli-text) !important;
+    }
+
+    /* =========================
+       Links
+    ========================= */
+
+    .meliconnect-main a:not(.meliconnect-button),
+    .meliconnect-main .meliconnect-message-bar strong {
+        color: var(--meli-primary);
+        transition: color .2s ease;
+    }
+
+    .meliconnect-main a:not(.meliconnect-button):hover,
+    .meliconnect-main a:not(.meliconnect-button):focus,
+    .meliconnect-main a:not(.meliconnect-button):active {
+        color: var(--meli-primary-hover);
+    }
+
+    /* =========================
+       Tables
+    ========================= */
+
+    .meliconnect-main .wp-list-table,
+    .meliconnect-main .widefat {
+        background: transparent !important;
+    }
+
+    .meliconnect-main .alternate,
+    .meliconnect-main .striped > tbody > :nth-child(odd),
+    .meliconnect-main ul.striped > :nth-child(odd) {
+        background: #191d25 !important;
+    }
+
+    .meliconnect-main .widefat td,
+    .meliconnect-main .widefat th,
+    .meliconnect-main .widefat thead tr th,
+    .meliconnect-main .widefat thead tr td,
+    .meliconnect-main .widefat tfoot tr th,
+    .meliconnect-main .widefat tfoot tr td {
+        color: var(--meli-text) !important;
+        border-color: var(--meli-border) !important;
+    }
+
+    /* =========================
+       Boxes
+    ========================= */
+
+    .meliconnect-main .meliconnect-box {
+        background: transparent !important;
+    }
+
+    .meliconnect-app .meliconnect-header-content {
+        border-bottom: 1px solid var(--meli-border) !important;
+    }
+
+    /* =========================
+       Inputs
+    ========================= */
+
+    .meliconnect-main .meliconnect-control {
+        background: var(--meli-surface);
+        border-radius: 8px;
+    }
+
+    .meliconnect-main .meliconnect-control .meliconnect-input,
+    .meliconnect-main .meliconnect-select select,
+    .meliconnect-main textarea,
+    .meliconnect-main select,
+    .meliconnect-main input[type="text"],
+    .meliconnect-main input[type="email"],
+    .meliconnect-main input[type="number"],
+    .meliconnect-main input[type="password"],
+    .meliconnect-main input[type="search"],
+    .meliconnect-main input[type="url"],
+    .meliconnect-main input[type="tel"],
+    .meliconnect-main input[type="date"],
+    .meliconnect-main input[type="time"] {
+        background: var(--meli-input-bg) !important;
+        border-color: var(--meli-border) !important;
+        color: var(--meli-text) !important;
+        box-shadow: none !important;
+    }
+    
+
+    .meliconnect-main .meliconnect-control .meliconnect-input::placeholder,
+    .meliconnect-main textarea::placeholder {
+        color: var(--meli-placeholder);
+        opacity: 1;
+    }
+
+    .meliconnect-main .meliconnect-control .meliconnect-input:focus,
+    .meliconnect-main .meliconnect-select select:focus,
+    .meliconnect-main textarea:focus,
+    .meliconnect-main select:focus {
+        border-color: var(--meli-primary) !important;
+        box-shadow: 0 0 0 1px var(--meli-primary) !important;
+    }
+
+    .meliconnect-main .meliconnect-select select:hover {
+        color: var(--meli-text) !important;
+    }
+
+    /* =========================
+       SweetAlert
+    ========================= */
+
+    .swal2-popup {
+        background: var(--meli-surface) !important;
+        color: var(--meli-text) !important;
+    }
+
+    .swal2-title,
+    .swal2-html-container {
+        color: var(--meli-text) !important;
+    }
+
+    /* =========================
+       Misc
+    ========================= */
+
+    .meliconnect-logo {
+        filter: grayscale(1) invert(1);;
+    }
+
+    .meliconnect-app p.meliconnect-has-background-warning,
+    .meliconnect-app p.meliconnect-has-background-warning strong {
+        color: #111 !important;
+    }
+
+    .meliconnect-app .header-actions i{
+        color: #111 !important;
+    }
+
+    .meliconnect-main .meliconnect-tag.meliconnect-is-warning, .meliconnect-is-active a, .meliconnect-is-info{
+        background: #7a5d00 !important;
+        color: #fff !important;
+    }
 }
