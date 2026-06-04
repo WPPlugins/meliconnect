@@ -30,3 +30,20 @@
 #meliconnect-importer-table .wp-list-table .column-meli_listing_id {
 	width: 40%;
 }
+
+#meliconnect-importer-table-family-modal .meliconnect-table td,
+#meliconnect-importer-table-family-modal .meliconnect-table th {
+    vertical-align: top;
+    text-align: center;
+}
+#meliconnect-importer-table-family-modal td {
+    padding-top: 20px;
+} 
+
+#meliconnect-importer-table-family-modal .meliconnect-title-column {
+    max-width: 350px;
+    width: 350px;
+    white-space: normal;
+    word-break: break-word;
+    text-align: left !important;
+}

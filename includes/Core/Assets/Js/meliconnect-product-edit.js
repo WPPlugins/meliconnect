@@ -472,11 +472,10 @@ jQuery(document).ready(function ($) {
                 }
             }
 
-            templateData[name] = value;
+            setNestedValue(templateData, name, value);
         });
-        /* console.log('templateData');
-        console.log(templateData); */
 
+        /* console.log(JSON.stringify(templateData, null, 2)); */
         $.ajax({
             url: meliconnect_translations.admin_ajax_url,
             type: 'POST',
@@ -495,7 +494,7 @@ jQuery(document).ready(function ($) {
                         icon: "success",
                         title: response.data.message
                     });
-                    location.reload();
+                    //location.reload();
                 } else {
                     Toast.fire({
                         icon: "error",
@@ -505,6 +504,24 @@ jQuery(document).ready(function ($) {
             }
         });
     });
+
+    function setNestedValue(obj, path, value) {
+        const keys = path.match(/[^\[\]]+/g);
+
+        let current = obj;
+
+        for (let i = 0; i < keys.length - 1; i++) {
+            const key = keys[i];
+
+            if (!(key in current)) {
+                current[key] = {};
+            }
+
+            current = current[key];
+        }
+
+        current[keys[keys.length - 1]] = value;
+    }
 
     $('body').on('click', '#meliconnect_create_template_button', function (e) {
         e.preventDefault();

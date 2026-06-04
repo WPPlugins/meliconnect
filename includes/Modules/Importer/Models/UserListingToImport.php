@@ -22,84 +22,327 @@ class UserListingToImport
         self::$table_name = $wpdb->prefix . 'meliconnect_user_listings_to_import';
     }
 
-    public static function create_or_skip_meli_user_listings_ids_to_import($meli_user, $meli_user_listings_ids)
-    {
-        global $wpdb;
 
-        self::init();
-
-        $table_name = self::$table_name;
-
-        $import_process_id = hash('sha256', $meli_user->user_id . time() . bin2hex(random_bytes(8)));
-
-        foreach ($meli_user_listings_ids as $listing_id) {
-            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-            $existing_row = $wpdb->get_var(
-                $wpdb->prepare(
-                    "SELECT COUNT(*) FROM $table_name WHERE meli_user_id = %d AND meli_listing_id = %s",
-                    $meli_user->user_id,
-                    $listing_id
-                )
-            );
-
-            if (! $existing_row) {
-                // Only cretaes the row if it doesn't exist
-                $wpdb->insert(
-                    $table_name,
-                    array(
-                        'process_id'      => $import_process_id,
-                        'meli_user_id'    => $meli_user->user_id,
-                        'meli_listing_id' => $listing_id,
-                    )
-                );
-            }
-            // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        }
-
-        return true;
-    }
 
     public static function apply_item_manual_match($meli_item_id, $woo_product_id) {}
 
 
-
-
-
-    public static function update_meli_user_listings_extra_data_to_import($meli_user_listings_data)
+    /* public static function dedupeListings(array $listings): array
     {
+        $import_settings = Helper::getMeliconnectOptions('import');
+
+        $dedupe_enabled = (
+            $import_settings['meliconnect_import_dedupe_variations'] ?? 'false'
+        ) === 'true';
+
+        if (!$dedupe_enabled) {
+            return $listings;
+        }
+
+        $strategy = $import_settings['meliconnect_import_dedupe_strategy']
+            ?? 'lowest_price';
+
+        $families = [];
+
+        // Agrupar por family_id
+        foreach ($listings as $listing_id => $listing) {
+
+            $family_id = $listing['family_id'] ?? null;
+
+            // Si no tiene family_id lo dejamos pasar
+            if (empty($family_id)) {
+                $families['no_family'][$listing_id] = $listing;
+                continue;
+            }
+
+            $families[$family_id][$listing_id] = $listing;
+        }
+
+        $result = [];
+
+        foreach ($families as $family_id => $family_listings) {
+
+            $grouped_by_title = [];
+
+            // Agrupar por título normalizado
+            foreach ($family_listings as $listing_id => $listing) {
+
+                $title = self::normalizeTitle(
+                    $listing['title'] ?? ''
+                );
+
+                $grouped_by_title[$title][$listing_id] = $listing;
+            }
+
+            // Elegir ganador por cada grupo de títulos
+            foreach ($grouped_by_title as $title => $duplicates) {
+
+                if (count($duplicates) === 1) {
+
+                    $selected = reset($duplicates);
+                } else {
+
+                    $selected = self::selectPreferredListing(
+                        $duplicates,
+                        $strategy
+                    );
+                }
+
+                $result[$selected['id']] = $selected;
+
+                $discarded = array_diff(
+                    array_keys($duplicates),
+                    [$selected['id']]
+                );
+
+                Helper::logData(
+                    [
+                        'family_id' => $family_id,
+                        'title' => $title,
+                        'duplicates_found' => count($duplicates),
+                        'selected' => $selected['id'],
+                        'discarded' => implode(',', $discarded),
+                    ],
+                    'import-actions'
+                );
+            }
+        }
+
+
+
+        Helper::logData(
+            [
+                'before_dedupe' => count($listings),
+                'after_dedupe'  => count($result),
+            ],
+            'import-actions'
+        );
+
+        return $result;
+    } */
+
+
+    public static function enrichListings(
+        array $listings,
+        array $families,
+        array $family_parents
+    ): array {
+
+        foreach ($listings as $listing_id => &$listing) {
+
+            $family_id = $listing['family_id'] ?? null;
+
+            $listing['meli_family_is_parent'] = 1;
+            $listing['meli_parent_listing_id'] = null;
+
+            if (
+                $family_id &&
+                isset($family_parents[$family_id]) &&
+                $family_parents[$family_id] !== $listing_id
+            ) {
+
+                $listing['meli_family_is_parent'] = 0;
+                $listing['meli_parent_listing_id'] = $family_parents[$family_id];
+            }
+
+            $family_size = 1;
+
+            if (
+                $family_id &&
+                isset($families[$family_id])
+            ) {
+                $family_size = count($families[$family_id]);
+            }
+
+            $listing['meli_product_type'] =
+                $family_size > 1
+                ? 'variable'
+                : 'simple';
+        }
+
+        unset($listing);
+
+        return $listings;
+    }
+
+    public static function persistListings(
+        $meli_user,
+        array $listings
+    ) {
         global $wpdb;
 
         self::init();
 
         $table_name = self::$table_name;
 
-        $vinculated_products  = Helper::getPostsWithMetaArray('meliconnect_meli_listing_id');
-        $vinculated_templates = Helper::getPostsWithMetaArray('meliconnect_meli_template_id');
+        $process_id = hash(
+            'sha256',
+            $meli_user->user_id .
+                time() .
+                bin2hex(random_bytes(8))
+        );
 
-        $families        = self::groupListingsByFamily($meli_user_listings_data);
+        $vinculated_products  = Helper::getPostsWithMetaArray(
+            'meliconnect_meli_listing_id'
+        );
 
-        //Helper::logData( 'Families: ' . $families, 'import-actions' );
+        $vinculated_templates = Helper::getPostsWithMetaArray(
+            'meliconnect_meli_template_id'
+        );
 
+        foreach ($listings as $meli_listing_id => $listing) {
 
-        $family_parents  = self::calculateFamilyParents($families);
-        //Helper::logData( 'family_parents: ' . $family_parents, 'import-actions' );
+            $data = [
+                'process_id'                => $process_id,
 
-        foreach ($meli_user_listings_data as $meli_listing_id => $listing_data) {
+                'meli_listing_id'           => $meli_listing_id,
+                'meli_user_id'              => $meli_user->user_id,
 
-            self::updateListingRow(
-                $meli_listing_id,
-                $listing_data,
-                $family_parents,
-                $vinculated_products,
-                $vinculated_templates,
-                $table_name
+                'meli_listing_title'        => $listing['family_name']
+                    ?: ($listing['title'] ?? ''),
+
+                'meli_response'             => wp_json_encode($listing),
+
+                'meli_status'               => $listing['status'] ?? '',
+                'meli_sub_status'           => wp_json_encode(
+                    $listing['sub_status'] ?? []
+                ),
+
+                'meli_product_type'         => $listing['meli_product_type'] ?? 'simple',
+
+                'meli_family_id'            => $listing['family_id'] ?? '',
+                'meli_family_name'          => $listing['family_name'] ?? '',
+
+                'meli_family_is_parent'     => $listing['meli_family_is_parent'] ?? 1,
+                'meli_parent_listing_id'    => $listing['meli_parent_listing_id'] ?? null,
+
+                'meli_user_product_id'      => $listing['user_product_id'] ?? '',
+                'meli_seller_custom_field'  => $listing['seller_custom_field'] ?? '',
+
+                'vinculated_product_id'     => $vinculated_products[$meli_listing_id] ?? null,
+                'vinculated_template_id'    => $vinculated_templates[$meli_listing_id] ?? null,
+
+                'import_status'             => 'pending',
+            ];
+
+            $existing_id = $wpdb->get_var(
+                $wpdb->prepare(
+                    "
+                SELECT id
+                FROM {$table_name}
+                WHERE meli_listing_id = %s
+                ",
+                    $meli_listing_id
+                )
             );
-        }
 
-        return true;
+            if ($existing_id) {
+
+                unset(
+                    $data['process_id'],
+                    $data['meli_listing_id'],
+                    $data['meli_user_id']
+                );
+
+                $wpdb->update(
+                    $table_name,
+                    $data,
+                    [
+                        'meli_listing_id' => $meli_listing_id,
+                    ]
+                );
+            } else {
+
+                $wpdb->insert(
+                    $table_name,
+                    $data
+                );
+            }
+        }
     }
 
-    private static function groupListingsByFamily($meli_user_listings_data)
+
+
+
+
+
+    private static function normalizeTitle(string $title): string
+    {
+        $title = mb_strtolower($title, 'UTF-8');
+
+        // reemplaza múltiples espacios por uno solo
+        $title = preg_replace('/\s+/', ' ', $title);
+
+        return trim($title);
+    }
+
+    private static function selectPreferredListing(
+        array $listings,
+        string $strategy
+    ): array {
+
+        $listings = array_values($listings);
+
+        usort($listings, function ($a, $b) use ($strategy) {
+
+            switch ($strategy) {
+
+                case 'highest_price':
+                    return ($b['price'] ?? 0) <=> ($a['price'] ?? 0);
+
+                case 'lowest_price':
+                    return ($a['price'] ?? 0) <=> ($b['price'] ?? 0);
+
+                case 'highest_stock':
+                    return ($b['available_quantity'] ?? 0)
+                        <=> ($a['available_quantity'] ?? 0);
+
+                case 'lowest_stock':
+                    return ($a['available_quantity'] ?? 0)
+                        <=> ($b['available_quantity'] ?? 0);
+
+                case 'newest_listing':
+                    return strcmp(
+                        $b['id'] ?? '',
+                        $a['id'] ?? ''
+                    );
+
+                case 'oldest_listing':
+                    return strcmp(
+                        $a['id'] ?? '',
+                        $b['id'] ?? ''
+                    );
+
+                default:
+                    return ($a['price'] ?? 0) <=> ($b['price'] ?? 0);
+            }
+        });
+
+        /* Helper::logData(
+            [
+                'strategy' => $strategy,
+                'candidates' => array_map(
+                    function ($item) {
+                        return [
+                            'id' => $item['id'] ?? '',
+                            'title' => $item['title'] ?? '',
+                            'price' => $item['price'] ?? '',
+                            'stock' => $item['available_quantity'] ?? '',
+                        ];
+                    },
+                    $listings
+                ),
+                'selected' => $listings[0]['id'] ?? null,
+            ],
+            'import-actions'
+        ); */
+
+        return $listings[0];
+    }
+
+
+
+    public static function groupListingsByFamily($meli_user_listings_data)
     {
         $families = [];
 
@@ -107,95 +350,28 @@ class UserListingToImport
 
             $family_id = $listing_data['family_id'] ?? null;
 
-            if (!$family_id) {
+            if (empty($family_id)) {
                 continue;
             }
 
-            if (!isset($families[$family_id])) {
-                $families[$family_id] = [];
-            }
-
-            $placed = false;
-
-            // 🔥 intentar meterlo en un grupo compatible
-            foreach ($families[$family_id] as &$group) {
-
-                if (self::areSameProduct($group[0], $listing_data)) {
-                    $group[$meli_listing_id] = $listing_data;
-                    $placed = true;
-                    break;
-                }
-            }
-
-            // 🔥 si no encaja en ninguno → crear nuevo grupo
-            if (!$placed) {
-                $families[$family_id][] = [
-                    $meli_listing_id => $listing_data
-                ];
-            }
+            $families[$family_id][$meli_listing_id] = $listing_data;
         }
 
         return $families;
     }
 
-    private static function areSameProduct($itemA, $itemB)
+
+
+
+
+
+
+
+
+
+    public static function calculateFamilyParents($families)
     {
-        $attrsA = isset($itemA['attributes']) ? $itemA['attributes'] : [];
-        $attrsB = isset($itemB['attributes']) ? $itemB['attributes'] : [];
-
-
-
-        $keys = [
-            'BRAND',
-            'MODEL',
-            'LINE',
-            'ALPHANUMERIC_MODEL'
-        ];
-
-        foreach ($keys as $key) {
-
-            $a = self::getAttrValue($attrsA, $key);
-            $b = self::getAttrValue($attrsB, $key);
-
-            if ($a !== $b) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static function getAttrValue($attrs, $key)
-    {
-        if (empty($attrs)) {
-            return null;
-        }
-
-        foreach ($attrs as $attr) {
-
-            // 🔥 soporta array u objeto
-            if (is_object($attr)) {
-                $attr = (array) $attr;
-            }
-
-            if (($attr['id'] ?? null) === $key) {
-                return self::normalize($attr['value_id'] ?? $attr['value_name'] ?? null);
-            }
-        }
-
-        return null;
-    }
-
-    private static function normalize($value)
-    {
-        return strtolower(trim((string) $value));
-    }
-
-
-
-
-    private static function calculateFamilyParents($families)
-    {
+        self::logFamilySummary($families);
 
         $family_parents = [];
 
@@ -242,6 +418,14 @@ class UserListingToImport
         // 4. Resolver parent por cada familia
         foreach ($families as $family_id => $listings) {
 
+            Helper::logData(
+                [
+                    'family_id' => $family_id,
+                    'existing_parent' => $existing_parents_map[$family_id] ?? null,
+                ],
+                'import-actions'
+            );
+
             // 4.1 Si ya existe en WP → usarlo
             if (isset($existing_parents_map[$family_id])) {
                 $family_parents[$family_id] = $existing_parents_map[$family_id];
@@ -254,117 +438,148 @@ class UserListingToImport
             sort($listing_ids, SORT_STRING);
 
             $family_parents[$family_id] = $listing_ids[0];
+
+            Helper::logData(
+                [
+                    'family_id'       => $family_id,
+                    'listing_count'   => count($listings),
+                    'listing_ids'     => array_keys($listings),
+                    'selected_parent' => $family_parents[$family_id] ?? null,
+                ],
+                'import-actions'
+            );
         }
+
+
 
         return $family_parents;
     }
 
-    private static function updateListingRow(
-        $meli_listing_id,
-        $listing_data,
-        $family_parents,
-        $vinculated_products,
-        $vinculated_templates,
-        $table_name
-    ) {
-        global $wpdb;
+    public static function flattenFamilies(array $families)
+    {
+        $listings = [];
 
-        $listing_data['vinculated_product_id']  = $vinculated_products[$meli_listing_id] ?? '';
-        $listing_data['vinculated_template_id'] = $vinculated_templates[$meli_listing_id] ?? '';
+        foreach ($families as $family) {
 
-        // 🔥 NUEVO: resolver parent por listing (no por family_id)
-        $parent_data = $family_parents[$meli_listing_id] ?? null;
-
-        $meli_family_is_parent  = 1;
-        $meli_parent_listing_id = null;
-
-        if ($parent_data) {
-            $meli_family_is_parent  = $parent_data['is_parent'];
-            $meli_parent_listing_id = $parent_data['parent_id'];
+            foreach ($family as $listing_id => $listing) {
+                $listings[$listing_id] = $listing;
+            }
         }
 
-        // 🔥 NUEVO: determinar tipo correctamente
-        $is_variable = false;
+        return $listings;
+    }
 
-        // Caso 1: tiene variaciones nativas de ML
-        if (!empty($listing_data['variations'])) {
-            $is_variable = true;
+    public static function dedupeFamilies(array $families)
+    {
+        $import_settings = Helper::getMeliconnectOptions('import');
+
+        $dedupe_enabled = (
+            $import_settings['meliconnect_import_dedupe_variations'] ?? 'false'
+        ) === 'true';
+
+        if (!$dedupe_enabled) {
+            return $families;
         }
 
-        // Caso 2: pertenece a una familia válida (agrupada correctamente)
-        if ($parent_data && $parent_data['is_parent'] === 1) {
-            // solo el parent representa el variable
-            $is_variable = true;
-        }
+        $strategy = $import_settings['meliconnect_import_dedupe_strategy']
+            ?? 'lowest_price';
 
-        $meli_product_type = $is_variable ? 'variable' : 'simple';
+        foreach ($families as $family_id => $listings) {
 
-        Helper::logData(
-            'meli_listing_id' . var_export($meli_listing_id, true),
-            'import-actions'
-        );
+            $grouped_by_title = [];
+
+            foreach ($listings as $listing_id => $listing) {
+
+                $title = self::normalizeTitle(
+                    $listing['title'] ?? ''
+                );
+
+                $grouped_by_title[$title][$listing_id] = $listing;
+            }
+
+            $deduped = [];
+
+            foreach ($grouped_by_title as $title => $duplicates) {
+
+                $selected = self::selectPreferredListing(
+                    $duplicates,
+                    $strategy
+                );
+
+                Helper::logData(
+                    [
+                        'family_id' => $family_id,
+                        'title' => $title,
+                        'strategy' => $strategy,
+                        'candidates' => array_map(
+                            function ($item) {
+                                return [
+                                    'id'                => $item['id'],
+                                    //'title'             => $item['title'] ?? null,
+                                    //'family_id'         => $item['family_id'] ?? null,
+                                    'user_product_id'   => $item['user_product_id'] ?? null,
+                                    'price'             => $item['price'] ?? null,
+                                    'stock'             => $item['available_quantity'] ?? null,
+                                ];
+                            },
+                            $duplicates
+                        ),
+                        'selected' => $selected['id']
+                    ],
+                    'import-actions'
+                );
+
+                $deduped[$selected['id']] = $selected;
+            }
 
 
-
-        $listing_data_to_update = array(
-            'meli_listing_title' => !empty($listing_data['family_name'])
-                ? $listing_data['family_name']
-                : ($listing_data['title'] ?? ''),
-
-            'meli_response'            => wp_json_encode($listing_data),
-            'meli_status'              => $listing_data['status'] ?? '',
-            'meli_sub_status'          => isset($listing_data['sub_status']) ? wp_json_encode($listing_data['sub_status']) : '',
-            'meli_product_type'        => $meli_product_type,
-
-            'meli_family_id'           => $listing_data['family_id'] ?? '',
-            'meli_family_name'         => $listing_data['family_name'] ?? '',
-
-            'meli_family_is_parent'    => $meli_family_is_parent,
-            'meli_parent_listing_id'   => $meli_parent_listing_id,
-
-            'meli_user_product_id'     => $listing_data['user_product_id'] ?? '',
-            'meli_seller_custom_field' => $listing_data['seller_custom_field'] ?? '',
-
-            'vinculated_product_id'    => $listing_data['vinculated_product_id'],
-            'vinculated_template_id'   => $listing_data['vinculated_template_id'],
-
-            'import_status'            => 'pending',
-        );
-
-
-        $result = $wpdb->update(
-            $table_name,
-            $listing_data_to_update,
-            array(
-                'meli_listing_id' => $meli_listing_id,
-            )
-        );
-
-        if ($result === false) {
+            $families[$family_id] = $deduped;
 
             Helper::logData(
-                array(
-                    'message'       => 'Error updating listing row',
-                    'meli_listing_id' => $meli_listing_id,
-                    'last_error'    => $wpdb->last_error,
-                    'last_query'    => $wpdb->last_query,
-                    'data'          => $listing_data_to_update,
-                ),
-                'import-errors'
-            );
-        } else {
-
-            /* Helper::logData(
-                array(
-                    'message'        => 'Listing updated successfully',
-                    'meli_listing_id'=> $meli_listing_id,
-                    'rows_affected'  => $wpdb->rows_affected,
-                    'last_query'     => $wpdb->last_query,
-                ),
+                [
+                    'family_id' => $family_id,
+                    'before_count' => count($listings),
+                    'after_count' => count($deduped),
+                    'remaining_ids' => array_keys($deduped),
+                ],
                 'import-actions'
-            ); */
+            );
         }
+
+
+
+        return $families;
     }
+
+    public static function logFamilySummary($families)
+    {
+        $families_summary = [];
+
+        foreach ($families as $family_id => $listings) {
+
+            foreach ($listings as $listing_id => $listing) {
+
+                $families_summary[$family_id][$listing_id] = [
+                    'id'                 => $listing['id'] ?? '',
+                    'title'              => $listing['title'] ?? '',
+                    'family_name'        => $listing['family_name'] ?? '',
+                    'family_id'          => $listing['family_id'] ?? '',
+                    'user_product_id'    => $listing['user_product_id'] ?? '',
+                    'price'              => $listing['price'] ?? '',
+                    'available_quantity' => $listing['available_quantity'] ?? '',
+                ];
+            }
+        }
+
+        Helper::logData(
+            [
+                'families_received' => $families_summary,
+            ],
+            'import-actions'
+        );
+    }
+
+
 
 
     public static function reset_meli_user_listings()

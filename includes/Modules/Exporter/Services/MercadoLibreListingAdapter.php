@@ -848,7 +848,7 @@ class MercadoLibreListingAdapter
             }
         }
 
-        Helper::logData('No match found at all', 'custom-export');
+        Helper::logData('No match found at all for ' . $woo_name . ' (' . $woo_product_id . ')', 'custom-export');
 
         return null;
     }
@@ -986,7 +986,7 @@ class MercadoLibreListingAdapter
             );
 
             if (!empty($value['name'])) {
-                Helper::logData('POSIBLE GTIN in attributes using ' . $attrName . ' value: '.$value['name'], 'custom-export');
+                Helper::logData('POSIBLE GTIN in attributes using ' . $attrName . ' value: ' . $value['name'], 'custom-export');
                 $possibleValues[] = $value['name'];
             }
         }
@@ -1033,8 +1033,8 @@ class MercadoLibreListingAdapter
             /**
              * GTIN válido encontrado
              */
-            Helper::logData(['Found valid GTIN : '.json_encode(['woo_product_id' => $product->get_id(),'gtin' => $normalized,'length' => $length]), 'custom-export']);
-            
+            Helper::logData(['Found valid GTIN : ' . json_encode(['woo_product_id' => $product->get_id(), 'gtin' => $normalized, 'length' => $length]), 'custom-export']);
+
             return [
                 'id'   => null,
                 'name' => $normalized,
@@ -1285,7 +1285,7 @@ class MercadoLibreListingAdapter
         $product_data = array(
             'data' => array(
                 'id'                 => $product->get_id(),
-                'name'               => $this->sanitizeText($product->get_name()),
+                'name'               => $this->sanitizeTitle($product->get_name()),
                 'price'              => $product->get_price(),
                 'regular_price'      => $product->get_regular_price(),
                 'sale_price'         => $product->get_sale_price(),
@@ -1346,6 +1346,36 @@ class MercadoLibreListingAdapter
         }
 
         return $product_data;
+    }
+
+    private function sanitizeTitle(string $title, int $maxLength = 60): string
+    {
+        $title = $this->sanitizeText($title);
+
+        if (mb_strlen($title) <= $maxLength) {
+            return $title;
+        }
+
+        Helper::logData('Truncating title to ' . $maxLength . ' chars', 'custom-export');
+
+        $words = preg_split('/\s+/', $title);
+
+        $result = '';
+
+        foreach ($words as $word) {
+
+            $candidate = empty($result)
+                ? $word
+                : $result . ' ' . $word;
+
+            if (mb_strlen($candidate) > $maxLength) {
+                break;
+            }
+
+            $result = $candidate;
+        }
+
+        return trim($result);
     }
 
     private function sanitizeText($text)

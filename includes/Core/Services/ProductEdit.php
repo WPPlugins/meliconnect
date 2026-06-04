@@ -1665,6 +1665,7 @@ class ProductEdit {
 			wp_send_json_error( esc_html__( 'You do not have permission to perform this action', 'meliconnect' ) );
 			wp_die();
 		}
+        
 
 		// Recibir datos del POST (sanitizados)
 		$templateDataJSON  = isset( $_POST['templateData'] ) ? wp_unslash( $_POST['templateData'] ) : '';
@@ -1679,6 +1680,11 @@ class ProductEdit {
 		// Decodificar JSON
 		$template_data = json_decode( $templateDataJSON, true );
 
+        /* Helper::logData(
+            'template_data=' . var_export($template_data, true),
+            'meliconnect-edit-page'
+        ); */
+
 		if ( json_last_error() !== JSON_ERROR_NONE || ! is_array( $template_data ) ) {
 			$message = sprintf(
 			/* translators: %s is the error message returned by json_last_error_msg() */
@@ -1689,13 +1695,16 @@ class ProductEdit {
 			wp_die();
 		}
 
-		// Sanitizar campos
+		
 
 
 		$template_post_data = array();
 
 		if ( isset( $template_data['template'] ) && is_array( $template_data['template'] ) ) {
 			$raw_template = $template_data['template'];
+
+            // Sanitizar campos
+            /* Helper::logData('raw_template'.var_export($raw_template,true), 'meliconnect-edit-page'); */
 
 			$template_post_data['meta'] = array();
 			if ( isset( $raw_template['meta'] ) && is_array( $raw_template['meta'] ) ) {
@@ -1710,7 +1719,9 @@ class ProductEdit {
 			$template_post_data['category_name']    = isset( $raw_template['category_name'] ) ? sanitize_text_field( $raw_template['category_name'] ) : '';
 			$template_post_data['channels']         = isset( $raw_template['channels'] ) ? sanitize_text_field( $raw_template['channels'] ) : '';
 		}
-
+        
+        /* Helper::logData('template_post_data'.var_export($template_post_data,true), 'meliconnect-edit-page'); */
+        
 		// Guardar template
 		$template_id = Template::createUpdateProductTemplateFromPost(
 			$template_post_data,

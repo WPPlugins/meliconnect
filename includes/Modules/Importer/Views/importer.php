@@ -4,6 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
 
+use Meliconnect\Meliconnect\Core\Controllers\SettingController;
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
 use Meliconnect\Meliconnect\Modules\Importer\Controllers\ImportController;
 
@@ -223,6 +224,11 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 										include MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/meliconnect_sellers_select.php';
 										?>
 									</div>
+
+                                    <div class="meliconnect-field mb-3">
+                                        <?php SettingController::print_setting_checkbox('only_active_listings', esc_html__('Get only active listings', 'meliconnect'), '0', '1'); ?>
+
+                                    </div>
 
 									<div class="meliconnect-control">
 										<div class="meliconnect-buttons">
@@ -487,7 +493,7 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 
 													$sellers = Helper::getSellersIdsAndNames();
 
-													if ( empty( $sellers ) && is_iterable( $sellers ) && count( $sellers ) > 1 ) {
+													if ( !empty( $sellers ) && is_iterable( $sellers ) && count( $sellers ) > 1 ) {
 
 														?>
 

@@ -137,8 +137,7 @@ class ListingDataFacade
                 'custom-export'
             );
 
-            $generatedGtin =
-                $this->generateInternalGtin($woo_product_id);
+            $generatedGtin = $this->generateInternalGtin($woo_product_id);
 
             update_post_meta(
                 $woo_product_id,
@@ -198,53 +197,299 @@ class ListingDataFacade
         return $base . $check;
     }
 
+    private function extractListingErrors(array $exportedResponse, $woo_product_id): array
+    {
+        if (empty($exportedResponse['data']) || !is_array($exportedResponse['data'])) {
+            return [];
+        }
+
+        //Helper::logData('Exported listing data: ' . var_export($exportedResponse,true), 'custom-export');
+
+
+
+        $result = [
+            'mode' => 'unknown',
+            'items' => []
+        ];
+
+        foreach ($exportedResponse['data'] as $listing) {
+
+            $item_errors = $this->processItemResponse($woo_product_id, $listing['item']);
+            $description_errors = $this->processDescriptionResponse($woo_product_id, $listing['description']);
+
+            $listing_errors = [];
+
+            if ($item_errors) {
+                $listing_errors['item'] = $item_errors;
+            }
+
+            if ($description_errors) {
+                $listing_errors['description'] = $description_errors;
+            }
+
+            if (!empty($listing_errors)) {
+                $result['items'][] = [
+                    'woo_product_id' => $woo_product_id,
+                    'variation_id' => $listing['variation_id'] ?? null,
+                    'meli_item_id' => $listing['item']['body']['id'] ?? null,
+                    'errors' => $listing_errors,
+                ];
+            }
+        }
+
+        return $result;
+    }
+
 
 
 
     private function processExportedResponse($exportedResponse, $woo_product_id)
     {
-        if (! isset($exportedResponse['data']) || empty($exportedResponse['data'])) {
-            return; // Si no hay datos, salimos del método
+        if (empty($exportedResponse['data'])) {
+            return;
         }
 
-        // Array para almacenar todos los errores
-        $all_errors = array();
+        $storage_product_id = $this->getParentProductId($woo_product_id);
+
+        Helper::logData([
+            'STEP' => 'processExportedResponse START',
+            'woo_product_id' => $woo_product_id,
+            'storage_product_id' => $storage_product_id,
+            'data_count' => count($exportedResponse['data'] ?? []),
+        ], 'custom-export');
+
+        $current_report = get_post_meta(
+            $storage_product_id,
+            'meliconnect_export_meli_errors',
+            true
+        );
+
+        $current_report = maybe_unserialize($current_report);
+
+        Helper::logData([
+            'STEP' => 'META RAW',
+            'storage_product_id' => $storage_product_id,
+            'current_report' => $current_report,
+        ], 'custom-export');
+
+        $defaults = [
+            'mode' => 'split',
+            'variations' => [],
+            'summary' => [
+                'total_variations' => 0,
+                'failed_variations' => 0,
+            ],
+        ];
+
+        if (!is_array($current_report)) {
+            $current_report = [];
+        }
+
+        $report = wp_parse_args(
+            $current_report,
+            $defaults
+        );
+
+        if (!isset($report['variations']) || !is_array($report['variations'])) {
+
+            Helper::logData([
+                'STEP' => 'FIXING INVALID VARIATIONS',
+                'variations' => $report['variations'] ?? null,
+            ], 'custom-export');
+
+            $report['variations'] = [];
+        }
+
+        if (!isset($report['summary']) || !is_array($report['summary'])) {
+
+            Helper::logData([
+                'STEP' => 'FIXING INVALID SUMMARY',
+                'old_value' => $report['summary'] ?? null,
+            ], 'custom-export');
+
+            $report['summary'] = $defaults['summary'];
+        }
+
+        Helper::logData([
+            'STEP' => 'REPORT NORMALIZED',
+            'report' => $report,
+        ], 'custom-export');
 
         foreach ($exportedResponse['data'] as $listing) {
 
-            $item_errors        = $this->processItemResponse($woo_product_id, $listing['item']);
-            $description_errors = $this->processDescriptionResponse($woo_product_id, $listing['description']);
+
+            $item_errors = $this->processItemResponse(
+                $woo_product_id,
+                $listing['item']
+            );
 
 
-            // Acumular errores si existen
-            if ($item_errors) {
-                Helper::logData('ITEM errors: ' . wp_json_encode($item_errors), 'custom-export');
-                $all_errors['item'] = $item_errors;
-            }
+            $desc_errors = $this->processDescriptionResponse(
+                $woo_product_id,
+                $listing['description']
+            );
 
-            if ($description_errors) {
-                Helper::logData('DESCRIPTION errors: ' . wp_json_encode($description_errors), 'custom-export');
-                $all_errors['description'] = $description_errors;
-            }
+
+            $is_failed = !empty($item_errors) || !empty($desc_errors);
+
+            Helper::logData([
+                'STEP' => 'ERROR ANALYSIS',
+                'variation_id' => $woo_product_id,
+                'item_errors' => $item_errors,
+                'desc_errors' => $desc_errors,
+                'is_failed' => $is_failed,
+            ], 'custom-export');
+
+            // Eliminar estado previo de esta variación
+            $report['variations'] = array_values(
+                array_filter(
+                    $report['variations'],
+                    function ($variation) use ($woo_product_id) {
+                        return (int) ($variation['variation_id'] ?? 0)
+                            !== (int) $woo_product_id;
+                    }
+                )
+            );
+
+            Helper::logData([
+                'STEP' => 'AFTER FILTER',
+                'variations' => $report['variations'],
+            ], 'custom-export');
+
+            $product = wc_get_product($woo_product_id);
+
+            $variation_name = $product
+                ? wc_get_formatted_variation($product, true, false, true)
+                : '';
+
+            // Guardar estado actualizado
+            $report['variations'][] = [
+                'variation_id' => $woo_product_id,
+                'variation_name' => $variation_name,
+
+                'status' => $is_failed ? 'failed' : 'success',
+                'errors' => [
+                    'item' => $item_errors,
+                    'description' => $desc_errors,
+                ],
+            ];
+
+            /* Helper::logData([
+                'STEP' => 'AFTER APPEND',
+                'variations' => $report['variations'],
+            ], 'custom-export'); */
         }
 
+        Helper::logData([
+            'STEP' => 'BEFORE SUMMARY',
+            'variations' => $report['variations'],
+        ], 'custom-export');
 
-        update_post_meta($woo_product_id, 'meliconnect_last_export_time', time());
+        if (!isset($report['summary']) || !is_array($report['summary'])) {
+            $report['summary'] = [
+                'total_variations' => 0,
+                'failed_variations' => 0,
+            ];
+        }
 
-        // Si hay errores, almacenarlos en un array serializado en la base de datos
-        if (!empty($all_errors)) {
-            //Helper::logData('Updating errors: ' . var_export($all_errors,true), 'custom-export');
+        // Recalcular resumen completo
+        $report['summary']['total_variations'] = count(
+            $report['variations']
+        );
 
-            ProductToExport::update_product_to_export_status($woo_product_id, 'failed', $all_errors);
+        $report['summary']['failed_variations'] = count(
+            array_filter(
+                $report['variations'],
+                fn($variation) => ($variation['status'] ?? '') === 'failed'
+            )
+        );
 
-            update_post_meta($woo_product_id, 'meliconnect_export_meli_errors', maybe_serialize($all_errors));
-            update_post_meta($woo_product_id, 'meliconnect_export_meli_error_time', time());
+        $has_failure = $report['summary']['failed_variations'] > 0;
+
+        Helper::logData([
+            'STEP' => 'AFTER SUMMARY',
+            'summary' => $report['summary'],
+        ], 'custom-export');
+
+        Helper::logData([
+            'STEP' => 'SAVING REPORT',
+            'storage_product_id' => $storage_product_id,
+            'report' => $report,
+        ], 'custom-export');
+
+        update_post_meta(
+            $woo_product_id,
+            'meliconnect_last_export_time',
+            time()
+        );
+
+
+
+
+
+
+        if ($has_failure) {
+
+            ProductToExport::update_product_to_export_status(
+                $storage_product_id,
+                'failed',
+                $report
+            );
+
+            update_post_meta(
+                $storage_product_id,
+                'meliconnect_export_meli_errors',
+                $report
+            );
+
+            update_post_meta(
+                $storage_product_id,
+                'meliconnect_export_meli_error_time',
+                time()
+            );
         } else {
-            ProductToExport::update_product_to_export_status($woo_product_id, 'finished', '');
-            // Si no hay errores, eliminamos el campo de errores previo
-            delete_post_meta($woo_product_id, 'meliconnect_export_meli_errors');
-            delete_post_meta($woo_product_id, 'meliconnect_export_meli_error_time');
+
+            ProductToExport::update_product_to_export_status(
+                $storage_product_id,
+                'finished',
+                ''
+            );
+
+            delete_post_meta(
+                $storage_product_id,
+                'meliconnect_export_meli_errors'
+            );
+
+            delete_post_meta(
+                $storage_product_id,
+                'meliconnect_export_meli_error_time'
+            );
         }
+
+        $saved = get_post_meta(
+            $storage_product_id,
+            'meliconnect_export_meli_errors',
+            true
+        );
+
+        Helper::logData([
+            'STEP' => 'AFTER SAVE META',
+            'saved_value' => $saved,
+        ], 'custom-export');
+    }
+
+    private function getParentProductId($woo_product_id)
+    {
+        $product = wc_get_product($woo_product_id);
+
+        if (
+            $product &&
+            $product->is_type('variation')
+        ) {
+            return $product->get_parent_id();
+        }
+
+        return $woo_product_id;
     }
 
     private function hasMissingGtinError($response)
@@ -332,7 +577,7 @@ class ListingDataFacade
             //Helper::logData('ITEM warnings: ' . wp_json_encode($warnings), 'custom-export');
         }
 
-        return !empty($errors) ? $errors : null;
+        return $errors ?: null;
     }
 
     private function processDescriptionResponse($woo_product_id, $response)

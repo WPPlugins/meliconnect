@@ -37,7 +37,7 @@ jQuery(document).ready(function ($) {
 
     });
 
-    jQuery(document).on('change', '[name="meliconnect_default_seller_id"]', function() {
+    jQuery(document).on('change', '[name="meliconnect_default_seller_id"]', function () {
         jQuery.post(ajaxurl, {
             action: 'meliconnect_save_default_seller',
             seller_id: jQuery(this).val(),
@@ -115,7 +115,7 @@ jQuery(document).ready(function ($) {
                     }).then((result) => {
 
                         if (result.isConfirmed) {
-                            location.reload(); 
+                            location.reload();
                         }
 
                     });;
@@ -365,38 +365,163 @@ jQuery(document).ready(function ($) {
 
     /* END update progress */
 
-    $('.meliconnect-toggle-error').on('click', function (e) {
+    $(document).on('click', '.meliconnect-toggle-error', function (e) {
+
         e.preventDefault();
 
-        var rawError = $(this).attr('data-error');
-        var error;
+        const exportWooId = $(this).data('export-woo-id');
 
-        try {
-            error = JSON.parse(rawError);
-        } catch (e) {
-            error = rawError;
-        }
-
-        let errorContent;
-
-        if (typeof error === 'object') {
-            errorContent = `<pre>${JSON.stringify(error, null, 2)}</pre>`;
-        } else {
-            errorContent = `<pre>${error}</pre>`;
-        }
-
-        MeliconSwal.fire({
-            icon: 'error',
-            title: meliconnect_translations.error,
-            html: errorContent,
-            customClass: {
-                popup: 'meliconnect-swal-popup',
-                title: 'meliconnect-swal-title',
-                content: 'meliconnect-swal-content'
+        $.ajax({
+            url: meliconnect_translations.admin_ajax_url,
+            type: 'POST',
+            data: {
+                action: 'meliconnect_get_export_error_html',
+                export_woo_id: exportWooId,
+                nonce: meliconnect_translations.meliconnect_get_export_error_nonce
             },
-            confirmButtonText: meliconnect_translations.close
+            success: function (response) {
+
+                if (!response.success) {
+                    return;
+                }
+
+                MeliconSwal.fire({
+                    icon: 'error',
+                    title: meliconnect_translations.error,
+                    html: response.data.html,
+                    width: 900
+                });
+            }
         });
+
     });
+
+    $(document).on('click', '.meliconnect-show-variation-listings', function (e) {
+
+        e.preventDefault();
+
+        let productId = $(this).data('product-id');
+
+        $.ajax({
+            url: meliconnect_translations.admin_ajax_url,
+            type: 'POST',
+            data: {
+                action: 'meliconnect_get_variation_listings',
+                product_id: productId,
+                nonce: meliconnect_translations.meliconnect_get_variation_listings_nonce
+            },
+            success: function (response) {
+
+                if (!response.success) {
+                    return;
+                }
+
+                let html = '<table class="widefat">';
+
+                html += `
+                    <thead>
+                        <tr>
+                            <th>Variation</th>
+                            <th>Listing</th>
+                            <th>Link</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                `;
+
+                response.data.forEach(item => {
+
+                    html += `
+                        <tr>
+                            <td>${item.variation_name}</td>
+                            <td>${item.listing_id}</td>
+                            <td>
+                                <a href="${item.permalink}" target="_blank">
+                                    View
+                                </a>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                html += '</tbody></table>';
+
+                MeliconSwal.fire({
+                    title: 'Exported Listings',
+                    html: html,
+                    width: 900
+                });
+            }
+        });
+    }
+    );
+
+    $(document).on('click', '.meliconnect-copy-variation-json', function (e) {
+
+        e.preventDefault();
+
+        const variationId = $(this).data('variation-id');
+
+        $.ajax({
+            url: meliconnect_translations.admin_ajax_url,
+            type: 'POST',
+            data: {
+                action: 'meliconnect_get_variation_json_sent',
+                variation_id: variationId,
+                nonce: meliconnect_translations.meliconnect_get_variation_json_sent_nonce
+            },
+            success: async function (response) {
+
+                if (!response.success) {
+
+                    MeliconSwal.fire({
+                        icon: 'error',
+                        title: meliconnect_translations.error,
+                        text: response.data?.message || 'Error'
+                    });
+
+                    return;
+                }
+
+                try {
+
+                    await navigator.clipboard.writeText(
+                        response.data.json
+                    );
+
+                    MeliconSwal.fire({
+                        icon: 'success',
+                        title: 'JSON copied',
+                        timer: 1200,
+                        showConfirmButton: false
+                    });
+
+                } catch (e) {
+
+                    const textarea = document.createElement('textarea');
+
+                    textarea.value = response.data.json;
+
+                    document.body.appendChild(textarea);
+
+                    textarea.select();
+
+                    document.execCommand('copy');
+
+                    document.body.removeChild(textarea);
+
+                    MeliconSwal.fire({
+                        icon: 'success',
+                        title: 'JSON copied',
+                        timer: 1200,
+                        showConfirmButton: false
+                    });
+                }
+            }
+        });
+
+    });
+
 
     $(document).on('click', '.meliconnect-toggle-json', function (e) {
         e.preventDefault();

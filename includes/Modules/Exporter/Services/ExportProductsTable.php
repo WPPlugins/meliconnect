@@ -34,6 +34,7 @@ class ExportProductsTable extends \WP_List_Table
         } */
     }
 
+
     // Define the columns to display in the table
     public function get_columns()
     {
@@ -122,6 +123,42 @@ class ExportProductsTable extends \WP_List_Table
 
             return $result;
         }
+    }
+
+    private function getVariableExportedListings(int $productId): array
+    {
+        $product = wc_get_product($productId);
+
+        if (!$product || !$product->is_type('variable')) {
+            return [];
+        }
+
+        $listings = [];
+
+        foreach ($product->get_children() as $variationId) {
+
+            $listingId = get_post_meta(
+                $variationId,
+                'meliconnect_meli_listing_id',
+                true
+            );
+
+            if (empty($listingId)) {
+                continue;
+            }
+
+            $listings[] = [
+                'variation_id' => $variationId,
+                'listing_id'   => $listingId,
+                'permalink'    => get_post_meta(
+                    $variationId,
+                    'meliconnect_meli_permalink',
+                    true
+                ),
+            ];
+        }
+
+        return $listings;
     }
 
 
@@ -224,11 +261,11 @@ class ExportProductsTable extends \WP_List_Table
 
     public function column_woo_product_name($item)
     {
-        $product = wc_get_product( $item['woo_product_id'] );
+        $product = wc_get_product($item['woo_product_id']);
 
-        if ( ! $product ) {
+        if (! $product) {
             return '<div style="text-align:center;color:red;">' .
-                esc_html__( 'Product not found', 'meliconnect' ) .
+                esc_html__('Product not found', 'meliconnect') .
                 '</div>';
         };
 
@@ -247,7 +284,7 @@ class ExportProductsTable extends \WP_List_Table
             ),
         );
 
-        return '<div class="meliconnect-columns" style="text-align: center;"><div class="meliconnect-column meliconnect-is-12"><strong>' . esc_html($text) .'</strong><p>'. $this->row_actions($actions) . '</p></div></div>';
+        return '<div class="meliconnect-columns" style="text-align: center;"><div class="meliconnect-column meliconnect-is-12"><strong>' . esc_html($text) . '</strong><p>' . $this->row_actions($actions) . '</p></div></div>';
     }
 
     public function column_has_template_vinculation($item)
@@ -294,32 +331,86 @@ class ExportProductsTable extends \WP_List_Table
 
     public function column_has_listing_vinculation($item)
     {
+        $variationListings = $this->getVariableExportedListings(
+            (int) $item['woo_product_id']
+        );
 
-        $meta_asoc_listing = ($item['vinculated_listing_id']) ? true : false;
+        $hasParentListing = !empty($item['vinculated_listing_id']);
 
-        $text = ($meta_asoc_listing)
-            ? Helper::meliconnectPrintTag(esc_html__('To update', 'meliconnect'), 'meliconnect-is-warning')
-            : Helper::meliconnectPrintTag(esc_html__('To create', 'meliconnect'), 'meliconnect-is-danger');
-
-        if ($meta_asoc_listing && $item['meli_permalink']) {
-            $actions = array(
-                'view'               => sprintf('<a href="%s" target="_blank">' . esc_html__('View', 'meliconnect') . '</a>', esc_url($item['meli_permalink'])),
-                'delete-vinculation' => sprintf('<a href="#" class="meliconnect-delete-listing-vinculation" data-woo-product-id="%d">' . esc_html__('Desvinculate', 'meliconnect') . '</a>', esc_attr($item['woo_product_id'])),
+        if (!empty($variationListings)) {
+            return $this->renderVariableListingsColumn(
+                (int) $item['woo_product_id'],
+                count($variationListings)
             );
-        } else {
-            $actions = array();
-            /* $actions = array(
-                'vinculate-listing' => sprintf(
-                    '<a href="#" class="meliconnect-find-listing-to-vinculate meliconnect-js-modal-trigger" 
-                                data-woo-product-id ="%s"
-                                data-target="meliconnect-find-vinculate-modal">' . esc_html__('Vinculate', 'meliconnect') . '</a>',
-                    esc_attr($item['woo_product_id']),
-                ),
-            ); */
         }
 
-        return '<div style="text-align: center;">' . $text . $this->row_actions($actions) . '</div>';
+        if ($hasParentListing) {
+
+            $actions = [];
+
+            if (!empty($item['meli_permalink'])) {
+                $actions['view'] = sprintf(
+                    '<a href="%s" target="_blank">%s</a>',
+                    esc_url($item['meli_permalink']),
+                    esc_html__('View', 'meliconnect')
+                );
+            }
+
+            $actions['delete-vinculation'] = sprintf(
+                '<a href="#" class="meliconnect-delete-listing-vinculation" data-woo-product-id="%d">%s</a>',
+                esc_attr($item['woo_product_id']),
+                esc_html__('Desvinculate', 'meliconnect')
+            );
+
+            return '<div style="text-align:center;">'
+                . Helper::meliconnectPrintTag(
+                    esc_html__('To update', 'meliconnect'),
+                    'meliconnect-is-warning'
+                )
+                . $this->row_actions($actions)
+                . '</div>';
+        }
+
+        return '<div style="text-align:center;">'
+            . Helper::meliconnectPrintTag(
+                esc_html__('To create', 'meliconnect'),
+                'meliconnect-is-danger'
+            )
+            . '</div>';
     }
+
+    private function renderVariableListingsColumn(
+        int $productId,
+        int $count
+    ): string {
+
+        $html = Helper::meliconnectPrintTag(
+            sprintf(
+                esc_html__('%d Variations Exported', 'meliconnect'),
+                $count
+            ),
+            'meliconnect-is-success'
+        );
+
+        $html .= sprintf(
+            '<p>
+            <a href="#"
+            class="meliconnect-show-variation-listings"
+            data-product-id="%d">
+                %s
+            </a>
+        </p>',
+            $productId,
+            esc_html__(
+                'View listings',
+                'meliconnect'
+            ),
+        );
+
+        return '<div style="text-align:center;">' . $html . '</div>';
+    }
+
+
 
     public function column_export_status($item)
     {
@@ -348,30 +439,30 @@ class ExportProductsTable extends \WP_List_Table
                     'meliconnect-is-danger'
                 );
 
-                if (isset($item['export_error']) && ! empty($item['export_error'])) {
 
-                    // Convertir a array/objeto usable
-                    $errors = self::unserialize_column_data($item['export_error']);
+                if (!empty($item['export_error'])) {
 
-                    // Asegurar JSON válido + escapar para atributo HTML
-                    $json_errors = esc_attr(wp_json_encode($errors));
-
-                    // Link con data-error seguro
                     $html .= '<p class="mb-0">
-                        <a href="#" 
-                        class="meliconnect-toggle-error" 
-                        data-error="' . $json_errors . '">
+                        <a href="#"
+                        class="meliconnect-toggle-error"
+                        data-export-woo-id="' . $item['woo_product_id'] . '">
                         ' . esc_html__('Show error', 'meliconnect') . '
                         </a>
                     </p>';
                 }
-
-                $html .= $html_last_json_sent_link;
+                //$html .= $html_last_json_sent_link;
 
                 break;
             case 'finished':
-                $html  = Helper::meliconnectPrintTag(esc_html__('Exported', 'meliconnect'), 'meliconnect-is-success');
+            case 'finished':
+
+                $html = Helper::meliconnectPrintTag(
+                    esc_html__('Exported', 'meliconnect'),
+                    'meliconnect-is-success'
+                );
+
                 $html .= $html_last_json_sent_link;
+
                 break;
             default:
                 $html = Helper::meliconnectPrintTag(esc_html__('Pending', 'meliconnect'), 'meliconnect-is-warning');
@@ -437,7 +528,7 @@ class ExportProductsTable extends \WP_List_Table
             'listing_type' => isset($_REQUEST['product_type_filter']) ? sanitize_text_field(wp_unslash($_REQUEST['product_type_filter'])) : '',
         );
 
-        
+
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
         if (! empty($filters['search'])) {
             $search          = '%' . $wpdb->esc_like($filters['search']) . '%';

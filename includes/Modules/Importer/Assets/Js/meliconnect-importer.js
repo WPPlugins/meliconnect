@@ -1,11 +1,56 @@
 jQuery(document).ready(function ($) {
 
+
+
     const totalElement = $('#meliconnect-products-to-process-total');
     const totalLabel = $('#meliconnect-total-label');
     const originalTotal = parseInt(totalElement.text());
 
 
     $('#action-to-do').select2();
+
+    $(document).on('click', '.meliconnect-show-family-children', function (e) {
+        e.preventDefault();
+
+        const parentListingId = $(this).data('parent-listing-id');
+        console.log(parentListingId);
+
+        MeliconSwal.fire({
+            title: 'Loading...',
+            allowOutsideClick: false,
+            didOpen: () => {
+                MeliconSwal.showLoading();
+            }
+        });
+
+        $.post(
+            ajaxurl,
+            {
+                action: 'meliconnect_get_family_children',
+                parent_listing_id: parentListingId,
+                nonce: meliconnect_translations.meliconnect_get_family_children_nonce
+            },
+            function (response) {
+
+                if (!response.success) {
+
+                    MeliconSwal.fire({
+                        icon: 'error',
+                        text: response.data
+                    });
+
+                    return;
+                }
+
+                MeliconSwal.fire({
+                    title: 'Family Variations',
+                    html: response.data.html,
+                    width: 1000,
+                    showConfirmButton: false
+                });
+            }
+        );
+    });
 
     $(document).on('click', '.meliconnect-remove-filter', function (e) {
         e.preventDefault();
@@ -69,7 +114,7 @@ jQuery(document).ready(function ($) {
                 $button.removeClass('disabled meliconnect-is-loading');
             }
         });
-        
+
     });
 
     $('#clear-all-matches').on('click', function (e) {
@@ -95,10 +140,10 @@ jQuery(document).ready(function ($) {
                 });
             }
         });
-        
+
     });
 
-    
+
 
     $('.meliconnect-clear-product-match').on('click', function (e) {
         e.preventDefault();
@@ -121,7 +166,7 @@ jQuery(document).ready(function ($) {
                     title: meliconnect_translations.error,
                     text: error || meliconnect_translations.default_error_message
                 });
-            }   
+            }
         });
     });
 
@@ -178,7 +223,7 @@ jQuery(document).ready(function ($) {
                 }).then(() => {
                     location.reload(); // Recargar la página tras el cierre de la alerta
                 });
-        
+
                 $('#meliconnect-get-meli-user-listings-button').removeClass('meliconnect-is-loading');
             },
             error: function (xhr, status, error) {
@@ -188,11 +233,11 @@ jQuery(document).ready(function ($) {
                     title: meliconnect_translations.error,
                     text: error || meliconnect_translations.default_error_message
                 });
-        
+
                 $('#meliconnect-get-meli-user-listings-button').removeClass('meliconnect-is-loading');
             }
         });
-        
+
     });
 
     /* START functions to select items table */
@@ -314,7 +359,7 @@ jQuery(document).ready(function ($) {
 
     $('#meliconnect-reset-meli-user-listings-button').on('click', function (e) {
         e.preventDefault();
-    
+
         MeliconSwal.fire({
             icon: 'warning',
             title: meliconnect_translations.reset_user_listings,
@@ -350,9 +395,9 @@ jQuery(document).ready(function ($) {
             }
         });
     });
-    
 
-    
+
+
 
     $('#meliconnect-process-import-button').on('click', function (e) {
         e.preventDefault();
@@ -472,13 +517,13 @@ jQuery(document).ready(function ($) {
     });
 
 
-    
+
 
     $('#meliconnect-importer-cancel-process').on('click', function (e) {
         e.preventDefault();
-    
+
         var processId = $(this).data('process-id');
-    
+
         MeliconSwal.fire({
             icon: 'warning',
             title: meliconnect_translations.alert_title_cancel_custom_import,
@@ -514,7 +559,7 @@ jQuery(document).ready(function ($) {
             }
         });
     });
-    
+
 
     function updateProgress() {
         var processId = $('#meliconnect-process-id-hidden').val();
@@ -574,16 +619,16 @@ jQuery(document).ready(function ($) {
     setInterval(updateProgress, 5000);
 
 
-    
-    
+
+
 
     $('.meliconnect-delete-product-vinculation').on('click', function (e) {
         e.preventDefault();
-    
+
         var productType = $(this).data('product-type');
         var wooProductId = $(this).data('woo-product-id');
         var meliListingId = $(this).data('meli-listing-id');
-    
+
         MeliconSwal.fire({
             icon: 'warning',
             title: meliconnect_translations.alert_title_desvinculate_product,
@@ -620,14 +665,14 @@ jQuery(document).ready(function ($) {
             }
         });
     });
-    
+
 
     $('#meliconnect-apply-match-button').on('click', function (e) {
         e.preventDefault();
-    
+
         var woo_product_id = $('#meliconnect-match-select-products-select').val();
         var user_listing_id = $("#meliconnect-match-modal_user-listing-id").val();
-    
+
         if (!woo_product_id || !user_listing_id) {
             MeliconSwal.fire({
                 icon: 'error',
@@ -636,7 +681,7 @@ jQuery(document).ready(function ($) {
             });
             return;
         }
-    
+
         $.ajax({
             url: meliconnect_translations.admin_ajax_url,
             type: 'POST',
@@ -658,7 +703,7 @@ jQuery(document).ready(function ($) {
             }
         });
     });
-    
+
 
 
     $('.meliconnect-find-product-to-match').on('click', function (e) {

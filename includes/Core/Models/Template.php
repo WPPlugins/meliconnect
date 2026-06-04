@@ -372,6 +372,22 @@ class Template
 
         $template_table_name = self::$table_name;
 
+        if (!empty($data['id'])) {
+
+            $id = $data['id'];
+            unset($data['id']);
+
+            $wpdb->update(
+                $template_table_name,
+                $data,
+                ['id' => $id]
+            );
+
+            if (!$wpdb->last_error) {
+                return $id;
+            }
+        }
+
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $existing_template = $wpdb->get_row(
             $wpdb->prepare(

@@ -76,17 +76,18 @@ class Initialize
 
     public function showAdminNotices()
     {
-        // update_option('meliconnect_pending_connection_notifications', 'It works!');
-        $pending_connections = get_option('meliconnect_pending_connection_notifications', array());
+        $pending_connections = get_option(
+            'meliconnect_pending_connection_notifications',
+            ''
+        );
 
         if (! empty($pending_connections)) {
 
             echo '<div class="meliconnect-notification meliconnect-is-link">
-                    <button class="delete"></button>
-                    ' . esc_html($pending_connections) . '
-                </div>';
+                <button class="delete"></button>
+                ' . wp_kses_post($pending_connections) . '
+            </div>';
 
-            // Limpiar las notificaciones después de mostrarlas
             delete_option('meliconnect_pending_connection_notifications');
         }
     }
@@ -160,7 +161,7 @@ class Initialize
 
             'meliconnect_import_dedupe_variations'       => false,
             'meliconnect_import_dedupe_strategy'         => 'lowest_price',
-            'meliconnect_import_variable_update_strategy'=> 'recreate',
+            'meliconnect_import_variable_update_strategy' => 'recreate',
 
             /* =========================
             * NEW SYNC SYSTEM
@@ -370,7 +371,6 @@ class Initialize
             wp_enqueue_style(self::$css_pre . 'bulma-switch-css', MELICONNECT_PLUGIN_URL . 'assets/css/bulma/bulma-switch.min.css', array(), '1.0.1');
             wp_enqueue_style(self::$css_pre . 'select2', MELICONNECT_PLUGIN_URL . 'assets/css/select2/select2.min.css', array(), '4.1.0');
             wp_enqueue_style(self::$css_pre . 'swal-css', MELICONNECT_PLUGIN_URL . 'assets/css/sweetalert/sweetalert2.min.css', array(), '11.4.8', false);
-
         }
     }
 

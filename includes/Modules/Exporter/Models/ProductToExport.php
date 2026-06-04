@@ -2,46 +2,51 @@
 
 namespace Meliconnect\Meliconnect\Modules\Exporter\Models;
 
-if ( ! defined( 'ABSPATH' ) ) {
-	exit; // Exit if accessed directly
+if (! defined('ABSPATH')) {
+    exit; // Exit if accessed directly
 }
 
 use Error;
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
 
-class ProductToExport {
+class ProductToExport
+{
 
-	private static $table_name;
+    private static $table_name;
 
-	public static function init() {
-		global $wpdb;
+    public static function init()
+    {
+        global $wpdb;
 
-		self::$table_name = $wpdb->prefix . 'meliconnect_products_to_export';
-	}
+        self::$table_name = $wpdb->prefix . 'meliconnect_products_to_export';
+    }
 
-    public static function truncate_table() {
+    public static function truncate_table()
+    {
         global $wpdb;
         self::init();
 
-		$table_name = self::$table_name;
+        $table_name = self::$table_name;
 
         $wpdb->query("TRUNCATE TABLE {$table_name}");
     }
 
 
 
-	public static function count_products_to_export() {
-		global $wpdb;
+    public static function count_products_to_export()
+    {
+        global $wpdb;
 
-		self::init();
+        self::init();
 
-		$table_name = self::$table_name;
+        $table_name = self::$table_name;
 
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return $wpdb->get_var( "SELECT COUNT(*) FROM $table_name" );
-	}
+        return $wpdb->get_var("SELECT COUNT(*) FROM $table_name");
+    }
 
-    public static function update_vinculated_listing_id( $woo_product_id, $listing_id ) {
+    public static function update_vinculated_listing_id($woo_product_id, $listing_id)
+    {
         global $wpdb;
 
         self::init();
@@ -62,7 +67,8 @@ class ProductToExport {
         );
     }
 
-    public static function mark_as_finished_with_listing_data( $woo_product_id, $listing_id, $permalink, $seller_id ) {
+    public static function mark_as_finished_with_listing_data($woo_product_id, $listing_id, $permalink, $seller_id)
+    {
 
         global $wpdb;
 
@@ -77,15 +83,15 @@ class ProductToExport {
         );
 
         // SOLO actualiza si hay datos válidos
-        if ( ! empty($listing_id) ) {
+        if (! empty($listing_id)) {
             $data['vinculated_listing_id'] = $listing_id;
         }
 
-        if ( ! empty($permalink) ) {
+        if (! empty($permalink)) {
             $data['meli_permalink'] = $permalink;
         }
 
-        if ( ! empty($seller_id) ) {
+        if (! empty($seller_id)) {
             $data['meli_seller_id'] = (int) $seller_id;
         }
 
@@ -98,7 +104,8 @@ class ProductToExport {
         );
     }
 
-	public static function fill_products_table($products) {
+    public static function fill_products_table($products)
+    {
 
         if (empty($products)) return;
 
@@ -170,109 +177,165 @@ class ProductToExport {
 
 
 
-	public static function get_products_to_export( $products_ids ) {
-		global $wpdb;
-		self::init();
+    public static function get_products_to_export($products_ids)
+    {
+        global $wpdb;
+        self::init();
 
-		$table_name = self::$table_name;
+        $table_name = self::$table_name;
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		if ( ! empty( $products_ids ) && is_array( $products_ids ) ) {
-			$placeholders = implode( ',', array_fill( 0, count( $products_ids ), '%s' ) );
+        if (! empty($products_ids) && is_array($products_ids)) {
+            $placeholders = implode(',', array_fill(0, count($products_ids), '%s'));
 
-			return $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT * FROM {$table_name} WHERE woo_product_id IN ($placeholders)",
-					...$products_ids
-				)
-			);
+            return $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT * FROM {$table_name} WHERE woo_product_id IN ($placeholders)",
+                    ...$products_ids
+                )
+            );
+        }
 
-		}
-
-		$result = $wpdb->get_results( "SELECT * FROM {$table_name}" );
+        $result = $wpdb->get_results("SELECT * FROM {$table_name}");
         // phpcs:enable
 
-		return $result;
-	}
+        return $result;
+    }
 
 
 
-	public static function update_product_to_export_status( $woo_products_ids, $export_status, $export_error = null ) {
-		global $wpdb;
-		self::init();
+    public static function update_product_to_export_status($woo_products_ids, $export_status, $export_error = null)
+    {
+        if (
+            $export_status !== 'failed' &&
+            $woo_products_ids !== 'all'
+        ) {
 
-		$table_name = self::$table_name;
+            $ids = is_array($woo_products_ids)
+                ? $woo_products_ids
+                : array($woo_products_ids);
 
-		if ( empty( $export_status ) ) {
-			return false;
-		}
+            $product_id = $ids[0] ?? null;
 
-		$fields_to_update = 'export_status = %s';
-		$params           = array( $export_status );
+            if ($product_id) {
 
-		if ( $export_error !== null ) {
-			$serialized_errors = maybe_serialize( $export_error );
-			$fields_to_update .= ', export_error = %s';
-			$params[]          = $serialized_errors;
-		}
+                $split_enabled = Helper::getOption('export_invalid_variations_mode', 'fail');
 
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-		if ( $woo_products_ids === 'all' ) {
-			return $wpdb->query(
-				$wpdb->prepare(
-					"UPDATE {$table_name} SET {$fields_to_update}",
-					$params
-				)
-			);
-		} else {
-			if ( ! is_array( $woo_products_ids ) ) {
-				$woo_products_ids = array( $woo_products_ids );
-			}
+                if ($split_enabled === 'split') {
 
-			$placeholders = implode( ',', array_fill( 0, count( $woo_products_ids ), '%d' ) );
+                    $product = wc_get_product($product_id);
 
-			return $wpdb->query(
-				$wpdb->prepare(
-					"UPDATE {$table_name} SET {$fields_to_update} WHERE woo_product_id IN ($placeholders)",
-					...array_merge( $params, $woo_products_ids )
-				)
-			);
-		}
-	// phpcs:enable
-	}
+                    if ($product && $product->is_type('variable')) {
 
-	public static function unlink_woo_product( $woo_product_id ) {
-		if ( empty( $woo_product_id ) ) {
-			return false;
-		}
+                        $has_failed_variations = self::has_failed_variations($product_id);
 
-		global $wpdb;
+                        if ($has_failed_variations) {
+                            $export_status = 'failed';
+                        }
+                    }
+                }
+            }
+        }
 
-		self::init();
+        global $wpdb;
+        self::init();
 
-		$table_name = self::$table_name; // Asegúrate de que esta propiedad tenga un valor válido
+        $table_name = self::$table_name;
 
-		// Ejecutamos la consulta
+        if (empty($export_status)) {
+            return false;
+        }
+
+        $fields_to_update = 'export_status = %s';
+        $params = array($export_status);
+
+        if ($export_error !== null) {
+            $fields_to_update .= ', export_error = %s';
+            $params[] = maybe_serialize($export_error);
+        }
+
+        if ($woo_products_ids === 'all') {
+
+            return $wpdb->query(
+                $wpdb->prepare(
+                    "UPDATE {$table_name} SET {$fields_to_update}",
+                    $params
+                )
+            );
+        }
+
+        $ids = is_array($woo_products_ids)
+            ? $woo_products_ids
+            : array($woo_products_ids);
+
+        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+
+        return $wpdb->query(
+            $wpdb->prepare(
+                "UPDATE {$table_name} SET {$fields_to_update} WHERE woo_product_id IN ($placeholders)",
+                ...array_merge($params, $ids)
+            )
+        );
+    }
+
+    private static function has_failed_variations($product_id): bool
+    {
+        $product = wc_get_product($product_id);
+
+        if (!$product) {
+            return false;
+        }
+
+        foreach ($product->get_children() as $variation_id) {
+
+            $errors = get_post_meta(
+                $variation_id,
+                'meliconnect_export_meli_errors',
+                true
+            );
+            
+
+            if (!empty($errors)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static function unlink_woo_product($woo_product_id)
+    {
+        if (empty($woo_product_id)) {
+            return false;
+        }
+
+        global $wpdb;
+
+        self::init();
+
+        $table_name = self::$table_name; // Asegúrate de que esta propiedad tenga un valor válido
+
+        // Ejecutamos la consulta
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$result = $wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$table_name} SET vinculated_listing_id = 0 WHERE woo_product_id = %d",
-				$woo_product_id
-			)
-		);
+        $result = $wpdb->query(
+            $wpdb->prepare(
+                "UPDATE {$table_name} SET vinculated_listing_id = 0 WHERE woo_product_id = %d",
+                $woo_product_id
+            )
+        );
         // phpcs:enable
 
-		// Verificamos si hubo algún error
-		if ( $result === false ) {
+        // Verificamos si hubo algún error
+        if ($result === false) {
 
-			Helper::logData( 'Error unlinking product from user listing: ' . $wpdb->last_error );
+            Helper::logData('Error unlinking product from user listing: ' . $wpdb->last_error);
 
-			/*
+            /*
 			$last_query = $wpdb->last_query;
 			Helper::logData('Última consulta SQL ejecutada: ' . $last_query); */
-			return false;
-		}
+            return false;
+        }
 
-		// Si no hubo error, devolvemos el número de filas afectadas
-		return $result;
-	}
+        // Si no hubo error, devolvemos el número de filas afectadas
+        return $result;
+    }
 }
