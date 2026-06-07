@@ -153,7 +153,7 @@ class UserConnection
         // Insertar cada usuario recibido en la tabla `wp_meliconnect_user_connection`
         foreach ($users_in_domain as $user) {
 
-            if (is_null($user['access_token']) && is_null($user['user_id'])) {
+            if (empty($user['access_token']) || empty($user['user_id'])) {
                 // Guardar un mensaje de notificación en caso de estar pendiente
                 ++$pending_count;
                 continue; // Saltar la inserción en la base de datos para este caso
@@ -192,6 +192,8 @@ class UserConnection
                 'active_connections'   => isset($user['active_connections']) ? (int) $user['active_connections'] : 0,
                 'pending_connections'  => isset($user['pending_connections']) ? (int) $user['pending_connections'] : 0,
                 'connected_listing_ids' => !empty($user['connected_listing_ids']) ? maybe_serialize($user['connected_listing_ids']) : null,
+                'needs_relogin'    => !empty($user['needs_relogin']) ? 1 : 0,
+                'last_token_error' => $user['last_token_error'] ?? null,
                 'created_at'       => current_time('mysql'),
                 'updated_at'       => current_time('mysql'),
             );
@@ -200,7 +202,7 @@ class UserConnection
 
             $wpdb->insert(
                 $table_name,
-                array_map('strval', $insert_data),
+                $insert_data,
                 array(
                     '%s', // access_token
                     '%s', // app_id
@@ -218,6 +220,8 @@ class UserConnection
                     '%d', // active_connections
                     '%d', // pending_connections
                     '%s', // connected_listing_ids
+                    '%d', // needs_relogin
+                    '%s', // last_token_error
                     '%s', // created_at
                     '%s', // updated_at
                 )
@@ -230,14 +234,41 @@ class UserConnection
             } else {
                 Helper::logData('User connection created successfully.', 'users_in_domain');
             }
+
+            if (!empty($user['needs_relogin']) && !empty($user['last_token_error'])) {
+
+                $error_map = get_option('meliconnect_token_errors', []);
+
+                $key = $user['user_id'] ?? $user['nickname'];
+
+                if (!empty($user['needs_relogin']) && !empty($user['last_token_error'])) {
+
+                    $error_map[$key] = [
+                        'nickname'   => $user['nickname'] ?? 'unknown',
+                        'country'    => $user['country'] ?? '',
+                        'message'    => $user['last_token_error'],
+                        'updated_at' => current_time('mysql'),
+                    ];
+                } else {
+
+                    // si ya se recuperó, limpiar el error
+                    unset($error_map[$key]);
+                }
+            }
+        }
+
+        if (!empty($error_map)) {
+            update_option('meliconnect_token_errors', $error_map);
+        } else {
+            delete_option('meliconnect_token_errors');
         }
 
         if ($pending_count > 0) {
 
-            $hub_url = 'https://meliconnect.com/';
+            $hub_url = 'https://meliconnect.com/domains/';
 
             $message = sprintf(
-                'You have %d connections pending vinculation to MercadoLibre in Hub. <a href="%s">View pending connections</a>.',
+                'You have %d pending connection(s) to be linked with MercadoLibre in Hub. <a href="%s" target="_blank">View pending connections</a>.',
                 $pending_count,
                 esc_url($hub_url)
             );
@@ -246,9 +277,17 @@ class UserConnection
                 'meliconnect_pending_connection_notifications',
                 $message
             );
+            delete_option(
+                'meliconnect_dismiss_pending_connections'
+            );
         } else {
             delete_option('meliconnect_pending_connection_notifications');
+            delete_option(
+                'meliconnect_dismiss_pending_connections'
+            );
         }
+
+
 
         // Responder con el estado de la acción
         return true;

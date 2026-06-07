@@ -27,99 +27,44 @@ class UserListingToImport
     public static function apply_item_manual_match($meli_item_id, $woo_product_id) {}
 
 
-    /* public static function dedupeListings(array $listings): array
+    public static function getValidatedManualListingIds(): array
     {
-        $import_settings = Helper::getMeliconnectOptions('import');
+        $listing_ids = self::getManualListingIds();
 
-        $dedupe_enabled = (
-            $import_settings['meliconnect_import_dedupe_variations'] ?? 'false'
-        ) === 'true';
+        return self::validateListingIds(
+            $listing_ids
+        );
+    }
 
-        if (!$dedupe_enabled) {
-            return $listings;
-        }
-
-        $strategy = $import_settings['meliconnect_import_dedupe_strategy']
-            ?? 'lowest_price';
-
-        $families = [];
-
-        // Agrupar por family_id
-        foreach ($listings as $listing_id => $listing) {
-
-            $family_id = $listing['family_id'] ?? null;
-
-            // Si no tiene family_id lo dejamos pasar
-            if (empty($family_id)) {
-                $families['no_family'][$listing_id] = $listing;
-                continue;
-            }
-
-            $families[$family_id][$listing_id] = $listing;
-        }
-
-        $result = [];
-
-        foreach ($families as $family_id => $family_listings) {
-
-            $grouped_by_title = [];
-
-            // Agrupar por título normalizado
-            foreach ($family_listings as $listing_id => $listing) {
-
-                $title = self::normalizeTitle(
-                    $listing['title'] ?? ''
-                );
-
-                $grouped_by_title[$title][$listing_id] = $listing;
-            }
-
-            // Elegir ganador por cada grupo de títulos
-            foreach ($grouped_by_title as $title => $duplicates) {
-
-                if (count($duplicates) === 1) {
-
-                    $selected = reset($duplicates);
-                } else {
-
-                    $selected = self::selectPreferredListing(
-                        $duplicates,
-                        $strategy
-                    );
-                }
-
-                $result[$selected['id']] = $selected;
-
-                $discarded = array_diff(
-                    array_keys($duplicates),
-                    [$selected['id']]
-                );
-
-                Helper::logData(
-                    [
-                        'family_id' => $family_id,
-                        'title' => $title,
-                        'duplicates_found' => count($duplicates),
-                        'selected' => $selected['id'],
-                        'discarded' => implode(',', $discarded),
-                    ],
-                    'import-actions'
-                );
-            }
-        }
-
-
-
-        Helper::logData(
-            [
-                'before_dedupe' => count($listings),
-                'after_dedupe'  => count($result),
-            ],
-            'import-actions'
+    public static function getManualListingIds(): array
+    {
+        $listing_ids = array_map(
+            'sanitize_text_field',
+            $_POST['listing_ids'] ?? []
         );
 
-        return $result;
-    } */
+        $listing_ids = array_unique(
+            array_filter($listing_ids)
+        );
+
+        return array_values($listing_ids);
+    }
+
+    public static function validateListingIds(array $listing_ids): array
+    {
+        return array_values(
+            array_filter(
+                $listing_ids,
+                static function ($id) {
+
+                    return preg_match(
+                        '/^ML[A-Z]{1,3}[0-9]{5,}$/',
+                        strtoupper($id)
+                    );
+                }
+            )
+        );
+    }
 
 
     public static function enrichListings(

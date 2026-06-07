@@ -54,7 +54,6 @@ class Initialize
         new AjaxManager();
         new ApiManager();
 
-        add_action('admin_notices', array($this, 'showAdminNotices'));
         add_action('init', array($this, 'initApp'), 10);
         // add_action('init', [$this, 'testCode'], 10);
 
@@ -74,23 +73,6 @@ class Initialize
         (new SyncObserver())->init();
     }
 
-    public function showAdminNotices()
-    {
-        $pending_connections = get_option(
-            'meliconnect_pending_connection_notifications',
-            ''
-        );
-
-        if (! empty($pending_connections)) {
-
-            echo '<div class="meliconnect-notification meliconnect-is-link">
-                <button class="delete"></button>
-                ' . wp_kses_post($pending_connections) . '
-            </div>';
-
-            delete_option('meliconnect_pending_connection_notifications');
-        }
-    }
 
     public static function activate()
     {
@@ -342,24 +324,24 @@ class Initialize
         // Solo páginas del plugin
         if ($this->is_plugin_page()) {
             wp_enqueue_style(self::$css_pre . 'bulma-divider-css', MELICONNECT_PLUGIN_URL . 'assets/css/bulma/bulma-divider.min.css', array(), '1.0.1');
-            wp_enqueue_style(self::$css_pre . 'plugin-pages', MELICONNECT_PLUGIN_URL . 'assets/css/plugin-pages.css', array(), '2.0.0');
-            wp_enqueue_style(self::$css_pre . 'meliconnect-custom', MELICONNECT_PLUGIN_URL . 'assets/css/meliconnect-custom.css', array(), '2.0.0');
+            wp_enqueue_style(self::$css_pre . 'plugin-pages', MELICONNECT_PLUGIN_URL . 'assets/css/plugin-pages.css', array(), MELICONNECT_VERSION);
+            wp_enqueue_style(self::$css_pre . 'meliconnect-custom', MELICONNECT_PLUGIN_URL . 'assets/css/meliconnect-custom.css', array(), MELICONNECT_VERSION);
 
             /* Connection page */
-            wp_enqueue_style('meliconnect-connection', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-connection.css', array(), '1.0.0');
+            wp_enqueue_style('meliconnect-connection', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-connection.css', array(), MELICONNECT_VERSION);
 
             /* Setting page */
-            wp_enqueue_style('meliconnect-setting', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-setting.css', array(), '1.0.0');
+            wp_enqueue_style('meliconnect-setting', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-setting.css', array(), MELICONNECT_VERSION);
 
             /* Connection page */
-            wp_enqueue_style('meliconnect-sync', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-sync.css', array(), '1.0.0');
+            wp_enqueue_style('meliconnect-sync', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-sync.css', array(), MELICONNECT_VERSION);
         }
 
         // Si estás en páginas de WordPress que usa tu plugin
         if ($this->is_wordpress_page_used_by_plugin()) {
             wp_enqueue_style(self::$css_pre . 'meliconnect-custom-no-dark', MELICONNECT_PLUGIN_URL . 'assets/css/meliconnect-no-dark.css', array(), '1.0.0');
 
-            wp_enqueue_style(self::$css_pre . 'wordpress-pages', MELICONNECT_PLUGIN_URL . 'assets/css/wordpress-pages.css', array(), '1.0.0');
+            wp_enqueue_style(self::$css_pre . 'wordpress-pages', MELICONNECT_PLUGIN_URL . 'assets/css/wordpress-pages.css', array(), MELICONNECT_VERSION);
         }
 
         // En común para plugin + páginas WP relacionadas
@@ -439,7 +421,7 @@ class Initialize
             self::$js_pre . 'general-script',
             MELICONNECT_PLUGIN_URL . 'assets/js/meliconnect-general.js',
             array('jquery'),
-            '1.0.0',
+            MELICONNECT_VERSION,
             true
         );
 
@@ -463,7 +445,7 @@ class Initialize
 
             // Verifica que el tipo de post sea 'product'
             if (get_post_type($post_id) === 'product') {
-                wp_enqueue_script('meliconnect-product-edit-js', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-product-edit.js', array('jquery'), '1.0.0', true);
+                wp_enqueue_script('meliconnect-product-edit-js', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-product-edit.js', array('jquery'), '1.2.0', true);
             }
         }
     }

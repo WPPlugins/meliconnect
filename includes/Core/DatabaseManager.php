@@ -157,8 +157,6 @@ class DatabaseManager
 
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         dbDelta($sql);
-
-
     }
 
     public function create_or_update_settings_snapshots()
@@ -263,6 +261,8 @@ class DatabaseManager
             `active_connections` int(11) NOT NULL DEFAULT 0,
             `pending_connections` int(11) NOT NULL DEFAULT 0,
             `connected_listing_ids` LONGTEXT DEFAULT NULL,
+            `needs_relogin` tinyint(1) NOT NULL DEFAULT 0,
+            `last_token_error` TEXT DEFAULT NULL,
             `created_at` timestamp NULL DEFAULT current_timestamp(),
 			`updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
             PRIMARY KEY  (id),
@@ -501,6 +501,8 @@ class DatabaseManager
                     'active_connections'    => 'int(11) NOT NULL DEFAULT 0',
                     'pending_connections'   => 'int(11) NOT NULL DEFAULT 0',
                     'connected_listing_ids' => 'LONGTEXT DEFAULT NULL',
+                    'needs_relogin'         => 'tinyint(1) NOT NULL DEFAULT 0',
+                    'last_token_error'      => 'TEXT DEFAULT NULL',
                 ),
             ),
 

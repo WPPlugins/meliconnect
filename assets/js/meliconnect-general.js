@@ -80,7 +80,18 @@ jQuery(document).ready(function () {
     jQuery('.meliconnect-delete').on('click', function () {
         jQuery(this).closest('.meliconnect-notification').fadeOut();
     });
+
+    jQuery(document).on('click', '.meliconnect-delete-pending', function () {
+
+        jQuery('#meliconnect-pending-notice').slideUp();
+
+        jQuery.post(ajaxurl, {
+            action: 'meliconnect_dismiss_pending_notice'
+        });
+    });
 });
+
+
 
 function toggleSidebar() {
 

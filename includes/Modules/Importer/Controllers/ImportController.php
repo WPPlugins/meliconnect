@@ -379,7 +379,8 @@ class ImportController implements ControllerInterface
     public static function handleGetMeliUserListings()
     {
         // Verifica el nonce
-        $nonce = filter_input(INPUT_POST, 'nonce', FILTER_SANITIZE_STRING);
+        $nonce = isset($_POST['nonce']) ? sanitize_text_field(wp_unslash($_POST['nonce'])) : null;
+
         if (! $nonce || ! wp_verify_nonce($nonce, 'get_meli_user_listings_nonce')) {
             wp_send_json_error(esc_html__('Invalid nonce', 'meliconnect'));
             return;
@@ -394,7 +395,7 @@ class ImportController implements ControllerInterface
         // Sanitiza y valida user_id
         $user_id = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT);
         if (! $user_id || $user_id <= 0) {
-            wp_send_json_error(esc_html__('Invalid user ID', 'meliconnect'));
+            wp_send_json_error(esc_html__('Invalid user ID. Please select one.', 'meliconnect'));
             return;
         }
 
@@ -407,18 +408,42 @@ class ImportController implements ControllerInterface
         $only_active_listings = ! empty($_POST['only_active_listings']);
 
 
+        $manual_listing_ids = UserListingToImport::getValidatedManualListingIds();
 
-        $meli_user_listings_ids = self::getMeliUserLisntingIds($meli_user, $only_active_listings);
+        if (! empty($raw_listing_ids) && empty($manual_listing_ids)) {
+            Helper::logData('No valid Mercado Libre listing IDs were found in list : ' . wp_json_encode($raw_listing_ids), 'import-actions');
+            wp_send_json_error(
+                esc_html__(
+                    'No valid Mercado Libre listing IDs were found.',
+                    'meliconnect'
+                )
+            );
 
-        if ($meli_user_listings_ids === false) {
-            wp_send_json_error(esc_html__('There was an error getting the user listings. Check connections page.', 'meliconnect'));
             return;
         }
 
-        $listing_ids = self::getMeliUserLisntingIds(
-            $meli_user,
-            $only_active_listings
-        );
+        if (! empty($manual_listing_ids)) {
+            $listing_ids = $manual_listing_ids;
+            $source = 'manual';
+        } else {
+            $listing_ids = self::getMeliUserLisntingIds($meli_user, $only_active_listings);
+            $source = 'seller';
+        }
+
+        //Helper::logData('Listings to import: ' . wp_json_encode($listing_ids), 'import-actions');
+        Helper::logData('Source: ' . $source, 'import-actions');
+
+        if ($listing_ids === false) {
+            Helper::logData('Error getting user listings', 'import-actions');
+            wp_send_json_error(
+                esc_html__(
+                    'There was an error getting the user listings. Check connections page.',
+                    'meliconnect'
+                )
+            );
+
+            return;
+        }
 
         $listings = self::multiGetListingsData(
             $meli_user,
@@ -453,6 +478,15 @@ class ImportController implements ControllerInterface
             $meli_user,
             $listings
         );
+
+        wp_send_json_success([
+            'source' => $source,
+            'count' => count($listings),
+            'message' => sprintf(
+                __('%d listings loaded successfully', 'meliconnect'),
+                count($listings)
+            )
+        ]);
     }
 
     public static function handleResetMeliUserListings()

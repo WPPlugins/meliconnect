@@ -196,49 +196,103 @@ jQuery(document).ready(function ($) {
         });
     });
 
-    $('#meliconnect-get-meli-user-listings').submit(function (e) {
-        e.preventDefault();
-        var formData = new FormData(this);
 
-        formData.append("action", "meliconnect_get_meli_user_listings");
-        formData.append("nonce", meliconnect_translations.get_listings_nonce);
+
+    $(document).on('click', '#meliconnect-get-all-listings', function (e) {
+        e.preventDefault();
+        $(this).closest('.meliconnect-dropdown').removeClass('meliconnect-is-active');
+        getMeliUserListings(0);
+    });
+
+    $(document).on('click', '#meliconnect-get-active-listings', function (e) {
+        e.preventDefault();
+        $(this).closest('.meliconnect-dropdown').removeClass('meliconnect-is-active');
+        getMeliUserListings(1);
+    });
+
+
+    function getMeliUserListings(onlyActive = 0, listingIds = []) {
+
+        var form = $('#meliconnect-get-meli-user-listings')[0];
+        var formData = new FormData(form);
+
+        const $button = $('#meliconnect-listings-dropdown-button');
+
+        formData.append('action', 'meliconnect_get_meli_user_listings');
+        formData.append('nonce', meliconnect_translations.get_listings_nonce);
+        formData.append('only_active_listings', onlyActive);
+
+        if (listingIds.length) {
+            listingIds.forEach(id => {
+                formData.append('listing_ids[]', id);
+            });
+        }
 
         $.ajax({
-            type: "POST",
+            type: 'POST',
             url: meliconnect_translations.admin_ajax_url,
             data: formData,
             contentType: false,
             processData: false,
+
             beforeSend: function () {
-                $('#meliconnect-get-meli-user-listings-button').addClass('meliconnect-is-loading');
+                $button.addClass('meliconnect-is-loading').prop('disabled', true);
             },
+
             success: function (response) {
-                // Mostrar mensaje de éxito con SweetAlert
+
+                if (!response.success) {
+
+                    const errorMessage =
+                        response?.data?.message ||
+                        response?.data ||
+                        meliconnect_translations.default_error_message;
+
+                    MeliconSwal.fire({
+                        icon: 'error',
+                        title: meliconnect_translations.error,
+                        text: errorMessage
+                    });
+
+                    return;
+                }
+
                 MeliconSwal.fire({
                     icon: 'success',
                     title: meliconnect_translations.success_message,
-                    text: meliconnect_translations.all_items_imported,
-                    timer: 2000, // Duración en milisegundos
-                    showConfirmButton: false // Ocultar botón de confirmación
+                    text: response?.data?.message ||
+                        meliconnect_translations.all_items_imported,
+                    timer: 2000,
+                    showConfirmButton: false
                 }).then(() => {
-                    location.reload(); // Recargar la página tras el cierre de la alerta
+                    location.reload();
                 });
 
-                $('#meliconnect-get-meli-user-listings-button').removeClass('meliconnect-is-loading');
             },
+
             error: function (xhr, status, error) {
-                // Manejar error con SweetAlert
+
+                let errorMessage =
+                    xhr?.responseJSON?.data?.message ||
+                    xhr?.responseJSON?.data ||
+                    error ||
+                    meliconnect_translations.default_error_message;
+
                 MeliconSwal.fire({
                     icon: 'error',
                     title: meliconnect_translations.error,
-                    text: error || meliconnect_translations.default_error_message
+                    text: errorMessage
                 });
 
-                $('#meliconnect-get-meli-user-listings-button').removeClass('meliconnect-is-loading');
+            },
+
+            complete: function () {
+
+                $button.removeClass('meliconnect-is-loading').prop('disabled', false);
+
             }
         });
-
-    });
+    }
 
     /* START functions to select items table */
     const storageKey = 'selected-listing-ids'; // Clave para localStorage
@@ -394,6 +448,113 @@ jQuery(document).ready(function ($) {
                 });
             }
         });
+    });
+
+    $(document).on('click', '#meliconnect-listings-dropdown .meliconnect-dropdown-trigger', function (e) {
+
+        e.preventDefault();
+
+        $('#meliconnect-listings-dropdown').toggleClass('meliconnect-is-active');
+
+    });
+
+    $(document).on('click', function (e) {
+
+        if (!$(e.target).closest('#meliconnect-listings-dropdown').length) {
+            $('#meliconnect-listings-dropdown').removeClass('meliconnect-is-active');
+        }
+
+    });
+
+    $(document).on('click', '.btn-import-listings', function () {
+
+        MeliconSwal.fire({
+            title: 'Importar publicaciones por ID',
+            width: '700px',
+            html: `
+            <div class="meliconnect-text-start">
+
+                <label class="meliconnect-form-label">
+                    IDs de publicaciones Mercado Libre
+                </label>
+
+                <textarea
+                    id="ml_listing_ids"
+                    class="meliconnect-textarea meliconnect-mb-2"
+                    rows="8"
+                    placeholder="MLA123456789
+MLA987654321
+MLA111111111"
+                    style="font-family: monospace;"
+                ></textarea>
+
+                <div class="meliconnect-mt-2 meliconnect-text-muted">
+                    Separar por comas, espacios o saltos de línea.
+                </div>
+
+                <div class="meliconnect-mt-2">
+                    <strong>IDs únicos detectados:</strong>
+                    <span id="listing_count">0</span>
+                </div>
+
+            </div>
+        `,
+            showCancelButton: true,
+            confirmButtonText: 'Get selected listings',
+            cancelButtonText: 'Cancel',
+
+            didOpen: () => {
+
+                const textarea = document.getElementById('ml_listing_ids');
+                const counter = document.getElementById('listing_count');
+
+                const updateCount = () => {
+
+                    const ids = [...new Set(
+                        textarea.value
+                            .split(/[\s,\n,]+/)
+                            .map(id => id.trim().toUpperCase())
+                            .filter(Boolean)
+                    )];
+
+                    counter.textContent = ids.length;
+                };
+
+                textarea.addEventListener('input', updateCount);
+
+                textarea.focus();
+            },
+
+            preConfirm: () => {
+
+                const listingIds = [...new Set(
+                    document.getElementById('ml_listing_ids')
+                        .value
+                        .split(/[\s,\n,]+/)
+                        .map(id => id.trim().toUpperCase())
+                        .filter(Boolean)
+                )];
+
+                if (!listingIds.length) {
+                    MeliconSwal.showValidationMessage(
+                        'Debe ingresar al menos un ID.'
+                    );
+                    return false;
+                }
+
+                return listingIds;
+            }
+
+        }).then((result) => {
+
+            if (!result.isConfirmed) {
+                return;
+            }
+
+            getMeliUserListings(0, result.value);
+
+        });
+
     });
 
 

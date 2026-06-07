@@ -225,21 +225,66 @@ $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTab
 										?>
 									</div>
 
-                                    <div class="meliconnect-field mb-3">
+                                    <!-- <div class="meliconnect-field mb-3">
                                         <?php SettingController::print_setting_checkbox('only_active_listings', esc_html__('Get only active listings', 'meliconnect'), '0', '1'); ?>
 
-                                    </div>
+                                    </div> -->
 
 									<div class="meliconnect-control">
 										<div class="meliconnect-buttons">
-											<button id="meliconnect-get-meli-user-listings-button" type="submit" class="meliconnect-button meliconnect-is-primary "><?php esc_html_e( 'Get Listings', 'meliconnect' ); ?></button>
-											<?php
-											if ( $data['meli_user_listings_to_import_count'] > 0 ) {
-												?>
-												<button id="meliconnect-reset-meli-user-listings-button" class="meliconnect-button meliconnect-is-warning "><?php esc_html_e( 'Clean Listings', 'meliconnect' ); ?></button>
-												<?php
-											}
-											?>
+											<div class="meliconnect-dropdown" id="meliconnect-listings-dropdown">
+
+                                                <div class="meliconnect-dropdown-trigger">
+                                                    <button
+                                                        id="meliconnect-listings-dropdown-button"
+                                                        class="meliconnect-button meliconnect-is-primary"
+                                                        aria-haspopup="true"
+                                                        aria-controls="meliconnect-listings-dropdown-menu">
+
+                                                        <span><?php esc_html_e('Get Listings', 'meliconnect'); ?></span>
+
+                                                        <span class="meliconnect-icon meliconnect-is-small">
+                                                            <i class="fas fa-angle-down" aria-hidden="true"></i>
+                                                        </span>
+
+                                                    </button>
+                                                </div>
+
+                                                <div class="meliconnect-dropdown-menu" id="meliconnect-listings-dropdown-menu" role="menu">
+
+                                                    <div class="meliconnect-dropdown-content">
+
+                                                        <a href="#" class="meliconnect-dropdown-item"id="meliconnect-get-all-listings">
+                                                            <?php esc_html_e('All Listings', 'meliconnect'); ?>
+                                                        </a>
+
+                                                        <a href="#" class="meliconnect-dropdown-item" id="meliconnect-get-active-listings">
+                                                            <?php esc_html_e('Only Active Listings', 'meliconnect'); ?>
+                                                        </a>
+
+                                                        <a href="#"
+                                                        class="meliconnect-dropdown-item btn-import-listings">
+                                                            <?php esc_html_e('Listings by ID', 'meliconnect'); ?>
+                                                        </a>
+
+                                                        <?php if ($data['meli_user_listings_to_import_count'] > 0) : ?>
+
+                                                            <hr class="meliconnect-dropdown-divider">
+
+                                                            <a href="#"
+                                                            id="meliconnect-reset-meli-user-listings-button"
+                                                            class="meliconnect-dropdown-item meliconnect-has-text-danger">
+                                                                <?php esc_html_e('Clear Listings', 'meliconnect'); ?>
+                                                            </a>
+
+                                                        <?php endif; ?>
+
+                                                    </div>
+
+                                                </div>
+
+                                            </div>
+											
 										</div>
 									</div>
 								</form>

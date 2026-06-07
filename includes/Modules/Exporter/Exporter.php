@@ -37,11 +37,11 @@ class Exporter implements ModuleInterface {
 	}
 
 	public function registerModuleStyles( $hook ) {
-		wp_enqueue_style( 'meliconnect-exporter', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Css/meliconnect-exporter.css', array(), '1.0.0' );
+		wp_enqueue_style( 'meliconnect-exporter', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Css/meliconnect-exporter.css', array(), MELICONNECT_VERSION );
 	}
 
 	public function registerModuleScripts( $hook ) {
-		wp_register_script( 'meliconnect-exporter-js', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Js/meliconnect-exporter.js', array( 'jquery' ), '1.2.0', true );
+		wp_register_script( 'meliconnect-exporter-js', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Js/meliconnect-exporter.js', array( 'jquery' ), MELICONNECT_VERSION, true );
 
 		HelperJSTranslations::localizeScript( 'meliconnect-exporter-js' );
 		wp_enqueue_script( 'meliconnect-exporter-js' );
