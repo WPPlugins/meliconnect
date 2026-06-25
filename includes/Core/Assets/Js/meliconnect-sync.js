@@ -400,7 +400,7 @@ jQuery(function ($) {
 
         let container = $('#pagination');
         if (!container.length) {
-            $('.meliconnect-table-container').after('<div id="pagination" class="meliconnect-pagination"></div>');
+            $('#sync-table-container').after('<div id="pagination" class="meliconnect-pagination"></div>');
             container = $('#pagination');
         }
 

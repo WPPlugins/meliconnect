@@ -27,12 +27,12 @@ class SyncProcessor
             
 
             if (($this->settings['meliconnect_sync_enabled'] ?? 'false') !== 'true') {
-                Helper::logData('Sync not enabled', $this->log_channel);
+                /* Helper::logData('Sync not enabled', $this->log_channel); */
                 return;
             }
 
             if (($this->settings['meliconnect_sync_enable_cron'] ?? 'false') !== 'true') {
-                Helper::logData('Sync Cron not enabled', $this->log_channel);
+                /* Helper::logData('Sync Cron not enabled', $this->log_channel); */
                 return;
             }
 

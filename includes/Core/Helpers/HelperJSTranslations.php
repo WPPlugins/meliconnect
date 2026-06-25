@@ -105,11 +105,15 @@ class HelperJSTranslations {
 			'meliconnect_export_single_listing_nonce' => wp_create_nonce( 'meliconnect_export_single_listing_nonce' ),
 			'meliconnect_unlink_single_listing_nonce' => wp_create_nonce( 'meliconnect_unlink_single_listing_nonce' ),
 			'meliconnect_save_template_data_nonce'    => wp_create_nonce( 'meliconnect_save_template_data_nonce' ),
+            'meliconnect_clean_export_errors_nonce'   => wp_create_nonce( 'meliconnect_clean_export_errors_nonce' ),
             'meliconnect_get_export_error_nonce'      => wp_create_nonce( 'meliconnect_get_export_error_nonce' ),
             'meliconnect_get_variation_listings_nonce'       => wp_create_nonce( 'meliconnect_get_variation_listings_nonce' ),
             'meliconnect_get_variation_json_sent_nonce'      => wp_create_nonce( 'meliconnect_get_variation_json_sent_nonce' ),
             'meliconnect_get_family_children_nonce'          => wp_create_nonce( 'meliconnect_get_family_children_nonce' ),
-
+            'meliconnect_remove_template_nonce'              => wp_create_nonce( 'meliconnect_remove_template_nonce' ),
+            'meliconnect_search_category_nonce'              => wp_create_nonce( 'meliconnect_search_category_nonce' ),
+            'meliconnect_reset_seller_nonce'                 => wp_create_nonce( 'meliconnect_reset_seller_nonce' ),
+            
 			'current_category_id'                     => isset( $form_values['category_id'] ) ? $form_values['category_id'] : '',
 			'woo_product_id'                          => isset( $woo_product_id ) ? $woo_product_id : '',
 

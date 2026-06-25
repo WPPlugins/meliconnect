@@ -7,6 +7,7 @@ if (! defined('ABSPATH')) {
 }
 
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
+use Meliconnect\Meliconnect\Core\Helpers\MeliconMeli;
 
 class Template
 {
@@ -82,16 +83,52 @@ class Template
         self::$table_name = $wpdb->prefix . 'meliconnect_templates';
     }
 
+    public static function resetSellerSelection($woo_product_id)
+    {
+        $template_id = get_post_meta(
+            $woo_product_id,
+            'meliconnect_asoc_template_id',
+            true
+        );
+
+
+
+        if (empty($template_id)) {
+            return false;
+        }
+
+        Template::deleteTemplate($template_id, $woo_product_id);
+
+        Helper::clearProductMeta($woo_product_id);
+        Helper::clearVariationMeta($woo_product_id);
+
+        return true;
+    }
+
 
 
     public static function createUpdateProductTemplateFromPost($template_post_data, $woo_product_id, $woo_product_title)
     {
 
+        /* Helper::logData('createUpdateProductTemplateFromPost');
+        Helper::logData($template_post_data);
+
+        wp_die(var_export($template_post_data,true)); */
+
+
         $category_tree = $template_post_data['subcategory_tree'];
+
+        $product = wc_get_product($woo_product_id);
+
+        $template_owner_id = $woo_product_id;
+
+        if ($product && $product->is_type('variation')) {
+            $template_owner_id = $product->get_parent_id();
+        }
 
         $data = array(
             'used_by'            => 'product',
-            'used_asoc_id'       => $woo_product_id,
+            'used_asoc_id'       => $template_owner_id,
             'template_parent_id' => null,
             'seller_meli_id'     => $template_post_data['seller_meli_id'],
             'name'               => $woo_product_title,
@@ -119,80 +156,280 @@ class Template
         // template specific metas
         self::createCustomTemplateMetas($template_id, $template_post_data['meta']);
 
+        if (isset($template_post_data['category_id']) && !empty($template_post_data['category_id'])) {
+            self::generateTemplateRulesSnapshot($template_id, $template_post_data['category_id'], $template_post_data['seller_meli_id']);
+        }
+
+
         // meli listings metas
         self::createTemplateMetasFromPost($template_id, $template_post_data['meta']);
 
         self::deleteTemplatesAttributes($template_id);
 
-        self::createProductTemplateAttrsFromPostData($template_post_data, $template_id, $woo_product_id);
+        self::createProductTemplateAttrsFromPostData($template_post_data, $template_id, $template_owner_id);
+
+
+        update_post_meta($woo_product_id, 'meliconnect_asoc_template_id', $template_id);
+        update_post_meta($woo_product_id, 'meliconnect_meli_seller_id', $template_post_data['seller_meli_id']);
+        update_post_meta($woo_product_id, 'meliconnect_meli_category_id', $template_post_data['category_id']);
 
         return $template_id;
+    }
+
+    public static function generateTemplateRulesSnapshot($template_id, $meli_category_id, $seller_id)
+    {
+        if (empty($meli_category_id)) {
+            throw new \Exception('Category ID is required');
+        }
+
+        $seller_data = UserConnection::getUser($seller_id);
+
+        //Helper::logData("seller_data: " . var_export($seller_data, true));
+
+        if (! $seller_data) {
+            return false;
+        }
+
+        // Crear instancia de MeliconMeli
+        $meli = new MeliconMeli($seller_data->app_id, $seller_data->secret_key, $seller_data->access_token);
+
+        $meli_category_attrs_response = $meli->getWithHeader('categories/' . $meli_category_id . '/attributes', $seller_data->access_token);
+
+        $attributes = $meli_category_attrs_response['body'] ?? [];
+
+        //Helper::logData("Attributes: " . var_export($attributes, true));
+
+        if (empty($attributes)) {
+            return false;
+        }
+
+        $rules = [
+            'grid_filter'            => [],
+            'grid_template_required' => [],
+            'catalog_required'       => [],
+            'allow_variations'       => [],
+            'conditional_required'   => [],
+            'required'               => [],
+            'variation_attribute'    => [],
+        ];
+
+        foreach ($attributes as $attr) {
+
+            $id   = $attr->id ?? null;
+            $tags = (array) ($attr->tags ?? []);
+
+            if (!$id) {
+                continue;
+            }
+
+            if (!empty($tags['grid_filter'])) {
+                $rules['grid_filter'][] = $id;
+            }
+
+            if (!empty($tags['grid_template_required'])) {
+                $rules['grid_template_required'][] = $id;
+            }
+
+            if (!empty($tags['required'])) {
+                $rules['required'][] = $id;
+            }
+
+            if (!empty($tags['catalog_required']) || !empty($tags['required'])) {
+                $rules['catalog_required'][] = $id;
+            }
+
+            if (!empty($tags['allow_variations'])) {
+                $rules['allow_variations'][] = $id;
+            }
+
+            if (!empty($tags['variation_attribute'])) {
+                $rules['variation_attribute'][] = $id;
+            }
+
+            if (!empty($tags['conditional_required'])) {
+                $rules['conditional_required'][] = $id;
+            }
+        }
+
+        foreach ($rules as $k => $v) {
+            $rules[$k] = array_values(array_unique($v));
+        }
+
+        self::createTemplateMeta($template_id, 'template_rules_snapshot', $rules);
+
+        foreach ($rules as $key => $value) {
+            self::createTemplateMeta($template_id, 'rules_' . $key, $value);
+        }
+
+        return $rules;
     }
 
 
 
 
 
-    public static function createProductTemplateAttrsFromPostData($template_post_data, $template_id, $product_id)
+    public static function createProductTemplateAttrsFromPostData($template_post_data, $template_id, $template_owner_id)
     {
         global $wpdb;
 
         $table_name = $wpdb->prefix . 'meliconnect_template_attributes';
 
         if (empty($template_post_data['attrs'])) {
-            //Helper::logData('attrs not found in post data');
             return false;
         }
 
+
+
+        $parent_product = wc_get_product($template_owner_id);
+
         foreach ($template_post_data['attrs'] as $key => $attr) {
+
+            if (empty($attr)) {
+                //not matched attributes are empty
+                continue;
+            }
 
             $decoded_attr = json_decode($attr, true);
 
             if (json_last_error() !== JSON_ERROR_NONE) {
-                Helper::logData("JSON ERROR [$key]: " . json_last_error_msg());
-                Helper::logData("ATTR ORIGINAL [$key]: " . $attr);
-                Helper::logData("ATTR CLEAN [$key]: " . $clean_attr);
+                Helper::logData(
+                    "JSON ERROR [$key]: " . json_last_error_msg()
+                );
+
                 continue;
             }
 
+            Helper::logData(
+                '[WOO ATTRIBUTE] ' .
+                    wp_json_encode($decoded_attr['woo']),
+                'template-attrs'
+            );
+
             $woo_taxonomy_slug = $decoded_attr['woo']['name'];
 
-            $value_data = self::getMeliOrWooValue($decoded_attr, $product_id, $woo_taxonomy_slug);
+            $allow_variations = !empty($decoded_attr['meli']['tags']['allow_variations']);
 
-            $meli_value_id   = $value_data['meli_value_id'];
-            $meli_value_name = $value_data['meli_value_name'];
+            $variation_attribute = !empty($decoded_attr['meli']['tags']['variation_attribute']);
 
-            // Preparar los datos para la inserción en la tabla
-            $data_to_insert = array(
-                'template_id'             => $template_id,
-                'used_by'                 => 'product',
-                'used_asoc_id'            => $product_id,
-                'meli_variation_id'       => null, // Se puede ajustar según el caso
-                'meli_attribute_id'       => $decoded_attr['meli']['id'],
-                'meli_attribute_name'     => $decoded_attr['meli']['name'],
-                'meli_value_id'           => $meli_value_id,
-                'meli_value_name'         => $meli_value_name,
-                'meli_value_type'         => $decoded_attr['meli']['value_type'],
-                'woo_attribute_id'        => $decoded_attr['woo']['attribute_id'],
-                'allow_variations_tag'    => isset($decoded_attr['meli']['tags']['allow_variations']) ? (int) $decoded_attr['meli']['tags']['allow_variations'] : 0,
-                'variation_attribute_tag' => isset($decoded_attr['meli']['tags']['variation_attribute']) ? (int) $decoded_attr['meli']['tags']['variation_attribute'] : 0,
-                'required_tag'            => isset($decoded_attr['meli']['tags']['required']) ? (int) $decoded_attr['meli']['tags']['required'] : 0,
-                'not_apply'               => 0, // Puedes ajustar esto según tus reglas
+
+            $grid_template_required = !empty($decoded_attr['meli']['tags']['grid_template_required']);
+
+            $belongs_to_variation = $allow_variations || $variation_attribute;
+
+            Helper::logData(
+                '[ATTRIBUTE] ' .
+                    wp_json_encode([
+                        'meli_attribute' => $decoded_attr['meli']['id'],
+                        'woo_attribute'  => $decoded_attr['woo']['name'],
+                        'attribute_id'   => $decoded_attr['woo']['attribute_id'],
+                        'allow_variations' => $allow_variations,
+                        'grid_template_required_tag' => $grid_template_required,
+                        'variation_attribute' => $variation_attribute,
+                    ]),
+                'template-attrs'
             );
 
             /*
-				echo PHP_EOL . '-------------------- $data_to_insert --------------------' . PHP_EOL;
-				echo '<pre>' . wp_json_encode($data_to_insert) . '</pre>';
-				echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL;
+            |--------------------------------------------------------------------------
+            | VARIATION ATTRIBUTES
+            |--------------------------------------------------------------------------
+            */
+            if (
+                $belongs_to_variation &&
+                $parent_product &&
+                $parent_product->is_type('variable')
+            ) {
 
-				echo PHP_EOL . '-------------------- $decoded_attr --------------------' . PHP_EOL;
-				echo '<pre>' . wp_json_encode($decoded_attr) . '</pre>';
-				echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL;
-				wp_die(); */
+                foreach ($parent_product->get_children() as $woo_variation_id) {
 
-            // Insertar los datos en la base de datos
-            $wpdb->insert($table_name, $data_to_insert);
+
+
+                    $variation = wc_get_product($woo_variation_id);
+
+                    if (!$variation) {
+                        continue;
+                    }
+
+                    Helper::logData([
+                        'variation_id' => $woo_variation_id,
+                        'attributes'   => wc_get_product($woo_variation_id)->get_attributes()
+                    ], 'template-attrs');
+
+                    $value_data = self::getMeliOrWooValue(
+                        $decoded_attr,
+                        $woo_variation_id
+                    );
+
+                    $wpdb->insert(
+                        $table_name,
+                        [
+                            'template_id'             => $template_id,
+                            'used_by'                 => 'variation',
+                            'used_asoc_id'            => $woo_variation_id,
+                            'meli_variation_id'       => null,
+                            'meli_attribute_id'       => $decoded_attr['meli']['id'],
+                            'meli_attribute_name'     => $decoded_attr['meli']['name'],
+                            'meli_value_id'           => $value_data['meli_value_id'],
+                            'meli_value_name'         => $value_data['meli_value_name'],
+                            'meli_value_type'         => $decoded_attr['meli']['value_type'],
+                            'woo_attribute_id'        => $decoded_attr['woo']['attribute_id'],
+                            'product_parent_id'       => $template_owner_id,
+                            'allow_variations_tag'    => $allow_variations ? 1 : 0,
+                            'variation_attribute_tag' => $variation_attribute ? 1 : 0,
+                            'grid_template_required_tag'  => $grid_template_required ? 1 : 0,
+                            'required_tag'            => !empty($decoded_attr['meli']['tags']['required']) ? 1 : 0,
+                            'not_apply'               => 0,
+                        ]
+                    );
+                }
+
+                continue;
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | PRODUCT ATTRIBUTES
+            |--------------------------------------------------------------------------
+            */
+
+            $value_data = self::getMeliOrWooValue(
+                $decoded_attr,
+                $template_owner_id
+            );
+
+            Helper::logData(
+                '[INSERT PRODUCT] ' .
+                    wp_json_encode([
+                        'meli_attribute' => $decoded_attr['meli']['id'],
+                        'value' => $value_data,
+                    ]),
+                'template-attrs'
+            );
+
+            $wpdb->insert(
+                $table_name,
+                [
+                    'template_id'             => $template_id,
+                    'used_by'                 => 'product',
+                    'used_asoc_id'            => $template_owner_id,
+                    'meli_variation_id'       => null,
+                    'meli_attribute_id'       => $decoded_attr['meli']['id'],
+                    'meli_attribute_name'     => $decoded_attr['meli']['name'],
+                    'meli_value_id'           => $value_data['meli_value_id'],
+                    'meli_value_name'         => $value_data['meli_value_name'],
+                    'meli_value_type'         => $decoded_attr['meli']['value_type'],
+                    'woo_attribute_id'        => $decoded_attr['woo']['attribute_id'],
+                    'product_parent_id'       => 0,
+                    'allow_variations_tag'    => $allow_variations ? 1 : 0,
+                    'variation_attribute_tag' => $variation_attribute ? 1 : 0,
+                    'required_tag'            => !empty($decoded_attr['meli']['tags']['required']) ? 1 : 0,
+                    'grid_template_required_tag'  => $grid_template_required ? 1 : 0,
+                    'not_apply'               => 0,
+                ]
+            );
         }
+
+        return true;
     }
 
     public static function deleteTemplateAttributes(
@@ -227,42 +464,192 @@ class Template
         );
     }
 
-    public static function getMeliOrWooValue($decoded_attr, $product_id, $woo_taxonomy_slug)
+    public static function getMeliOrWooValue($decoded_attr, $product_id)
     {
-        // Verificar si el atributo de MercadoLibre tiene valores posibles
-        if (! empty($decoded_attr['meli']['values'])) {
-            // Intentar hacer coincidir la taxonomía de WooCommerce con el atributo de MercadoLibre
-            $matched_value = self::matchWooTaxonomyWithMeli($product_id, $decoded_attr['meli'], $woo_taxonomy_slug);
+        $product = wc_get_product($product_id);
 
-            if ($matched_value) {
-                // Si hay coincidencia, usar el valor de MercadoLibre coincidente
-                return array(
-                    'meli_value_id'   => $matched_value['id'],
-                    'meli_value_name' => $matched_value['name'],
-                );
-            } else {
-                // Si no hay coincidencia, usar los valores por defecto de MercadoLibre
-                return array(
-                    'meli_value_id'   => isset($decoded_attr['meli']['values'][0]['id']) ? $decoded_attr['meli']['values'][0]['id'] : null,
-                    'meli_value_name' => isset($decoded_attr['meli']['values'][0]['name']) ? $decoded_attr['meli']['values'][0]['name'] : null,
-                );
-            }
-        } else {
-            // Si no hay valores posibles, usar el valor de la taxonomía de WooCommerce directamente
-            $woo_taxonomy_values = wp_get_post_terms($product_id, $woo_taxonomy_slug, array('fields' => 'names'));
+        if (!$product) {
 
-            if (! empty($woo_taxonomy_values) && ! is_wp_error($woo_taxonomy_values)) {
-                return array(
-                    'meli_value_id'   => null, // No se requiere ID para valores sin coincidencias de MercadoLibre
-                    'meli_value_name' => $woo_taxonomy_values[0],
-                );
-            } else {
-                return array(
-                    'meli_value_id'   => null,
-                    'meli_value_name' => null, // No hay valor disponible
-                );
+            Helper::logData(
+                '[ERROR] Product not found: ' . $product_id,
+                'template-attrs'
+            );
+
+            return [
+                'meli_value_id'   => null,
+                'meli_value_name' => null,
+            ];
+        }
+
+        $woo_attribute_name = $decoded_attr['woo']['name'] ?? '';
+
+        Helper::logData(
+            sprintf(
+                '[START] product=%s type=%s attribute=%s meli_attr=%s',
+                $product_id,
+                $product->get_type(),
+                $woo_attribute_name,
+                $decoded_attr['meli']['id'] ?? ''
+            ),
+            'template-attrs'
+        );
+
+        $woo_value = null;
+
+        /*
+        |--------------------------------------------------------------------------
+        | VARIATION ATTRIBUTE
+        |--------------------------------------------------------------------------
+        */
+        if ($product->is_type('variation')) {
+
+            $variation_attributes = $product->get_attributes();
+
+            Helper::logData(
+                '[VARIATION ATTRS] ' .
+                    wp_json_encode($variation_attributes),
+                'template-attrs'
+            );
+
+            $possible_keys = [
+                sanitize_title($woo_attribute_name),
+                'pa_' . sanitize_title($woo_attribute_name),
+            ];
+
+            foreach ($possible_keys as $key) {
+
+                if (
+                    isset($variation_attributes[$key]) &&
+                    !empty($variation_attributes[$key])
+                ) {
+
+                    $woo_value = $variation_attributes[$key];
+
+                    Helper::logData(
+                        '[VARIATION MATCH] key=' .
+                            $key .
+                            ' value=' .
+                            $woo_value,
+                        'template-attrs'
+                    );
+
+                    break;
+                }
             }
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | PRODUCT ATTRIBUTE
+        |--------------------------------------------------------------------------
+        */ else {
+
+            $woo_value = self::getProductAttributeValue( $product, $woo_attribute_name );
+
+
+            Helper::logData(
+                '[PRODUCT VALUE] ' .
+                    wp_json_encode($woo_value),
+                'template-attrs'
+            );
+        }
+
+        Helper::logData(
+            '[WOO VALUE] ' .
+                wp_json_encode($woo_value),
+            'template-attrs'
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | TRY TO MATCH ML VALUE
+        |--------------------------------------------------------------------------
+        */
+        if (
+            !empty($woo_value) &&
+            !empty($decoded_attr['meli']['values'])
+        ) {
+
+            foreach ($decoded_attr['meli']['values'] as $meli_value) {
+
+                if (
+                    isset($meli_value['name']) &&
+                    strcasecmp(
+                        trim((string) $woo_value),
+                        trim((string) $meli_value['name'])
+                    ) === 0
+                ) {
+
+                    Helper::logData(
+                        '[MATCH FOUND] ' .
+                            wp_json_encode($meli_value),
+                        'template-attrs'
+                    );
+
+                    return [
+                        'meli_value_id'   => $meli_value['id'] ?? null,
+                        'meli_value_name' => $meli_value['name'] ?? null,
+                    ];
+                }
+            }
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | NO MATCH -> USE WOO VALUE
+        |--------------------------------------------------------------------------
+        */
+        Helper::logData(
+            '[NO MATCH] Using Woo value: ' .
+                wp_json_encode($woo_value),
+            'template-attrs'
+        );
+
+        return [
+            'meli_value_id'   => null,
+            'meli_value_name' => $woo_value,
+        ];
+    }
+
+
+    public static function getProductAttributeValue($product, $woo_attribute_name)
+    {
+        if (!$product) {
+            return null;
+        }
+
+        foreach ($product->get_attributes() as $attribute) {
+
+            if (
+                strcasecmp(
+                    $attribute->get_name(),
+                    $woo_attribute_name
+                ) !== 0
+            ) {
+                continue;
+            }
+
+            $options = $attribute->get_options();
+
+            if (empty($options)) {
+                return null;
+            }
+
+            if ($attribute->is_taxonomy()) {
+
+                $term = get_term($options[0]);
+
+                if ($term && !is_wp_error($term)) {
+                    return $term->name;
+                }
+
+                return null;
+            }
+
+            return $options[0];
+        }
+
+        return null;
     }
 
     /**
@@ -270,25 +657,86 @@ class Template
      */
     public static function matchWooTaxonomyWithMeli($product_id, $meli_attr, $woo_taxonomy_slug)
     {
-        // Obtener el valor actual de la taxonomía de WooCommerce para el producto
-        $woo_taxonomy_values = wp_get_post_terms($product_id, $woo_taxonomy_slug, array('fields' => 'names'));
 
-        if (empty($woo_taxonomy_values) || is_wp_error($woo_taxonomy_values)) {
-            return null; // No hay valor para la taxonomía
+        $product = wc_get_product($product_id);
+
+        if (!$product || is_wp_error($product)) {
+            Helper::logData('Invalid product: ' . $product_id, 'template-attrs');
+            return null;
         }
 
-        // Obtener el primer valor de la taxonomía
-        $woo_value = $woo_taxonomy_values[0];
+        $woo_value = null;
 
-        // Iterar sobre los posibles valores de MercadoLibre para encontrar una coincidencia
+        if ($product->is_type('variation')) {
+
+            $variation_attributes = $product->get_attributes();
+
+            Helper::logData(
+                'Variation attributes: ' .
+                    wp_json_encode($variation_attributes),
+                'template-attrs'
+            );
+
+            $woo_value = $variation_attributes[$woo_taxonomy_slug] ?? null;
+        } else {
+
+            $woo_taxonomy_values = wp_get_post_terms(
+                $product_id,
+                $woo_taxonomy_slug,
+                ['fields' => 'names']
+            );
+
+            if (is_wp_error($woo_taxonomy_values)) {
+
+                Helper::logData(
+                    'Taxonomy error: ' . $woo_taxonomy_values->get_error_message(),
+                    'template-attrs'
+                );
+
+                return null;
+            }
+
+            $woo_value = !empty($woo_taxonomy_values)
+                ? $woo_taxonomy_values[0]
+                : null;
+        }
+
+        Helper::logData([
+            'woo_value' => $woo_value,
+            'meli_attribute' => $meli_attr['name']
+        ], 'template-attrs');
+
+        if (empty($woo_value)) {
+            return null;
+        }
+
         foreach ($meli_attr['values'] as $meli_value) {
-            if (strcasecmp($woo_value, $meli_value['name']) == 0) {
-                // Coincidencia encontrada
+
+            if (
+                strcasecmp(
+                    trim($woo_value),
+                    trim($meli_value['name'])
+                ) === 0
+            ) {
+
+                Helper::logData(
+                    sprintf(
+                        '[MATCH] Woo="%s" ML="%s"',
+                        $woo_value,
+                        $meli_value['name']
+                    ),
+                    'template-attrs'
+                );
+
                 return $meli_value;
             }
         }
 
-        // Si no hay coincidencia, devolver null
+        Helper::logData(
+            'NO MATCH FOUND',
+            'template-attrs'
+        );
+
         return null;
     }
 
@@ -333,6 +781,17 @@ class Template
 
     public static function createUpdateTemplateFromMeliListing($used_by, $used_asoc_id, $meli_listing_data, $template_parent_id = null)
     {
+
+
+
+        if ($used_by === 'product') {
+
+            $product = wc_get_product($used_asoc_id);
+
+            if ($product && $product->is_type('variation')) {
+                $used_asoc_id = $product->get_parent_id();
+            }
+        }
 
         $channels       = isset($meli_listing_data->channels) ? $meli_listing_data->channels : array();
         $channels_value = self::determineChannelsValue($channels);
@@ -436,7 +895,10 @@ class Template
 
         self::createTemplateMetasFromMeliListing($template_id, $meli_listing_data);
 
+        //TO CHECK
         self::createCustomTemplateMetas($template_id, $template_data);
+
+        //self::generateTemplateRulesSnapshot($template_id, $template_data);
 
         return true;
     }
@@ -658,13 +1120,64 @@ class Template
         return true;
     }
 
-    public static function deleteTemplate($template_id)
+
+    public static function deleteProductSizeGuide($product_id)
+    {
+        delete_post_meta(
+            $product_id,
+            '_meliconnect_size_chart_id'
+        );
+
+        delete_post_meta(
+            $product_id,
+            '_meliconnect_size_chart_response'
+        );
+
+        global $wpdb;
+
+        $wpdb->delete(
+            $wpdb->prefix . 'meliconnect_size_grid_fields',
+            [
+                'grid_id' => $wpdb->get_var(
+                    $wpdb->prepare(
+                        "
+                    SELECT id
+                    FROM {$wpdb->prefix}meliconnect_size_grids
+                    WHERE product_id = %d
+                    ",
+                        $product_id
+                    )
+                )
+            ]
+        );
+
+        $wpdb->query(
+            $wpdb->prepare(
+                "
+            DELETE f,r,g
+            FROM {$wpdb->prefix}meliconnect_size_grids g
+            LEFT JOIN {$wpdb->prefix}meliconnect_size_grid_fields f
+                ON f.grid_id = g.id
+            LEFT JOIN {$wpdb->prefix}meliconnect_size_grid_rows r
+                ON r.grid_id = g.id
+            WHERE g.product_id = %d
+            ",
+                $product_id
+            )
+        );
+    }
+
+    public static function deleteTemplate($template_id, $woo_product_id = '')
     {
         // Delete template attributes
         self::deleteTemplatesAttributes($template_id);
 
         // Delete template metas
         self::deleteTemplatesMetas($template_id);
+
+        if (! empty($woo_product_id)) {
+            self::deleteProductSizeGuide($woo_product_id);
+        }
 
         // Delete template
         global $wpdb;
@@ -698,6 +1211,7 @@ class Template
 
     public static function deleteTemplatesAttributes($template_id)
     {
+        Helper::logData('Deleting template attrs for template ID: ' . $template_id);
         global $wpdb;
         $template_attributes_table_name = $wpdb->prefix . 'meliconnect_template_attributes';
 
@@ -776,15 +1290,32 @@ class Template
             Helper::logData("Product with ID $woo_product_id not found.");
             return false;
         }
-        // Helper::logData('main attrs');
+
+
+
+        $template_owner_id = $woo_product_id;
+
+        $product = wc_get_product($woo_product_id);
+
+        if ($product && $product->is_type('variation')) {
+            Helper::logData('Product is a variation. Using parent id to create attributes in template.');
+            $template_owner_id = $product->get_parent_id();
+        }
+
+        Helper::logData('main attrs in createMainProductAttributes');
+
         foreach ($meli_listing_data->attributes as $main_attr) {
             $woo_attribute_id = self::get_woo_attribute_id($product, $main_attr->name);
+            $grid_template_required = !empty($main_attr->tags['grid_template_required']);
+
+            Helper::logData(var_export($main_attr), 'main attrs');
+
             // $woo_attribute_id = '';
 
             $data = array(
                 'template_id'             => $template_id,
                 'used_by'                 => 'product',
-                'used_asoc_id'            => $woo_product_id,
+                'used_asoc_id'            => $template_owner_id,
                 'meli_attribute_id'       => $main_attr->id,
                 'meli_attribute_name'     => $main_attr->name,
                 'meli_value_id'           => $main_attr->value_id,
@@ -793,6 +1324,7 @@ class Template
                 'woo_attribute_id'        => $woo_attribute_id,
                 'product_parent_id'       => 0,
                 'allow_variations_tag'    => 0,
+                'grid_template_required_tag'  => $grid_template_required,
                 'variation_attribute_tag' => 0,
             );
 
@@ -988,6 +1520,44 @@ class Template
         return $template_data;
     }
 
+    public static function getTemplateAttributeByIds(
+        $template_id,
+        $meli_attribute_id,
+        $used_by = null,
+        $used_asoc_id = null
+    ) {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'meliconnect_template_attributes';
+
+        $where = [];
+        $params = [];
+
+        // Required filters
+        $where[] = "template_id = %s";
+        $params[] = $template_id;
+
+        $where[] = "meli_attribute_id = %s";
+        $params[] = $meli_attribute_id;
+
+        // Optional filters
+        if (!empty($used_by)) {
+            $where[] = "used_by = %s";
+            $params[] = $used_by;
+        }
+
+        if (!is_null($used_asoc_id)) {
+            $where[] = "used_asoc_id = %d";
+            $params[] = $used_asoc_id;
+        }
+
+        $sql = "SELECT * FROM {$table} WHERE " . implode(' AND ', $where) . " LIMIT 1";
+
+        $prepared = $wpdb->prepare($sql, $params);
+
+        return $wpdb->get_row($prepared);
+    }
+
     public static function getTemplateMeta($template_id, $meta_key, $default = null)
     {
         global $wpdb;
@@ -1009,18 +1579,41 @@ class Template
         return maybe_unserialize($value);
     }
 
-    public static function getTemplateAttributes($template_id)
+
+
+    public static function getTemplateAttributes($template_id, $tags = [])
     {
         global $wpdb;
+
         $template_attributes_table_name = $wpdb->prefix . 'meliconnect_template_attributes';
+
+        $where = ['template_id = %d'];
+        $params = [$template_id];
+
+        $allowed_tags = [
+            'allow_variations_tag',
+            'variation_attribute_tag',
+            'required_tag',
+            'not_apply',
+            'grid_template_required_tag',
+        ];
+
+        foreach ($tags as $tag) {
+            if (in_array($tag, $allowed_tags, true)) {
+                $where[] = "{$tag} = 1";
+            }
+        }
+
+        $query = sprintf(
+            "SELECT * FROM %s WHERE %s",
+            $template_attributes_table_name,
+            implode(' AND ', $where)
+        );
 
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
         $template_attributes = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT * FROM {$template_attributes_table_name} WHERE template_id = %d",
-                $template_id
-            ),
+            $wpdb->prepare($query, $params),
             ARRAY_A
         );
 

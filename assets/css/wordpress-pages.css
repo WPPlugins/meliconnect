@@ -1,27 +1,598 @@
 :not(.meliconnect-app) a {
     color: #2271b1;
-  }
+}
 
-  :not(.meliconnect-app) strong, :not(.meliconnect-app) b {
-    font-weight:600;
-    color:#000000;
-  }
+:not(.meliconnect-app) strong, :not(.meliconnect-app) b {
+    font-weight: 600;
+    color: #000000;
+}
 
-  :not(.meliconnect-app) table{
+:not(.meliconnect-app) table {
     border-collapse: unset;
-  }
+}
 
 
-  #meliconnect_meta_box_data .postbox-header, #meliconnect_meta_box .postbox-header{
+#meliconnect_meta_box_data .postbox-header, #meliconnect_meta_box .postbox-header {
     background: #f8f600;
-  }
+}
 
-  #meliconnect_meta_box_data .postbox-header h2, #meliconnect_meta_box .postbox-header h2{
+#meliconnect_meta_box_data .postbox-header h2, #meliconnect_meta_box .postbox-header h2 {
     color: #000000;
     font-weight: 400;
     font-size: 16px;
-  }
+}
 
-  .mercadolibre_tab a, .meliconnect_logs_tab a{
+.mercadolibre_tab a, .meliconnect_logs_tab a {
     color: #848404;
-  }
+}
+
+
+
+#meliconnect-size-chart-table .meliconnect-range-container {
+    display: flex;
+    gap: 5px;
+}
+
+#meliconnect-size-chart-table td[class*="column-"] .meliconnect-input-range-1,
+#meliconnect-size-chart-table td[class*="column-"] .meliconnect-input-range-2 {
+    width: 70px !important;
+    min-width: 70px !important;
+    flex: 0 0 70px;
+}
+
+#meliconnect-size-chart-table tbody td:first-child {
+    font-weight: 700;
+    font-size: 16px;
+    text-align: center;
+    vertical-align: middle;
+}
+
+#meliconnect-size-chart-table .meliconnect-table-container {
+    overflow-x: auto;
+    overflow-y: hidden;
+    width: 100%;
+}
+
+#meliconnect-size-chart-table .meliconnect-table-container table {
+    white-space: nowrap;
+}
+
+#meliconnect-size-chart-table .meliconnect-table-container td,
+#meliconnect-size-chart-table .meliconnect-table-container th {
+    vertical-align: middle;
+}
+
+#meliconnect-size-chart-table .meliconnect-table-container .meliconnect-input,
+#meliconnect-size-chart-table .meliconnect-table-container .meliconnect-select select {
+    min-width: 140px;
+}
+
+#meliconnect-size-chart-table .meliconnect-checkboxes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+}
+
+#meliconnect-size-chart-table .meliconnect-checkboxes .meliconnect-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+}
+
+#meliconnect-size-chart-table .meliconnect-hidden-column {
+    display: none;
+}
+
+#meliconnect-category-predictions-section .meliconnect-category-predictions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+#meliconnect-category-predictions-section .meliconnect-category-card {
+    display: block;
+    text-decoration: none;
+    background: #fff;
+    border: 1px solid #dbdbdb;
+    border-radius: 6px;
+    padding: 12px;
+    transition: all .15s ease;
+}
+
+
+#meliconnect-category-predictions-section .meliconnect-category-card:hover {
+    border-color: #485fc7;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+}
+
+#meliconnect-category-predictions-section .meliconnect-category-card__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #363636;
+    margin-bottom: 4px;
+}
+
+#meliconnect-category-predictions-section .meliconnect-category-card__path {
+    font-size: 12px;
+    color: #7a7a7a;
+    line-height: 1.5;
+}
+
+#meliconnect-category-predictions-section .meliconnect-notification {
+    padding: 12px;
+    border-radius: 6px;
+}
+
+#meliconnect-category-predictions-section .meliconnect-is-warning {
+    background: #fff8e1;
+    border: 1px solid #ffe08a;
+    color: #946c00;
+}
+
+#meliconnect-category-predictions-section .meliconnect-category-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-decoration: none;
+    background: #fff;
+    border: 1px solid #dbdbdb;
+    border-radius: 6px;
+    padding: 12px;
+    transition: all .15s ease;
+}
+
+#meliconnect-category-predictions-section .meliconnect-category-card__content {
+    flex: 1;
+}
+
+#meliconnect-category-predictions-section .meliconnect-category-card__action {
+    margin-left: 20px;
+    font-size: 28px;
+    color: #b5b5b5;
+    transition: all .15s ease;
+}
+
+#meliconnect-category-predictions-section .meliconnect-category-card__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+#meliconnect-category-predictions-section .meliconnect-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+}
+
+#meliconnect-category-predictions-section .meliconnect-flag i {
+    font-size: 10px;
+}
+
+/* Required */
+#meliconnect-category-predictions-section .meliconnect-flag-success {
+    background: #effaf5;
+    color: #257953;
+    border: 1px solid #48c78e;
+}
+
+/* Catalog */
+#meliconnect-category-predictions-section .meliconnect-flag-info {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #60a5fa;
+}
+
+/* Variations */
+#meliconnect-category-predictions-section .meliconnect-flag-warning {
+    background: #fff8e1;
+    color: #946c00;
+    border: 1px solid #ffdd57;
+}
+
+/* Size Guide */
+
+
+#meliconnect-category-predictions-section .meliconnect-flag-primary {
+    background: #f5f3ff;
+    color: #6d28d9;
+    border: 1px solid #a78bfa;
+}
+
+
+
+#meliconnect-category-predictions-section .meliconnect-category-card:hover .meliconnect-category-card__action {
+    color: #485fc7;
+    transform: translateX(4px);
+}
+
+
+#meliconnect-category-path-section .meliconnect-selected-category-title {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #eff5fb;
+    color: #1d4ed8;
+    font-weight: 600;
+}
+
+#meliconnect-category-path-section .meliconnect-category-path-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+#meliconnect-category-path-section .meliconnect-category-path-row label {
+    margin-left: 10px;
+    flex-shrink: 0;
+}
+
+#meliconnect-category-path-section .meliconnect-category-path-row .meliconnect-category-path {
+    margin: 0;
+}
+
+#meliconnect-category-path-section .meliconnect-category-path {
+    flex: 1;
+}
+
+#meliconnect-category-manager-section .meliconnect-browse-categories-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border: 1px solid #485fc7;
+    border-radius: 6px;
+    background: #eff4ff;
+    color: #485fc7;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all .15s ease;
+}
+
+#meliconnect-category-manager-section .meliconnect-browse-categories-link:hover {
+    background: #485fc7;
+    color: #fff;
+}
+
+
+#meliconnect-category-manager-section .meliconnect-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #6b7280;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all .15s ease;
+}
+
+#meliconnect-category-manager-section .meliconnect-back-link:hover {
+    color: #374151;
+    transform: translateX(-2px);
+}
+
+#meliconnect-category-manager-section .meliconnect-back-link i {
+    font-size: 12px;
+}
+
+
+
+
+
+.meliconnect-step-row {
+    display: grid;
+    grid-template-columns: 100px 1fr 150px;
+    gap: 10px;
+    align-items: center;
+}
+
+.meliconnect-step-label {
+    font-weight: 600;
+    padding-left: 10px;
+}
+
+.meliconnect-step-action {
+    white-space: nowrap;
+}
+
+
+
+.meliconnect-step-row.meliconnect-column-disabled .meliconnect-step-label,
+.meliconnect-step-row.meliconnect-column-disabled .meliconnect-step-content {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+
+
+/* PRODUCT ATTRIBUTES on product edit page  */
+#meliconnect-mercadolibre-attributes {
+    margin: 1rem;
+}
+
+/* BOX */
+
+#meliconnect-mercadolibre-attributes .meliconnect-meli-box {
+    background: #fff;
+    border: 1px solid #dbdbdb;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+/* HEADER */
+
+#meliconnect-mercadolibre-attributes .meliconnect-meli-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 18px;
+    cursor: pointer;
+    background: #fafafa;
+    border-bottom: 1px solid #ededed;
+    user-select: none;
+    transition: background 0.2s ease;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-match-icon {
+    color: #16a34a;
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    cursor: help;
+    flex-shrink: 0;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-column-type {
+    width: 200px;
+    max-width: 200px;
+    min-width: 200px;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-type-tag {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+
+
+#meliconnect-mercadolibre-attributes .meliconnect-meli-header:hover {
+    background: #f5f5f5;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-meli-header-left {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-meli-title {
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-meli-subtitle {
+    font-size: 12px;
+    color: #6b7280;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-meli-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-meli-chevron {
+    transition: transform 0.25s ease;
+    font-size: 12px;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-meli-box.active .meliconnect-meli-chevron {
+    transform: rotate(180deg);
+}
+
+/* CONTENT */
+
+#meliconnect-mercadolibre-attributes .meliconnect-meli-content {
+    display: none;
+    padding: 18px;
+    background: #fff;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-meli-box.active .meliconnect-meli-content {
+    display: block;
+}
+
+/* TAGS */
+
+#meliconnect-mercadolibre-attributes .meliconnect-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-tag {
+    margin: 0 !important;
+}
+
+/* WARNING */
+
+#meliconnect-mercadolibre-attributes .meliconnect-warning-box {
+    margin-bottom: 18px;
+    padding: 14px;
+    border-radius: 6px;
+    background: #fff5f5;
+    border: 1px solid #ffd6d6;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-warning-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: #b42318;
+}
+
+/* TABLE */
+
+#meliconnect-mercadolibre-attributes .meliconnect-table-wrapper {
+    max-height: 550px;
+    overflow: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-table th {
+    position: sticky;
+    top: 0;
+    background: #fff;
+    z-index: 2;
+    font-weight: 600;
+    font-size: 13px;
+    padding: 12px;
+    border-bottom: 1px solid #e5e7eb;
+    text-align: left;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-table td {
+    padding: 12px;
+    vertical-align: top;
+    border-bottom: 1px solid #f1f1f1;
+    font-size: 13px;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-table tr:hover {
+    background: #fafafa;
+}
+
+/* ATTR */
+
+#meliconnect-mercadolibre-attributes .meliconnect-attr-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+
+/* VALUE CHIPS */
+
+#meliconnect-mercadolibre-attributes .meliconnect-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-width: 420px;
+    max-height: 72px;
+    overflow-y: auto;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-value-chip {
+    background: #f3f4f6;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+/* TYPE */
+
+#meliconnect-mercadolibre-attributes .meliconnect-type-tag {
+    white-space: nowrap;
+}
+
+/* STATUS */
+
+#meliconnect-mercadolibre-attributes .meliconnect-status-cell {
+    text-align: center;
+    white-space: nowrap;
+}
+
+/* PROBLEM ROW */
+
+#meliconnect-mercadolibre-attributes .meliconnect-row-warning {
+    background: #fff8f8;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-column-flags {
+    width: 180px;
+    min-width: 180px;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-flags {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+
+    padding: 4px 10px;
+    border-radius: 999px;
+
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.2;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-flag-success {
+    background: #ecfdf3;
+    color: #027a48;
+    border: 1px solid #abefc6;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-flag-info {
+    background: #eff8ff;
+    color: #175cd3;
+    border: 1px solid #b2ddff;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-flag-warning {
+    background: #fffaeb;
+    color: #b54708;
+    border: 1px solid #fedf89;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-flag-light {
+    background: #f9fafb;
+    color: #667085;
+    border: 1px solid #eaecf0;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-type-main {
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+#meliconnect-mercadolibre-attributes .meliconnect-type-units {
+    margin-top: 4px;
+
+    font-size: 11px;
+    line-height: 1.4;
+
+    color: #6b7280;
+
+    word-break: break-word;
+}

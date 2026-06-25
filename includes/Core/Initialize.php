@@ -429,13 +429,13 @@ class Initialize
         wp_enqueue_script(self::$js_pre . 'general-script');
 
         /* Connection page */
-        wp_enqueue_script('meliconnect-connection', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-connection.js', array('jquery'), '1.0.0', true);
+        wp_enqueue_script('meliconnect-connection', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-connection.js', array('jquery'), MELICONNECT_VERSION, true);
 
         /* Setting page */
-        wp_enqueue_script('meliconnect-setting', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-setting.js', array('jquery'), '1.0.0', true);
+        wp_enqueue_script('meliconnect-setting', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-setting.js', array('jquery'), MELICONNECT_VERSION, true);
 
         /* Sync page */
-        wp_enqueue_script('meliconnect-sync', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-sync.js', array('jquery'), '1.0.0', true);
+        wp_enqueue_script('meliconnect-sync', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-sync.js', array('jquery'), MELICONNECT_VERSION, true);
 
         /* Product edit page */
         if ($this->is_wordpress_page_used_by_plugin()) {
@@ -445,7 +445,9 @@ class Initialize
 
             // Verifica que el tipo de post sea 'product'
             if (get_post_type($post_id) === 'product') {
-                wp_enqueue_script('meliconnect-product-edit-js', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-product-edit.js', array('jquery'), '1.2.0', true);
+                wp_enqueue_script('meliconnect-product-edit-js', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-product-edit.js', array('jquery'), MELICONNECT_VERSION, true);
+                wp_enqueue_script('meliconnect-category-manager-js', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-category-manager.js', array('jquery'), MELICONNECT_VERSION, true);
+                wp_enqueue_script('meliconnect-size-guide-js', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-size-guide.js', array('jquery'), MELICONNECT_VERSION, true);
             }
         }
     }

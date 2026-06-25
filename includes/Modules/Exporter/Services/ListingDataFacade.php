@@ -258,6 +258,12 @@ class ListingDataFacade
             'data_count' => count($exportedResponse['data'] ?? []),
         ], 'custom-export');
 
+        $product = wc_get_product($storage_product_id);
+        
+        $split_enabled = Helper::getOption('export_invalid_variations_mode', 'fail');
+
+        $is_split_mode =$product && $product->is_type('variable') && $split_enabled === 'split';
+
         $current_report = get_post_meta(
             $storage_product_id,
             'meliconnect_export_meli_errors',
@@ -273,7 +279,7 @@ class ListingDataFacade
         ], 'custom-export');
 
         $defaults = [
-            'mode' => 'split',
+            'mode' => $is_split_mode ? 'split' : 'single',
             'variations' => [],
             'summary' => [
                 'total_variations' => 0,
@@ -340,6 +346,22 @@ class ListingDataFacade
                 'is_failed' => $is_failed,
             ], 'custom-export');
 
+
+            if (!$is_split_mode) {
+
+                $report = [
+                    'mode' => 'single',
+                    'errors' => [
+                        'item' => $item_errors,
+                        'description' => $desc_errors,
+                    ],
+                ];
+
+                $has_failure = $is_failed;
+
+                break;
+            }
+
             // Eliminar estado previo de esta variación
             $report['variations'] = array_values(
                 array_filter(
@@ -385,26 +407,30 @@ class ListingDataFacade
             'variations' => $report['variations'],
         ], 'custom-export');
 
-        if (!isset($report['summary']) || !is_array($report['summary'])) {
-            $report['summary'] = [
-                'total_variations' => 0,
-                'failed_variations' => 0,
-            ];
+        if ($is_split_mode) {
+
+            if (!isset($report['summary']) || !is_array($report['summary'])) {
+                $report['summary'] = [
+                    'total_variations' => 0,
+                    'failed_variations' => 0,
+                ];
+            }
+
+            // Recalcular resumen completo
+        
+            $report['summary']['total_variations'] = count(
+                $report['variations']
+            );
+
+            $report['summary']['failed_variations'] = count(
+                array_filter(
+                    $report['variations'],
+                    fn($variation) => ($variation['status'] ?? '') === 'failed'
+                )
+            );
+
+            $has_failure = $report['summary']['failed_variations'] > 0;
         }
-
-        // Recalcular resumen completo
-        $report['summary']['total_variations'] = count(
-            $report['variations']
-        );
-
-        $report['summary']['failed_variations'] = count(
-            array_filter(
-                $report['variations'],
-                fn($variation) => ($variation['status'] ?? '') === 'failed'
-            )
-        );
-
-        $has_failure = $report['summary']['failed_variations'] > 0;
 
         Helper::logData([
             'STEP' => 'AFTER SUMMARY',
@@ -530,6 +556,7 @@ class ListingDataFacade
 
             delete_post_meta($woo_product_id, 'meliconnect_export_meli_errors');
             delete_post_meta($woo_product_id, 'meliconnect_export_meli_error_time');
+            delete_post_meta($woo_product_id, 'meliconnect_last_export_json_sent');
 
             ProductToExport::mark_as_finished_with_listing_data(
                 $woo_product_id,

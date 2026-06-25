@@ -9,7 +9,9 @@ if (! defined('ABSPATH')) {
 
 use Meliconnect\Meliconnect\Core\Controllers\SettingController;
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
+use Meliconnect\Meliconnect\Core\Services\CategoryService;
 use Meliconnect\Meliconnect\Core\Services\ProductEdit;
+use Meliconnect\Meliconnect\Core\Services\SizeChartService;
 use Meliconnect\Meliconnect\Modules\Exporter\Controllers\ExportController;
 use Meliconnect\Meliconnect\Modules\Importer\Controllers\ImportController;
 
@@ -65,13 +67,21 @@ class AjaxManager
         add_action('wp_ajax_meliconnect_get_variation_listings', array(ExportController::class, 'handleGetVariationListings'));
 
         /* Product Edit Ajax */
-        add_action('wp_ajax_meliconnect_load_meli_categories', array(Helper::class, 'handleLoadMeliCategories')); // meliconnect_load_meli_categories_nonce
-        add_action('wp_ajax_meliconnect_update_meli_category', array(Helper::class, 'handleUpdateMeliCategory')); // meliconnect_update_meli_category_nonce
+        add_action('wp_ajax_meliconnect_load_meli_categories', array(CategoryService::class, 'handleLoadMeliCategories')); // meliconnect_load_meli_categories_nonce
+        add_action('wp_ajax_meliconnect_update_meli_category', array(CategoryService::class, 'handleUpdateMeliCategory')); // meliconnect_update_meli_category_nonce
+        add_action('wp_ajax_meliconnect_remove_category_from_template', array(CategoryService::class, 'handleRemoveCategoryFromTemplate')); // meliconnect_remove_template_nonce
+        add_action('wp_ajax_meliconnect_search_category',array(CategoryService::class,'handleSearchCategory'));//meliconnect_search_category_nonce
+
         add_action('wp_ajax_meliconnect_import_single_listing', array(ProductEdit::class, 'handleImportSingleListing')); // meliconnect_import_single_listing_nonce
         add_action('wp_ajax_meliconnect_export_single_listing', array(ProductEdit::class, 'handleExportSingleListing')); // meliconnect_export_single_listing_nonce
         add_action('wp_ajax_meliconnect_unlink_single_listing', array(ProductEdit::class, 'handleUnlinkSingleListing')); // meliconnect_unlink_single_listing_nonce
         add_action('wp_ajax_meliconnect_save_template_data', array(ProductEdit::class, 'handleSaveTemplateData')); // meliconnect_save_template_data_nonce
+        add_action('wp_ajax_meliconnect_clean_export_errors', array(ProductEdit::class, 'handleCleanExportErrors')); //meliconnect_clean_export_errors_nonce
 
+        add_action('wp_ajax_meliconnect_get_size_guide_requirements', array(ProductEdit::class, 'handleGetSizeGuideRequirements'));
+        add_action('wp_ajax_meliconnect_save_size_chart', array(SizeChartService::class, 'handleSaveSizeChart'));
+        
+        add_action('wp_ajax_meliconnect_reset_seller', array(CategoryService::class, 'handleResetSeller'));//meliconnect_reset_seller_nonce
 
         /* Processes */
         add_action('wp_ajax_meliconnect_get_process_progress', array(ImportController::class, 'handleImportProcess')); // get_process_progress_nonce

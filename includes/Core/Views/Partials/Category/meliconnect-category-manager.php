@@ -1,0 +1,194 @@
+<div id="meliconnect-category-manager-section">
+    <p class="form-field meliconnect_general_category_field">
+
+
+
+        <span class="wrap">
+
+            <div class="meliconnect-category-manager">
+
+                <input
+                    type="hidden"
+                    id="meliconnect_selected_category_id"
+                    value="">
+
+                <input type="text" id="subcategory-tree-input" name="template[subcategory_tree]" style="display:none;" value="<?php echo esc_attr($form_values['category_path'] ?? ''); ?>">
+                <input type="text" id="meliconnect-category-name-input" name="template[category_name]" style="display:none;" value="<?php echo esc_attr($form_values['category_name'] ?? ''); ?>">
+                <input type="text" id="meliconnect_general_category_id_input" name="template[category_id]" value="<?php echo esc_attr($form_values['category_id'] ?? ''); ?>" style="display: none;">
+
+
+                <?php if (!empty($form_values['category_id'])) : ?>
+
+                    <div class="meliconnect-step-row meliconnect-column-disabled">
+
+                        <div class="meliconnect-step-label">
+                            <?php esc_html_e('Category', 'meliconnect'); ?>
+                        </div>
+
+                        <div class="meliconnect-step-content">
+                            <div><?php echo esc_html($form_values['category_name']?? 'undefined name'); ?></div>
+
+                            <div>
+                                <?php echo esc_html($form_values['category_path'] ?? 'undefined path'); ?>
+                            </div>
+                        </div>
+
+                        <div class="meliconnect-step-action">
+                            <button
+                                type="button"
+                                id="meliconnect-remove-category"
+                                class="meliconnect-button meliconnect-is-small meliconnect-is-outlined meliconnect-is-primary">
+                                <?php esc_html_e('Change Category', 'meliconnect'); ?>
+                            </button>
+                        </div>
+
+                    </div>
+
+                <?php endif; ?>
+
+                <div
+                    id="meliconnect-category-selector"
+                    <?php echo !empty($form_values['category_id'])
+                        ? 'style="display:none;"'
+                        : ''; ?>>
+
+                    <!-- Predictor -->
+
+                    <div id="meliconnect-predictor-section">
+                        <p>
+                            <?php esc_html_e('Search Category', 'meliconnect'); ?>
+                        </p>
+                        <p>
+
+                            <input
+                                type="text"
+                                id="meliconnect-category-search"
+                                class="meliconnect-input"
+                                value="<?php echo esc_attr(get_the_title($woo_product_id)); ?>">
+
+                            <button
+                                type="button"
+                                id="meliconnect-search-category"
+                                class="meliconnect-button meliconnect-is-primary ">
+
+                                <?php esc_html_e('Search', 'meliconnect'); ?>
+
+                            </button>
+
+                        </p>
+
+                        <div id="meliconnect-predictor-root" style="margin-bottom:10px;"></div>
+
+                        <div
+                            id="meliconnect-predictor-results"
+                            style="display:none;">
+                        </div>
+
+                        <p class="meliconnect-mt-3">
+
+                            <a
+                                href="#"
+                                id="meliconnect-toggle-manual"
+                                class="meliconnect-browse-categories-link">
+
+                                <i class="fas fa-sitemap"></i>
+
+                                <?php esc_html_e(
+                                    'Browse Categories Manually',
+                                    'meliconnect'
+                                ); ?>
+
+                            </a>
+
+                        </p>
+                    </div>
+
+                    <!-- Manual selector -->
+
+                    <div
+                        id="meliconnect-manual-selector"
+                        style="display:none;">
+                        <p>
+                            <?php esc_html_e('Select Category', 'meliconnect'); ?>
+                        </p>
+                        <p>
+
+                            <select id="meliconnect_general_category_id">
+
+                                <option value="">
+                                    <?php esc_html_e(
+                                        'Select a category',
+                                        'meliconnect'
+                                    ); ?>
+                                </option>
+
+                            </select>
+
+                        </p>
+
+                        <div id="subcategory-tree-selector"></div>
+
+                        <p class="meliconnect-mt-3">
+
+                            <a
+                                href="#"
+                                id="meliconnect-toggle-manual-back"
+                                class="meliconnect-back-link meliconnect-has-text-primary">
+
+                                <i class="fas fa-arrow-left"></i>
+
+                                <?php esc_html_e(
+                                    'Back to Category Suggestions',
+                                    'meliconnect'
+                                ); ?>
+
+                            </a>
+
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <div
+                    id="meliconnect-category-actions"
+                    style="display:none;">
+
+                    <p id="meliconnect-selected-category-path" class="meliconnect-mb-5"></p>
+
+                    <div class="meliconnect-buttons meliconnect-are-small meliconnect-m-2">
+                        <button
+                            type="button"
+                            id="meliconnect-save-category"
+                            class="meliconnect-button meliconnect-is-success meliconnect-is-outlined">
+
+                            <?php esc_html_e(
+                                'Save Category',
+                                'meliconnect'
+                            ); ?>
+
+                        </button>
+
+                        <button
+                            type="button"
+                            id="meliconnect-cancel-category"
+                            class="meliconnect-button">
+
+                            <?php esc_html_e(
+                                'Cancel',
+                                'meliconnect'
+                            ); ?>
+
+                        </button>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </span>
+
+    </p>
+
+</div>
+<hr>

@@ -158,7 +158,7 @@ $sync_settings_url = admin_url('admin.php?page=meliconnect-settings#synchronizat
                 <div id="sync-total" class="meliconnect-has-text-grey"></div>
                 <div class="meliconnect-box">
 
-                    <div class="meliconnect-table-container">
+                    <div id="sync-table-container" class="meliconnect-table-container">
                         <table class="meliconnect-table meliconnect-is-striped meliconnect-is-hoverable" id="sync-table">
 
                             <thead>

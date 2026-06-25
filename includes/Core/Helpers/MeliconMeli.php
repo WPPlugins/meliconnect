@@ -159,6 +159,41 @@ class MeliconMeli {
 		return $this->execute( $path, $opts, $params );
 	}
 
+    public function post_v2($path, $body = null, $params = array())
+    {
+        $headers = [
+            'Authorization' => 'Bearer ' . $this->access_token,
+            'Content-Type'  => 'application/json',
+            'Accept'        => 'application/json',
+        ];
+
+        $args = [
+            'method'  => 'POST',
+            'headers' => $headers,
+            'body'    => wp_json_encode($body),
+            'timeout' => 15,
+        ];
+
+        $url = $this->make_path($path);
+
+
+
+        $response = wp_remote_request($url, $args);
+
+        if (is_wp_error($response)) {
+            return [
+                'body'     => null,
+                'httpCode' => 500,
+                'error'    => $response->get_error_message(),
+            ];
+        }
+
+        return [
+            'body'     => json_decode(wp_remote_retrieve_body($response), true),
+            'httpCode' => wp_remote_retrieve_response_code($response),
+        ];
+    }
+
 	/**
 	 * Execute a PUT Request
 	 *

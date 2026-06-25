@@ -337,7 +337,7 @@ class Helper {
 
         if ( ! self::isTemplateUsedByOtherProducts( $template_id, $woo_product_id ) ) {
 
-            Template::deleteTemplate( $template_id );
+            Template::deleteTemplate( $template_id, $woo_product_id );
         }
     }
 
@@ -363,7 +363,7 @@ class Helper {
         return intval( $count ) > 0;
     }
 
-    private static function clearProductMeta( $product_id ) {
+    public static function clearProductMeta( $product_id ) {
 
         foreach ( self::getUnlinkMetaKeys() as $meta_key ) {
 
@@ -371,7 +371,7 @@ class Helper {
         }
     }
 
-    private static function clearVariationMeta( $woo_product_id ) {
+    public static function clearVariationMeta( $woo_product_id ) {
 
         $product = wc_get_product( $woo_product_id );
 
@@ -530,8 +530,8 @@ class Helper {
 		);
 
 		// Reemplazar espacios y guiones por una cadena vacía
-		$string = str_replace( array( ' ' ), '-', $string );
-
+		$string = str_replace([' ', '-', '_'], '', $string);
+        
 		return $string;
 	}
 
@@ -663,235 +663,12 @@ class Helper {
 		);
 	}
 
-	public static function handleLoadMeliCategories() {
-		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'meliconnect_load_meli_categories_nonce' ) ) {
-			wp_send_json_error( esc_html__( 'Invalid nonce', 'meliconnect' ) );
-			return;
-		}
-
-		$category_id = isset( $_POST['category_id'] ) ? sanitize_text_field( wp_unslash( $_POST['category_id'] ) ) : null;
-		$seller_id   = isset( $_POST['seller_id'] ) ? sanitize_text_field( wp_unslash( $_POST['seller_id'] ) ) : null;
-
-		if ( empty( $seller_id ) ) {
-			wp_send_json_error( array( 'message' => 'Seller ID is required' ) );
-			wp_die();
-		}
-
-		$seller_data = UserConnection::getUser( $seller_id );
-
-		if ( ! $seller_data ) {
-			wp_send_json_error( array( 'message' => 'Seller data not found' ) );
-			wp_die();
-		}
-
-		$meli           = new MeliconMeli( $seller_data->app_id, $seller_data->secret_key, $seller_data->access_token );
-		$categories     = array();
-		$path_from_root = array();
-		$category_name  = '';
-
-		if ( empty( $category_id ) ) {
-			$response   = $meli->get( '/sites/' . $seller_data->site_id . '/categories', array( 'access_token' => $seller_data->access_token ) );
-			$categories = $response['body'];
-		} else {
-			$response = $meli->get( '/categories/' . $category_id, array( 'access_token' => $seller_data->access_token ) );
-			if ( isset( $response['body']->children_categories ) && ! empty( $response['body']->children_categories ) ) {
-				$categories = $response['body']->children_categories;
-			}
-			if ( isset( $response['body']->path_from_root ) && ! empty( $response['body']->path_from_root ) ) {
-				$path_from_root = $response['body']->path_from_root;
-			}
-
-			$category_name = $response['body']->name;
-		}
-
-		if ( $response['httpCode'] !== 200 || empty( $response['body'] ) ) {
-			wp_send_json_error(
-				array(
-					'message'  => 'Error fetching categories',
-					'response' => $response,
-				)
-			);
-			wp_die();
-		}
-
-		// Datos para la vista
-		$data = array(
-			'categories'     => $categories,
-			'path_from_root' => $path_from_root,
-			'category_name'  => $category_name,
-		);
-
-		// Load category options from the partial view
-		$options = self::load_partial( 'includes/Core/Views/Partials/meliconnect_product_edit_category_options.php', array( 'categories' => $categories ), true, false );
-
-		// Cargar la vista y obtener el HTML generado
-		$path_from_route_html = self::load_partial( 'includes/Core/Views/Partials/meliconnect_product_edit_category_path.php', $data, true, false );
-
-		// Responder con JSON
-		wp_send_json_success(
-			array(
-				'options'              => $options,
-				'path_from_route_html' => $path_from_route_html,
-				'path_from_route_json' => $path_from_root,
-				'category_name'        => $category_name,
-			)
-		);
-
-		wp_die();
-	}
+	
 
 
-	public static function handleLoadMeliCategories_OLD() {
-		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'meliconnect_load_meli_categories_nonce' ) ) {
-			wp_send_json_error( esc_html__( 'Invalid nonce', 'meliconnect' ) );
-			return;
-		}
 
-		$category_id = isset( $_POST['category_id'] ) ? sanitize_text_field( wp_unslash( $_POST['category_id'] ) ) : null;
-		$seller_id   = isset( $_POST['seller_id'] ) ? sanitize_text_field( wp_unslash( $_POST['seller_id'] ) ) : null;
 
-		if ( empty( $seller_id ) ) {
-			wp_send_json_error( array( 'message' => 'Seller ID is required' ) );
-			wp_die();
-		}
-
-		$seller_data = UserConnection::getUser( $seller_id );
-
-		if ( ! $seller_data ) {
-			wp_send_json_error( array( 'message' => 'Seller data not found' ) );
-			wp_die();
-		}
-
-		$meli           = new MeliconMeli( $seller_data->app_id, $seller_data->secret_key, $seller_data->access_token );
-		$categories     = array();
-		$path_from_root = array();
-		$category_name  = '';
-
-		if ( empty( $category_id ) ) {
-			$response   = $meli->get( '/sites/' . $seller_data->site_id . '/categories', array( 'access_token' => $seller_data->access_token ) );
-			$categories = $response['body'];
-		} else {
-			$response = $meli->get( '/categories/' . $category_id, array( 'access_token' => $seller_data->access_token ) );
-			if ( isset( $response['body']->children_categories ) && ! empty( $response['body']->children_categories ) ) {
-				$categories = $response['body']->children_categories;
-			}
-			if ( isset( $response['body']->path_from_root ) && ! empty( $response['body']->path_from_root ) ) {
-				$path_from_root = $response['body']->path_from_root;
-			}
-
-			$category_name = $response['body']->name;
-		}
-
-		if ( $response['httpCode'] !== 200 || empty( $response['body'] ) ) {
-			wp_send_json_error(
-				array(
-					'message'  => 'Error fetching categories',
-					'response' => $response,
-				)
-			);
-			wp_die();
-		}
-
-		// Generar opciones para el select
-		if ( ! empty( $categories ) ) {
-			$options = '<option value="">' . esc_html__( 'Select a category', 'meliconnect' ) . '</option>';
-			foreach ( $categories as $category ) {
-				$options .= '<option value="' . esc_attr( $category->id ) . '">' . esc_html( $category->name ) . '</option>';
-			}
-		} else {
-			$options = null;
-		}
-
-		$path_from_route_html = '<div class="options_group"><p class="form-field"><label class="meliconnect-selected-category-span">' . esc_html__( 'Category Root', 'meliconnect' ) . ': </label>';
-
-		// Generar HTML para path_from_root
-		$path_from_route_html .= '<nav class="description meliconnect-is-inline-block meliconnect-category-path meliconnect-breadcrumb meliconnect-has-succeeds-separator meliconnect-ml-4" aria-label="breadcrumbs"><ul>';
-
-		foreach ( $path_from_root as $parent ) {
-			$path_from_route_html .= '<li><a href="/" class="meliconnect-category-link" data-category-id="' . esc_attr( $parent->id ) . '">' . esc_html( $parent->name ) . '</a></li>';
-		}
-
-		if ( ! empty( $path_from_root ) ) {
-			$path_from_route_html .= '<li><a href="" class="meliconnect-category-link" data-category-id="0"><i class="fa fa-times meliconnect-ml-2" aria-hidden="true"></i></a></li>';
-		}
-
-		$path_from_route_html .= '</ul></nav></p></div>';
-
-		// Devolver ambos valores como JSON
-		wp_send_json_success(
-			array(
-				'options'              => $options,
-				'path_from_route_html' => $path_from_route_html,
-				'path_from_route_json' => $path_from_root,
-				'category_name'        => $category_name,
-			)
-		);
-
-		wp_die();
-	}
-
-	public static function handleUpdateMeliCategory() {
-		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'meliconnect_update_meli_category_nonce' ) ) {
-			wp_send_json_error( esc_html__( 'Invalid nonce', 'meliconnect' ) );
-			return;
-		}
-
-		$category_id    = isset( $_POST['category_id'] ) ? sanitize_text_field( wp_unslash( $_POST['category_id'] ) ) : null;
-		$woo_product_id = isset( $_POST['woo_product_id'] ) ? sanitize_text_field( wp_unslash( $_POST['woo_product_id'] ) ) : null;
-		$product_title  = isset( $_POST['product_title'] ) ? sanitize_text_field( wp_unslash( $_POST['product_title'] ) ) : null;
-		$seller_meli_id = isset( $_POST['seller_meli_id'] ) ? sanitize_text_field( wp_unslash( $_POST['seller_meli_id'] ) ) : null;
-		$category_tree  = isset( $_POST['category_tree'] ) ? sanitize_text_field( wp_unslash( $_POST['category_tree'] ) ) : null;
-		$category_name  = isset( $_POST['category_name'] ) ? sanitize_text_field( wp_unslash( $_POST['category_name'] ) ) : null;
-
-		if ( empty( $category_id ) || empty( $woo_product_id ) ) {
-			wp_send_json_error( array( 'message' => 'Category ID or product ID is required' ) );
-			wp_die();
-		}
-
-		$template_id = get_post_meta( $woo_product_id, 'meliconnect_asoc_template_id', true );
-
-		if ( empty( $template_id ) ) {
-
-			$template_data = array(
-				'used_by'           => 'product',
-				'used_asoc_id'      => $woo_product_id,
-				'seller_meli_id'    => $seller_meli_id,
-				'name'              => $product_title,
-				'short_description' => 'Template created on edit product page',
-				'category_id'       => $category_id,
-				'category_name'     => $category_name,
-				'category_path'     => $category_tree,
-				'status'            => 1,
-			);
-
-			$template_id = Template::createUpdateTemplate( $template_data );
-
-			if ( ! $template_id ) {
-				wp_send_json_error( array( 'message' => 'Error creating template' ) );
-				wp_die();
-			}
-
-			update_post_meta( $woo_product_id, 'meliconnect_asoc_template_id', $template_id );
-			update_post_meta( $woo_product_id, 'meliconnect_meli_seller_id', $seller_meli_id );
-			update_post_meta( $woo_product_id, 'meliconnect_meli_category_id', $category_id );
-
-			wp_send_json_success(
-				array(
-					'message'     => 'Template created successfully',
-					'template_id' => $template_id,
-				)
-			);
-			wp_die();
-		}
-
-		$template_data = Template::deleteCategoryRelatedDataFromTemplate( $template_id );
-
-		if ( $template_data ) {
-			Template::updateTemplateData( $template_id, array( 'category_id' => $category_id ) );
-
-			wp_send_json_success( array( 'message' => 'Category updated successfully' ) );
-		}
-	}
+	
 
     public static function meliconnect_find_variation_by_meli_asoc_variation_id($meliVariationId)
     {

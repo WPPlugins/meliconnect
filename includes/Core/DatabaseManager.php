@@ -43,6 +43,10 @@ class DatabaseManager
         $this->create_or_update_sync_state();
         $this->create_or_update_sync_logs();
         $this->create_or_update_settings_snapshots();
+
+        $this->create_or_update_size_grids();
+        $this->create_or_update_size_grid_fields();
+        $this->create_or_update_size_grid_rows();
     }
 
     public function create_or_update_sync_state()
@@ -343,7 +347,7 @@ class DatabaseManager
             `woo_attribute_id` int(20) DEFAULT NULL,
             `allow_variations_tag` tinyint(1) NOT NULL DEFAULT 0, /* Attribute used in variation combination */
             `variation_attribute_tag` tinyint(1) NOT NULL DEFAULT 0, /* Attribute used as variation attribute */
-            `required_tag` tinyint(1) NOT NULL DEFAULT 0,
+            `grid_template_required_tag` tinyint(1) NOT NULL DEFAULT 0, /* Each attribute can be used to create a grid template */
             `not_apply` tinyint(1) NOT NULL DEFAULT 0, 
 			`created_at` timestamp NOT NULL DEFAULT current_timestamp(),
 			`updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
@@ -353,6 +357,96 @@ class DatabaseManager
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         dbDelta($sql);
     }
+
+    public function create_or_update_size_grids()
+    {
+        $table_name           = $this->prefix . 'size_grids';
+        $this->tables_names[] = $table_name;
+
+        $sql = "CREATE TABLE {$table_name} (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            domain_id VARCHAR(100) NOT NULL,
+            template_id VARCHAR(200) DEFAULT NULL,
+            ml_chart_id VARCHAR(100) DEFAULT NULL,
+            ml_group_id VARCHAR(100) DEFAULT NULL,
+            label VARCHAR(255) DEFAULT NULL,
+            product_id BIGINT UNSIGNED DEFAULT NULL,
+            status ENUM('draft','active','archived') DEFAULT 'draft',
+            raw_schema LONGTEXT NOT NULL,
+            row_mapping LONGTEXT NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+            PRIMARY KEY (id),
+            KEY domain_id (domain_id),
+            KEY template_id (template_id),
+            KEY product_id (product_id),
+            KEY ml_chart_id (ml_chart_id),
+            KEY status (status)
+        ) {$this->charset_collate};";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta($sql);
+    }
+
+    /* UI dinamica */
+    public function create_or_update_size_grid_fields()
+    {
+        $table_name           = $this->prefix . 'size_grid_fields';
+        $this->tables_names[] = $table_name;
+
+        $sql = "CREATE TABLE {$table_name} (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            grid_id BIGINT UNSIGNED NOT NULL,
+            ml_attribute_id VARCHAR(100) NOT NULL,
+            label VARCHAR(255) DEFAULT NULL,
+            component_type VARCHAR(50) DEFAULT NULL, 
+            is_required TINYINT(1) DEFAULT 0,
+            is_filterable TINYINT(1) DEFAULT 0,
+            sort_order INT DEFAULT 0,
+            meta LONGTEXT DEFAULT NULL, 
+            ml_attribute_name VARCHAR(255) DEFAULT NULL,
+            field_group VARCHAR(50) DEFAULT NULL,
+            field_type VARCHAR(50) DEFAULT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+            PRIMARY KEY (id),
+            KEY grid_id (grid_id),
+            KEY ml_attribute_id (ml_attribute_id),
+            KEY sort_order (sort_order)
+        ) {$this->charset_collate};";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta($sql);
+    }
+
+    /* Inputs usuario  */
+    public function create_or_update_size_grid_rows()
+    {
+        $table_name = $this->prefix . 'size_grid_rows';
+
+        $sql = "CREATE TABLE {$table_name} (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            grid_id BIGINT UNSIGNED NOT NULL,
+            variation_ids LONGTEXT NULL,
+            ml_row_id VARCHAR(100) NULL,
+            size_label VARCHAR(100) NOT NULL,
+            data LONGTEXT NOT NULL,
+            sort_order INT DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY grid_id (grid_id),
+            KEY ml_row_id (ml_row_id),
+            KEY size_label (size_label)
+        ) {$this->charset_collate};";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+        dbDelta($sql);
+    }
+
 
     public function create_or_update_process()
     {
@@ -529,6 +623,12 @@ class DatabaseManager
                 ),
                 'update' => array(
                     'meli_sub_status' => 'TEXT DEFAULT NULL',
+                ),
+            ),
+
+            'template_attributes' => array(
+                'add' => array(
+                    'grid_template_required_tag'  => 'tinyint(1) NOT NULL DEFAULT 0',
                 ),
             ),
         );

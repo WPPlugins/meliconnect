@@ -123,8 +123,21 @@ class MercadoLibreListingAdapter
     public function getTransformedListingData($meli_user_data, $woo_product_id, $template_id, $meliListingId = null, $sync_options = null)
     {
 
+        $template_owner_id = $this->getTemplateOwnerProductId($woo_product_id);
+
+        update_post_meta(
+            $template_owner_id,
+            'meliconnect_meli_seller_id',
+            $meli_user_data->user_id
+        );
+
         if (empty($template_id)) {
-            $saved_template_id = get_post_meta($woo_product_id, 'meliconnect_asoc_template_id', true);
+
+            $saved_template_id = get_post_meta(
+                $template_owner_id, // <-- padre
+                'meliconnect_asoc_template_id',
+                true
+            );
 
             if (!empty($saved_template_id)) {
                 $template_id = $saved_template_id;
@@ -229,17 +242,22 @@ class MercadoLibreListingAdapter
 
     protected function resolveOrUpdateTemplate($woo_product_id, $meli_user_data, $template_id)
     {
+        $template_owner_id = $this->getTemplateOwnerProductId($woo_product_id);
+
         if (!empty($template_id)) {
 
             $existing = Template::getTemplateData($template_id);
 
-            if (!empty($existing)) {
+            if (
+                !empty($existing)
+                && (int) $existing->used_asoc_id === (int) $template_owner_id
+            ) {
 
                 Helper::logData('Updating existing template', 'custom-export');
 
                 $this->updateTemplateData(
                     $template_id,
-                    $woo_product_id,
+                    $template_owner_id,
                     $meli_user_data
                 );
 
@@ -250,9 +268,20 @@ class MercadoLibreListingAdapter
         Helper::logData('Creating new template', 'custom-export');
 
         return $this->createTemplate(
-            $woo_product_id,
+            $template_owner_id,
             $meli_user_data
         );
+    }
+
+    protected function getTemplateOwnerProductId($woo_product_id)
+    {
+        $product = wc_get_product($woo_product_id);
+
+        if ($product && $product->is_type('variation')) {
+            return $product->get_parent_id();
+        }
+
+        return $woo_product_id;
     }
 
     protected function createTemplate($woo_product_id, $meli_user_data)
@@ -263,16 +292,22 @@ class MercadoLibreListingAdapter
             return null;
         }
 
-        $category = $this->detectMeliCategory(
-            $product->get_name(),
+        $template_owner_id = $this->getTemplateOwnerProductId($woo_product_id);
+
+        //Helper::logData('Meli user data: ' . var_export($meli_user_data, true), 'custom-export');
+
+        $category = $this->resolveCategory(
+            $woo_product_id,
             $meli_user_data
         );
 
-        $category_id = $category['category_id'] ?? 'MLA3530';
+        $category_id = $category['category_id'];
+
+        //Helper::logData('Meli category: ' . var_export($category, true), 'custom-export');
 
         $data = [
             'used_by'        => 'product',
-            'used_asoc_id'   => $woo_product_id,
+            'used_asoc_id'   => $template_owner_id, // <-- padre
             'seller_meli_id' => $meli_user_data->user_id,
             'name'           => $product->get_name(),
             'category_id'    => $category_id,
@@ -288,7 +323,7 @@ class MercadoLibreListingAdapter
         }
 
         update_post_meta(
-            $woo_product_id,
+            $template_owner_id, // <-- padre
             'meliconnect_asoc_template_id',
             $template_id
         );
@@ -303,6 +338,53 @@ class MercadoLibreListingAdapter
         return $template_id;
     }
 
+    protected function getDefaultCategoryBySite($site_id)
+    {
+        $site_id = strtoupper($site_id ?: 'MLA');
+
+        // Brasil tiene una categoría distinta
+        if ($site_id === 'MLB') {
+            return [
+                'category_id'   => $site_id . '3530',
+                'category_name' => 'Outros',
+            ];
+        }
+
+        if ($site_id === 'MPE') {
+            return [
+                'category_id'   => 'MPE112702',
+                'category_name' => 'Otros',
+            ];
+        }
+
+        return [
+            'category_id'   => $site_id . '3530',
+            'category_name' => 'Otros',
+        ];
+    }
+
+    protected function resolveCategory($woo_product_id, $meli_user_data)
+    {
+        $category = $this->detectBestCategory(
+            $woo_product_id,
+            $meli_user_data
+        );
+
+        if (empty($category['category_id'])) {
+
+            $site_id = $meli_user_data->site_id ?? 'MLA';
+
+            Helper::logData(
+                'No category detected. Using default category for site: ' . $site_id,
+                'custom-export'
+            );
+
+            return $this->getDefaultCategoryBySite($site_id);
+        }
+
+        return $category;
+    }
+
     protected function updateTemplateData(
         $template_id,
         $woo_product_id,
@@ -315,12 +397,12 @@ class MercadoLibreListingAdapter
             return;
         }
 
-        $category = $this->detectMeliCategory(
-            $product->get_name(),
+        $category = $this->resolveCategory(
+            $woo_product_id,
             $meli_user_data
         );
 
-        $category_id = $category['category_id'] ?? 'MLA3530';
+        $category_id = $category['category_id'];
 
         Template::createUpdateTemplate([
             'id'             => $template_id,
@@ -340,6 +422,74 @@ class MercadoLibreListingAdapter
             $meli_user_data,
             $category
         );
+    }
+
+    protected function getCategoryDetectionName($woo_product_id)
+    {
+        $product = wc_get_product($woo_product_id);
+
+        if (!$product) {
+            return '';
+        }
+
+        if ($product->is_type('variation')) {
+
+            $parent = wc_get_product($product->get_parent_id());
+
+            if ($parent && $parent->get_name()) {
+                return trim($parent->get_name());
+            }
+        }
+
+        return trim($product->get_name());
+    }
+
+    protected function detectBestCategory($woo_product_id, $meli_user_data)
+    {
+        $product = wc_get_product($woo_product_id);
+
+        if (!$product) {
+            return [];
+        }
+
+        $names_to_try = [
+            $this->getCategoryDetectionName($woo_product_id), // padre o propio
+            $product->get_name(), // fallback
+        ];
+
+        $names_to_try = array_unique(array_filter($names_to_try));
+
+        foreach ($names_to_try as $name) {
+
+            Helper::logData(
+                'Trying category detection with: ' . $name,
+                'custom-export'
+            );
+
+            $category = $this->detectMeliCategory(
+                $name,
+                $meli_user_data
+            );
+
+
+            if (!empty($category['category_id'])) {
+
+                Helper::logData(
+                    'Category found: ' . wp_json_encode($category),
+                    'custom-export'
+                );
+
+                update_post_meta(
+                    $woo_product_id,
+                    'meliconnect_meli_category_id',
+                    $category['category_id']
+                );
+
+                return $category;
+            }
+        }
+
+        return [];
     }
 
     protected function syncTemplateData(
@@ -633,7 +783,9 @@ class MercadoLibreListingAdapter
 
     protected function resolveWooAttributeValue($woo_product_id, $meli_attr)
     {
-        //Helper::logData('--- PRO Attribute Matching ---', 'custom-export');
+        Helper::logData('--- PRODUCT Attribute Matching ---', 'custom-export');
+
+        Helper::logData('meli_attr:' . var_export($meli_attr['id'], true), 'custom-export');
 
         $product = wc_get_product($woo_product_id);
 
@@ -643,7 +795,7 @@ class MercadoLibreListingAdapter
         }
 
         /**
-         * 🔥 Si es variación, también traer atributos del padre
+         * Si es variación, también traer atributos del padre
          */
         $woo_attributes = $product->get_attributes();
 
@@ -657,6 +809,8 @@ class MercadoLibreListingAdapter
                 );
             }
         }
+
+
 
         $meli_name  = $this->normalize($meli_attr['name']);
         $meli_id    = strtoupper($meli_attr['id'] ?? '');
@@ -682,6 +836,10 @@ class MercadoLibreListingAdapter
         // 1. MATCH CONTRA ATRIBUTOS WOO
         // =========================
         foreach ($woo_attributes as $key => $attribute) {
+            /* if($key == 'genero') { */
+            Helper::logData('Woo attribute KEY: ' . var_export($key, true), 'custom-export');
+            /* } */
+
 
             $woo_name = null;
 
@@ -703,15 +861,19 @@ class MercadoLibreListingAdapter
             }
 
             if (!$woo_name) {
+                Helper::logData('Attribute skipped', 'custom-export');
                 continue;
             }
 
             $woo_name = $this->normalize($woo_name);
 
+            /* Helper::logData('Key: ' . var_export($key, true), 'custom-export');
+            Helper::logData('Woo name: ' . var_export($woo_name, true), 'custom-export'); */
+
             /**
              * Exact match shortcut
              */
-            $exactMatch = $this->resolveExactAttributeMatch($meli_name, $woo_name, $attribute, $key, $product, $woo_product_id);
+            $exactMatch = $this->resolveExactAttributeMatch($meli_name, $woo_name, $attribute, $key, $product, $woo_product_id, $meli_attr);
 
             if ($exactMatch !== null) {
                 return $exactMatch;
@@ -729,7 +891,10 @@ class MercadoLibreListingAdapter
                 $score += 5;
             }
 
-            //Helper::logData(['meli'  => $tokenized_meli_name, 'woo'   => $tokenized_woo_name, 'score' => $score], 'custom-export');
+            /* if ($meli_attr['id'] == 'GENDER') { */
+            if ($key == 'genero') {
+                Helper::logData(['meli'  => $tokenized_meli_name, 'woo'   => $tokenized_woo_name, 'score' => $score], 'custom-export');
+            }
 
             if ($score > $best_score) {
                 $best_score = $score;
@@ -764,7 +929,7 @@ class MercadoLibreListingAdapter
              * 🔥 Caso 1: objeto (producto normal)
              */
             if (is_object($attribute) && method_exists($attribute, 'get_name')) {
-                return $this->extractWooAttributeValue($attribute, $woo_product_id);
+                return $this->extractWooAttributeValue($attribute, $woo_product_id, $meli_attr);
             }
 
             /**
@@ -853,18 +1018,20 @@ class MercadoLibreListingAdapter
         return null;
     }
 
-    protected function resolveExactAttributeMatch($meli_name, $woo_name, $attribute, $key, $product, $woo_product_id)
+    protected function resolveExactAttributeMatch($meli_name, $woo_name, $attribute, $key, $product, $woo_product_id, $meli_attr = [])
     {
 
         if ($meli_name !== $woo_name) {
             return null;
         }
 
-        /* Helper::logData([
+        Helper::logData([
             'EXACT MATCH FOUND',
+            'meli_attr' => json_encode($meli_attr,  JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'meli' => $meli_name,
             'woo'  => $woo_name,
-        ], 'custom-export'); */
+            'attribute' => json_encode($attribute,   JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ], 'custom-export');
 
         /**
          * Caso atributo Woo normal
@@ -873,9 +1040,11 @@ class MercadoLibreListingAdapter
 
             return $this->extractWooAttributeValue(
                 $attribute,
-                $woo_product_id
+                $woo_product_id,
+                $meli_attr
             );
         }
+
 
         /**
          * Caso variación
@@ -888,11 +1057,14 @@ class MercadoLibreListingAdapter
 
                 $value = $variation_attributes[$key];
 
+                $matchedValue = $this->resolveMeliValue($value, $meli_attr);
+
+
                 if (!empty($value)) {
 
                     return [
-                        'id'     => null,
-                        'name'   => $value,
+                        'id'     => $matchedValue['id'] ?? null,
+                        'name'   => $matchedValue['name'] ?? $value,
                         'struct' => null,
                     ];
                 }
@@ -901,6 +1073,45 @@ class MercadoLibreListingAdapter
 
         return null;
     }
+
+    protected function resolveMeliValue($value, $meli_attr = [])
+    {
+        $result = [
+            'id'   => null,
+            'name' => $value,
+        ];
+
+        if (
+            empty($meli_attr['values'])
+            || !is_array($meli_attr['values'])
+        ) {
+            return $result;
+        }
+
+        $normalizedValue = $this->normalize($value);
+
+        foreach ($meli_attr['values'] as $meliValue) {
+
+            if (
+                empty($meliValue['name'])
+            ) {
+                continue;
+            }
+
+            if (
+                $this->normalize($meliValue['name']) === $normalizedValue
+            ) {
+                $result['id']   = $meliValue['id'];
+                $result['name'] = $meliValue['name'];
+
+                return $result;
+            }
+        }
+
+        return $result;
+    }
+
+
 
     protected function resolveGtinValue($product)
     {
@@ -1134,8 +1345,11 @@ class MercadoLibreListingAdapter
         return strtolower(remove_accents(trim($string)));
     }
 
-    protected function extractWooAttributeValue($attribute, $woo_product_id)
-    {
+    protected function extractWooAttributeValue(
+        $attribute,
+        $woo_product_id,
+        $meli_attr = []
+    ) {
         if ($attribute->is_taxonomy()) {
 
             $terms = wc_get_product_terms(
@@ -1145,20 +1359,20 @@ class MercadoLibreListingAdapter
             );
 
             if (!empty($terms)) {
-                return [
-                    'id'   => null,
-                    'name' => $terms[0],
-                ];
+                return $this->resolveMeliValue(
+                    $terms[0],
+                    $meli_attr
+                );
             }
         } else {
 
             $options = $attribute->get_options();
 
             if (!empty($options)) {
-                return [
-                    'id'   => null,
-                    'name' => $options[0],
-                ];
+                return $this->resolveMeliValue(
+                    $options[0],
+                    $meli_attr
+                );
             }
         }
 
@@ -1228,8 +1442,8 @@ class MercadoLibreListingAdapter
 
         $url = 'https://api.mercadolibre.com/sites/' . $site_id . '/domain_discovery/search?q=' . urlencode($query);
 
-        //Helper::logData('Calling ML domain_discovery', 'custom-export');
-        //Helper::logData(['url' => $url], 'custom-export');
+        Helper::logData('Calling ML domain_discovery', 'custom-export');
+        Helper::logData(['url' => $url], 'custom-export');
 
         $response = wp_remote_get($url);
 
@@ -1241,8 +1455,8 @@ class MercadoLibreListingAdapter
 
         $body = json_decode(wp_remote_retrieve_body($response), true);
 
-        /* Helper::logData('ML response', 'custom-export');
-        Helper::logData($body, 'custom-export'); */
+        //Helper::logData('ML response', 'custom-export');
+        //Helper::logData($body, 'custom-export');
 
         if (!is_array($body) || empty($body[0]['category_id'])) {
             return null;

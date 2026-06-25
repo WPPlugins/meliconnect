@@ -93,7 +93,7 @@ class CronManager
     public function registerCrons()
     {
         if (isset($this->settings['meliconnect_import_is_disabled']) && $this->settings['meliconnect_import_is_disabled'] === 'true') {
-            Helper::logData('Import cron not registered because it is disabled.', 'cron_generals');
+            //Helper::logData('Import cron not registered because it is disabled.', 'cron_generals');
         } else {
             $this->scheduleCronEvent($this->import_hook, 'Import cron registered.');
         }
@@ -670,13 +670,13 @@ class CronManager
                     }
 
                     /**
-                     * ⚙️ SETTINGS + PRODUCT
+                     * SETTINGS + PRODUCT
                      */
                     $settings = Helper::getMeliconnectOptions('export');
                     $product  = wc_get_product($item->woo_product_id);
 
                     /**
-                     * 🧠 RESOLVER MODO
+                     * RESOLVER MODO
                      */
                     $export_mode = $this->resolveExportMode(
                         $product,
@@ -690,7 +690,7 @@ class CronManager
                     );
 
                     /**
-                     * 🚨 SPLIT MODE
+                     * SPLIT MODE
                      */
                     if ($export_mode === 'split') {
 
@@ -776,7 +776,7 @@ class CronManager
         }
 
         /**
-         * 🔍 ML permite variaciones?
+         * ML permite variaciones?
          */
         $allows_variations = Template::getTemplateMeta(
             $template_id,
@@ -790,19 +790,19 @@ class CronManager
         }
 
         /**
-         * 🔍 Validación real de variaciones
+         * Validación real de variaciones
          */
         $has_valid_variations = $this->hasValidVariationsForMeli($product, $template_id);
 
         /**
-         * 🚨 ML NO permite variaciones
+         * ML NO permite variaciones
          */
         if (!$allows_variations) {
             return 'split';
         }
 
         /**
-         * 🚨 Variaciones inválidas
+         * Variaciones inválidas
          */
         if (!$has_valid_variations) {
 
@@ -814,7 +814,7 @@ class CronManager
         }
 
         /**
-         * 🚀 Todo OK
+         * Todo OK
          */
         return 'variations';
     }

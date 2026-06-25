@@ -2,16 +2,42 @@
 
 $error = $data['error'] ?? [];
 
-/* echo PHP_EOL . '--------------------  --------------------' . PHP_EOL;
-echo '<pre>' . var_export($data['error'], true) . '</pre>';
-echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL; */
 
-if (
+/**
+ * HUB ERROR
+ */
+if (!empty($error['hub_error'])) :
+?>
+
+
+    <article class="meliconnect-message meliconnect-is-danger">
+
+        <div class="meliconnect-message-header">
+            <?php esc_html_e('Connection Error', 'meliconnect'); ?>
+        </div>
+
+        <div class="meliconnect-message-body">
+
+            <p>
+                <?php echo esc_html($error['hub_error']); ?>
+            </p>
+
+        </div>
+
+    </article>
+
+<?php
+
+/**
+ * SPLIT MODE
+ */
+elseif (
     is_array($error) &&
     isset($error['mode']) &&
     $error['mode'] === 'split' &&
     !empty($error['variations'])
 ) :
+
 ?>
 
     <div class="meliconnect-content meliconnect-has-text-left">
@@ -144,6 +170,79 @@ if (
             "><?php echo esc_html(wp_json_encode($error, JSON_PRETTY_PRINT)); ?></pre>
 
         </details> -->
+
+    </div>
+
+<?php
+
+/**
+ * SINGLE MODE
+ */
+elseif (
+    is_array($error) &&
+    isset($error['mode']) &&
+    $error['mode'] === 'single'
+) :
+
+?>
+
+    <div class="meliconnect-content meliconnect-has-text-left">
+
+        <?php if (!empty($error['errors']['item'])) : ?>
+
+            <article class="meliconnect-message meliconnect-is-danger meliconnect-mb-3">
+
+                <div class="meliconnect-message-header">
+                    <?php esc_html_e('Item errors', 'meliconnect'); ?>
+                </div>
+
+                <div class="meliconnect-message-body">
+
+                    <ul>
+
+                        <?php foreach ($error['errors']['item'] as $itemError) : ?>
+
+                            <li>
+                                <?php echo esc_html($itemError); ?>
+                            </li>
+
+                        <?php endforeach; ?>
+
+                    </ul>
+
+                </div>
+
+            </article>
+
+        <?php endif; ?>
+
+        <?php if (!empty($error['errors']['description'])) : ?>
+
+            <article class="meliconnect-message meliconnect-is-warning">
+
+                <div class="meliconnect-message-header">
+                    <?php esc_html_e('Description errors', 'meliconnect'); ?>
+                </div>
+
+                <div class="meliconnect-message-body">
+
+                    <ul>
+
+                        <?php foreach ($error['errors']['description'] as $descriptionError) : ?>
+
+                            <li>
+                                <?php echo esc_html($descriptionError); ?>
+                            </li>
+
+                        <?php endforeach; ?>
+
+                    </ul>
+
+                </div>
+
+            </article>
+
+        <?php endif; ?>
 
     </div>
 
