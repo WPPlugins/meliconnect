@@ -407,6 +407,16 @@ class ImportController implements ControllerInterface
 
         $only_active_listings = ! empty($_POST['only_active_listings']);
 
+        $clean_existing = ! empty($_POST['replace_existing']);
+
+        if ($clean_existing) {
+            Helper::logData(
+                'Cleaning pre-imported listings before import',
+                'import-actions'
+            );
+
+            UserListingToImport::reset_meli_user_listings();
+        }
 
         $manual_listing_ids = UserListingToImport::getValidatedManualListingIds();
 
@@ -444,6 +454,8 @@ class ImportController implements ControllerInterface
 
             return;
         }
+
+
 
         $listings = self::multiGetListingsData(
             $meli_user,
@@ -502,9 +514,17 @@ class ImportController implements ControllerInterface
             return;
         }
 
-        UserListingToImport::reset_meli_user_listings();
+        $result = UserListingToImport::reset_meli_user_listings();
 
-        wp_send_json_success();
+                // Verificación del resultado
+        if ($result) {
+            wp_send_json_success(esc_html__('User listings reset successfully', 'meliconnect'));
+            return;
+        }
+
+        wp_send_json_error(esc_html__('There was an error resetting the user listings', 'meliconnect'));
+        return;
+
     }
 
     public static function handleInitImportProcess()
@@ -911,6 +931,7 @@ class ImportController implements ControllerInterface
         }
 
         Helper::logData('Obteined extra data from:' . count($meli_user_listings_with_data) . ' listings', 'import-actions');
+        //Helper::logData('Meli user listings with data:' . var_export($meli_user_listings_with_data, true) , 'import-actions');
 
         return $meli_user_listings_with_data;
     }

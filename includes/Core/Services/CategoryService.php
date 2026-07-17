@@ -14,6 +14,7 @@ use Meliconnect\Meliconnect\Core\Models\UserConnection;
 class CategoryService
 {
 
+
     public static function handleLoadMeliCategories()
     {
         if (! isset($_POST['nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['nonce'])), 'meliconnect_load_meli_categories_nonce')) {
@@ -366,6 +367,228 @@ class CategoryService
         }
 
         return $stats;
+    }
+
+
+    public static function getCategory($category_id, $seller_id)
+    {
+        $seller = UserConnection::getUser($seller_id);
+
+        if (!$seller) {
+            return null;
+        }
+
+
+        $meli = self::getSellerMeli($seller_id);
+
+        $response = $meli->get(
+            '/categories/' . $category_id,
+            [
+                'access_token' => $seller->access_token
+            ]
+        );
+
+        if (
+            $response['httpCode'] !== 200 ||
+            empty($response['body'])
+        ) {
+            return null;
+        }
+
+        return $response['body'];
+    }
+
+    public static function getCategoryInfo(
+        $category_id,
+        $seller_id
+    ) {
+        $category = self::getCategory(
+            $category_id,
+            $seller_id
+        );
+
+        if (!$category) {
+            return null;
+        }
+
+        $path = [];
+
+        foreach ($category->path_from_root ?? [] as $node) {
+            $path[] = $node->name;
+        }
+
+        return [
+            'id' => $category->id,
+            'name' => $category->name,
+            'path' => implode(' > ', $path),
+            'path_from_root' => $category->path_from_root ?? [],
+            'domain_id' => $category->settings->catalog_domain ?? null,
+            'children_categories' => $category->children_categories ?? [],
+        ];
+    }
+
+    public static function getCategoryAttributes(
+        $category_id,
+        $seller_id
+    ) {
+        $seller = UserConnection::getUser($seller_id);
+
+        if (!$seller) {
+            return [];
+        }
+
+        $meli = self::getSellerMeli($seller_id);
+
+        if (!$meli) {
+            return [];
+        }
+
+        $response = $meli->get(
+            '/categories/' . $category_id . '/attributes',
+            [
+                'access_token' => $seller->access_token
+            ]
+        );
+
+        if (
+            empty($response['body'])
+        ) {
+            return [];
+        }
+
+        return is_array($response['body'])
+            ? $response['body']
+            : [];
+    }
+
+    public static function getSellerMeli($seller_id)
+    {
+        $seller = UserConnection::getUser($seller_id);
+
+        if (!$seller) {
+            return null;
+        }
+
+        return new MeliconMeli(
+            $seller->app_id,
+            $seller->secret_key,
+            $seller->access_token
+        );
+    }
+
+    public static function getCategorySizeGuides(
+        $category_id,
+        $seller_id
+    ) {
+        $seller = UserConnection::getUser($seller_id);
+
+        if (!$seller) {
+            return [];
+        }
+
+        $meli = self::getSellerMeli($seller_id);
+
+        $response = $meli->get(
+            '/categories/' . $category_id . '/size_guides',
+            [
+                'access_token' => $seller->access_token
+            ]
+        );
+
+        return is_array($response['body'])
+            ? $response['body']
+            : [];
+    }
+
+    public static function getCategorySaleTerms(
+        $category_id,
+        $seller_id
+    ) {
+        $seller = UserConnection::getUser($seller_id);
+
+        if (!$seller) {
+            return [];
+        }
+
+        $meli = self::getSellerMeli($seller_id);
+
+        $response = $meli->get(
+            '/categories/' . $category_id . '/sale_terms',
+            [
+                'access_token' => $seller->access_token
+            ]
+        );
+
+        return is_array($response['body'])
+            ? $response['body']
+            : [];
+    }
+
+    public static function getCategoryShippingPreferences(
+        $category_id,
+        $seller_id
+    ) {
+        $seller = UserConnection::getUser($seller_id);
+
+        if (!$seller) {
+            return null;
+        }
+
+        $meli = self::getSellerMeli($seller_id);
+
+        if (!$meli) {
+            return null;
+        }
+
+        $response = $meli->get(
+            '/categories/' . $category_id . '/shipping_preferences',
+            [
+                'access_token' => $seller->access_token
+            ]
+        );
+
+        if (
+            $response['httpCode'] !== 200 ||
+            empty($response['body'])
+        ) {
+            return null;
+        }
+
+        return $response['body'];
+    }
+
+    public static function getAvailableListingTypes(
+        $category_id,
+        $seller_id
+    ) {
+        $seller = UserConnection::getUser($seller_id);
+
+        if (!$seller) {
+            return [];
+        }
+
+        $meli = self::getSellerMeli($seller_id);
+
+        if (!$meli) {
+            return [];
+        }
+
+        $response = $meli->get(
+            '/users/' . $seller->user_id . '/available_listing_types',
+            [
+                'category_id'  => $category_id,
+                'access_token' => $seller->access_token,
+            ]
+        );
+
+        if (
+            $response['httpCode'] !== 200 ||
+            empty($response['body']->available)
+        ) {
+            return [];
+        }
+
+        return $response['body']->available;
     }
 
 

@@ -37,6 +37,7 @@ class WooCommerceProductAdapter {
 				'woo_product_id' => $woo_product_id,
 				'template_id'    => $template_id,
 				'domain'         => Helper::getDomainName(),
+                'version'        => MELICONNECT_VERSION,
 			),
 
 			'meli_listing' => $meli_listing_data,

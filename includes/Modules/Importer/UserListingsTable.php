@@ -248,13 +248,32 @@ class UserListingsTable extends \WP_List_Table
 
     public function column_has_product_vinculation($item)
     {
-        $text = $item['vinculated_product_id']
-            ? Helper::meliconnectPrintTag(esc_html__('To update', 'meliconnect'), 'meliconnect-is-warning')
-            : Helper::meliconnectPrintTag(esc_html__('To create', 'meliconnect'), 'meliconnect-is-danger');
+        $product_exists = false;
+        $vinculated_product_id = absint($item['vinculated_product_id'] ?? 0);
+
+        if ($vinculated_product_id > 0) {
+            $product = get_post($vinculated_product_id);
+
+            if ($product instanceof \WP_Post && $product->post_type === 'product') {
+                $product_exists = true;
+            }
+        }
+
+        $text = $product_exists
+        ? Helper::meliconnectPrintTag(
+            esc_html__('To update', 'meliconnect'),
+            'meliconnect-is-warning'
+        )
+        : Helper::meliconnectPrintTag(
+            esc_html__('To create', 'meliconnect'),
+            'meliconnect-is-danger'
+        );
 
         $subText = '';
 
-        if ($item['vinculated_product_id']) {
+        
+
+        if ($product_exists) {
             $matchMessages = array(
                 'is_product_match_by_name'  => esc_html__('Match by same Name', 'meliconnect'),
                 'is_product_match_by_sku'   => esc_html__('Match by same SKU', 'meliconnect'),
@@ -268,7 +287,13 @@ class UserListingsTable extends \WP_List_Table
             }
         }
 
-        $hasMatch      = ($item['is_product_match_by_name'] == 1 || $item['is_product_match_by_sku'] == 1 || $item['is_product_match_manually'] == 1) && isset($item['vinculated_product_id']) && ! empty($item['vinculated_product_id']);
+        $hasMatch = (
+            ($item['is_product_match_by_name'] == 1 ||
+            $item['is_product_match_by_sku'] == 1 ||
+            $item['is_product_match_manually'] == 1)
+            && $product_exists
+        );
+
         $product_type  = esc_sql($item['product_type'] ?? 'simple');
 
 
@@ -294,7 +319,7 @@ class UserListingsTable extends \WP_List_Table
                 ),
             );
         } else {
-            $actions = $item['vinculated_product_id']
+            $actions = $product_exists
                 ? array(
                     'view'               => sprintf('<a href="%s" target="_blank">' . esc_html__('View', 'meliconnect') . '</a>', esc_url(get_permalink($item['vinculated_product_id']))),
                     'edit'               => sprintf('<a href="%s" target="_blank">' . esc_html__('Edit', 'meliconnect') . '</a>', esc_url(get_edit_post_link($item['vinculated_product_id']))),

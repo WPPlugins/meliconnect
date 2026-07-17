@@ -49,7 +49,7 @@ $row_values   = $row_values ?? [];
 
                 $current_value =
                     $chart_values[$attribute['id']]
-                    ?? '';
+                    ?? ($attribute['values'][0]['name'] ?? '');
 
                 ?>
 
@@ -210,7 +210,6 @@ $row_values   = $row_values ?? [];
 
                     <?php
 
-
                     $existing_row = $group['row_values'];
 
                     $size_key = $group['size'];
@@ -229,10 +228,10 @@ $row_values   = $row_values ?? [];
                                 type="hidden"
                                 name="size_chart_groups[<?php echo esc_attr($group['size']); ?>]"
                                 value="<?php echo esc_attr(
-                                    wp_json_encode(
-                                        $group['variation_ids']
-                                    )
-                                ); ?>">
+                                            wp_json_encode(
+                                                $group['variation_ids']
+                                            )
+                                        ); ?>">
 
                         </td>
                         <?php foreach ($table_attributes as $attribute) : ?>
@@ -304,7 +303,7 @@ $row_values   = $row_values ?? [];
                                         ?? '';
                                     ?>
 
-                                   
+
 
                                     <div class="meliconnect-select">
 

@@ -565,9 +565,14 @@ class Helper {
 		// Actualizar el estado del producto en MercadoLibre
 		$response = $meli->put_v2( "/items/{$asoc_listing}", array( 'status' => $status ), array( 'access_token' => $seller_data->access_token ) );
 
+        //self::logData( "Response: " . json_encode( $response ) );
+
 		// Verificar el código de respuesta HTTP
 		if ( $response['httpCode'] !== 200 ) {
-			self::logData( "Error changing status of Listing {$asoc_listing} for product {$product_id}: {$response['body']}" );
+			self::logData(
+                "Error changing status of Listing {$asoc_listing} for product {$product_id}: " .
+                wp_json_encode($response['body'])
+            );
 			return false;
 		}
 

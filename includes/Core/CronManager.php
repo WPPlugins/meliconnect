@@ -159,7 +159,7 @@ class CronManager
         }
     }
 
-    public static function processDeleteWorker($process_id)
+    public static function processDeleteWorker($process_id = null)
     {
         self::getBatchProcessor()->run([
             'process_type' => 'delete-products-and-images',
@@ -364,7 +364,7 @@ class CronManager
                     )
                 );
 
-                Helper::logData("Fetching notifications for user {$user->nickname} with URL: $api_url", 'notifications');
+                //Helper::logData("Fetching notifications for user {$user->nickname} with URL: $api_url", 'notifications');
 
                 $response = wp_remote_get($api_url);
 
@@ -381,7 +381,7 @@ class CronManager
                 $data = json_decode($body, true);
 
                 if (empty($data['notifications'])) {
-                    Helper::logData('No notifications found for this domain.', 'notifications');
+                    //Helper::logData('No notifications found for this domain.', 'notifications');
                     continue;
                 }
 
@@ -430,10 +430,10 @@ class CronManager
                     ++$total_count;
                 }
 
-                Helper::logData("Synced {$count} notifications for user {$user->nickname}.", 'notifications');
+                //Helper::logData("Synced {$count} notifications for user {$user->nickname}.", 'notifications');
             }
 
-            Helper::logData("Notifications sync completed. Total synced across all users: {$total_count}.", 'notifications');
+            //Helper::logData("Notifications sync completed. Total synced across all users: {$total_count}.", 'notifications');
         } catch (\Exception $e) {
             Helper::logData('Error during notifications sync: ' . $e->getMessage(), 'notifications');
         } finally {
@@ -442,7 +442,7 @@ class CronManager
         }
     }
 
-    public function processUserCustomImport($process_id)
+    public function processUserCustomImport($process_id = null)
     {
         Helper::logData('--------- Init manual IMPORT ---------', 'custom-import');
 

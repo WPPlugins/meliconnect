@@ -10,6 +10,7 @@ use Meliconnect\Meliconnect\Core\Helpers\Helper;
 use Meliconnect\Meliconnect\Core\Helpers\MeliconMeli;
 use Meliconnect\Meliconnect\Core\Models\Template;
 use Meliconnect\Meliconnect\Core\Models\UserConnection;
+use Meliconnect\Meliconnect\Core\Services\SizeChartService;
 
 /**
  * Provides functionality to create or update products in WooCommerce
@@ -27,8 +28,8 @@ class WooCommerceProductCreationService
         foreach ($productsData as $product_data) {
             Helper::logData('-------------- START Processing product: ' . $product_data['title'] . '---------------- ', 'custom-import');
 
-            //Helper::logData('Received product data: ' . wp_json_encode($product_data), 'custom-import');
-            //Helper::logData('Received meliListing data: ' . wp_json_encode($meliListingData), 'custom-import');
+            /* Helper::logData('Received product data: ' . wp_json_encode($product_data), 'custom-import');
+            Helper::logData('Received meliListing data: ' . wp_json_encode($meliListingData), 'custom-import'); */
 
             if (isset($product_data['woo_product_id']) && $product_data['action'] === 'update') {
                 $woo_product = wc_get_product($product_data['woo_product_id']);
@@ -85,16 +86,16 @@ class WooCommerceProductCreationService
                 return false;
             }
 
-            $template_id = Template::createUpdateTemplateFromMeliListing('product', $woo_product->get_id(), $meliListingData);
 
-            if ($template_id) {
+
+            /*   if ($template_id) {
                 Template::deleteCreateTemplatesMetasFromMeliListing($template_id, $meliListingData);
 
                 $product_data['extra_data']['postmetas']['meliconnect_asoc_template_id'] = $template_id;
             } else {
                 Helper::logData('Error creating template for product: ' . $woo_product->get_id(), 'custom-import');
                 return false;
-            }
+            } */
 
             if (isset($product_data['extra_data']['attributes']) && $product_data['extra_data']['attributes'] !== false) {
                 $productAttributes = $this->createOrUpdateProductAttributes($woo_product, $product_data['extra_data']['attributes']);
@@ -128,6 +129,15 @@ class WooCommerceProductCreationService
 
             $woo_product->save();
 
+            $template_id = Template::createUpdateTemplateFromMeliListing('product', $woo_product->get_id(), $meliListingData);
+
+            /* Import size chart */
+            $service = SizeChartService::buildFromProduct( $woo_product->get_id());
+
+            $service->importFromListing($meliListingData);
+
+            $service->mapProductVariationsToSizeChart($product_data);
+
             $woo_products_ids[] = $woo_product->get_id();
 
             Helper::logData('------------------ END Product created with id: ' . $woo_product->get_id() . '-------------------- ', 'custom-import');
@@ -135,6 +145,9 @@ class WooCommerceProductCreationService
 
         return $woo_products_ids;
     }
+
+
+
 
     protected function convertProductType($product, $new_type)
     {
@@ -1856,27 +1869,28 @@ class WooCommerceProductCreationService
         }
     }
 
-    private function createPostmetas( $product_id, $meta_array ) {
+    private function createPostmetas($product_id, $meta_array)
+    {
 
-        if ( ! is_array( $meta_array ) || empty( $product_id ) ) {
+        if (! is_array($meta_array) || empty($product_id)) {
             return false;
         }
 
-        foreach ( $meta_array as $meta_key => $meta_value ) {
+        foreach ($meta_array as $meta_key => $meta_value) {
 
             // Normalize null values
-            if ( null === $meta_value ) {
+            if (null === $meta_value) {
                 $meta_value = '';
             }
 
             // Normalize booleans
-            if ( is_bool( $meta_value ) ) {
+            if (is_bool($meta_value)) {
                 $meta_value = $meta_value ? '1' : '0';
             }
 
             // Skip unsupported objects
-            if ( is_object( $meta_value ) ) {
-                Helper::logData( 'Skipping unsupported object: ' . var_export( $meta_value , true ), 'custom-import' );
+            if (is_object($meta_value)) {
+                Helper::logData('Skipping unsupported object: ' . var_export($meta_value, true), 'custom-import');
                 continue;
             }
 

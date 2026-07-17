@@ -27,7 +27,6 @@ class ProductEdit {
 	public $meli_category_attrs          = array();
 	public $meli_category_variable_attrs = array();
 	public $meli_category_sale_terms     = array(); // warranty, manufacturing time ,etx
-	public $matched_attrs                = array();
     public $meli_size_guides             = array();
     public $meli_size_guide_required     = false;
 
@@ -39,7 +38,7 @@ class ProductEdit {
 	public $category_shipping_preferences        = array();
 
 	public static $meliConnection = null;
-	public static $seller_data    = null;
+	public $seller_data    = null;
 
 	public $shipping_modes_names = array();
 
@@ -144,6 +143,7 @@ class ProductEdit {
 
 
 	public function meliconnect_woocommerce_save_product_variation( $variation, $i ) {
+        
 		if ( ! isset( $_POST['meliconnect_variation_nonce'] ) || ! check_admin_referer( 'meliconnect_save_product_variation_nonce', 'meliconnect_variation_nonce' ) ) {
 			// Si el nonce no es válido, aborta la ejecución
 			wp_die( 'Invalid nonce. Please reload the page and try again.' );
@@ -429,69 +429,37 @@ class ProductEdit {
            return;
        }
 
-		$data             = $this->get_match_data( $attribute, $i );
+       $match = TemplateAttributeMatcherService::matchAttribute(
+            $attribute,
+            $this->meli_category_attrs
+        );
+        
+
+
+		$data = [
+            'i' => $i,
+            'current_attr_name' => $match['woo']['name'],
+            'current_attr_options' => $match['woo']['values'],
+            'find_in_meli_attr' => $match['meli'],
+            'escaped_attr_value' => htmlspecialchars(
+                wp_json_encode($match),
+                ENT_QUOTES,
+                'UTF-8'
+            ),
+            'attribute_tags_info' => $this->getAttributeTagsInfo(
+                $match['meli']
+            ),
+        ];
+
+
+
 		$data['instance'] = $this;
 
 		Helper::load_partial( 'includes/Core/Views/Partials/meliconnect_product_edit_match_atts.php', $data, false );
 	}
 
-	public function get_match_data( $attribute, $i ) {
-		$taxonomy_object = $attribute->get_taxonomy_object();
-
-		// Determinar el nombre del atributo
-		if ( ! empty( $taxonomy_object ) && isset( $taxonomy_object->attribute_label ) && ! empty( $taxonomy_object->attribute_label ) ) {
-			$current_attr_name = $taxonomy_object->attribute_label;
-		} else {
-			$current_attr_name = $attribute->get_name();
-		}
-
-		// Obtener opciones del atributo
-		$current_attr_options = $attribute->get_options();
-
-		// Si es una taxonomía, obtener los nombres de los términos
-		if ( $attribute->is_taxonomy() ) {
-			$taxonomy_name = $attribute->get_name();
-			$term_names    = array();
-			foreach ( $current_attr_options as $term_id ) {
-				$term = get_term_by( 'id', $term_id, $taxonomy_name );
-				if ( $term && ! is_wp_error( $term ) ) {
-					$term_names[] = $term->name;
-				}
-			}
-			$current_attr_options = $term_names;
-		}
-
-        
-
-		// Buscar coincidencias en MercadoLibre
-		$find_in_meli_attr   = $this->findTaxonomyInMeliAttrs( $current_attr_name );
 
 
-		$template_attr_value = null;
-		$escaped_attr_value  = '';
-
-		if ( $find_in_meli_attr ) {
-			$this->matched_attrs[] = $find_in_meli_attr;
-			$template_attr_value   = array(
-				'meli' => $find_in_meli_attr,
-				'woo'  => array(
-					'attribute_id' => $attribute->get_id(),
-					'name'         => $current_attr_name,
-					'values'       => $current_attr_options,
-				),
-			);
-			$escaped_attr_value    = htmlspecialchars( wp_json_encode( $template_attr_value ), ENT_QUOTES, 'UTF-8' );
-		}
-
-		return array(
-			'i'                    => $i,
-			'current_attr_name'    => $current_attr_name,
-			'current_attr_options' => $current_attr_options,
-			'find_in_meli_attr'    => $find_in_meli_attr,
-			'escaped_attr_value'   => $escaped_attr_value,
-			'attribute_tags_info'  => $this->getAttributeTagsInfo( $find_in_meli_attr ),
-		);
-	}
 
 	public function getAttributeTagsInfo( $attribute ) {
 		$attribute = json_decode( json_encode( $attribute ), true );
@@ -558,28 +526,15 @@ class ProductEdit {
 
 
 
-	public static function getMeliConnection() {
-		if ( self::$meliConnection === null ) {
-			$seller_data       = self::getSellerData();
-			self::$seller_data = $seller_data;
 
-			if ( ! empty( $seller_data ) && ! empty( $seller_data->access_token ) ) {
-				self::$meliConnection = new MeliconMeli( $seller_data->app_id, $seller_data->secret_key, $seller_data->access_token );
-			}
+	private function getSellerData() {
+		
+		$seller_id      = get_post_meta( $this->woo_product_id, 'meliconnect_meli_seller_id', true );
+		
+        if ( ! empty( $seller_id ) ) {
+			return UserConnection::getUser( $seller_id );
 		}
-
-		return self::$meliConnection;
-	}
-
-	private static function getSellerData() {
-		global $post;
-		if ( $post && $post->post_type === 'product' ) {
-			$woo_product_id = $post->ID;
-			$seller_id      = get_post_meta( $woo_product_id, 'meliconnect_meli_seller_id', true );
-			if ( ! empty( $seller_id ) ) {
-				return UserConnection::getUser( $seller_id );
-			}
-		}
+		
 		return null;
 	}
 
@@ -592,17 +547,50 @@ class ProductEdit {
 
 		global $post;
 
-		$meli        = self::getMeliConnection();
-		$seller_data = self::$seller_data;
+        /*
+        |--------------------------------------------------------------------------
+        | Prevent reload product data in each variation
+        |--------------------------------------------------------------------------
+        */
+        if (
+            !empty($this->woo_product_id)
+        ) {
+            return true;
+        }
 
-		if ( isset( $this->woo_product_id ) && ! empty( $this->woo_product_id ) ) {
-			// prevent reload product data in each variation
-			return true;
-		}
+        /*
+        |--------------------------------------------------------------------------
+        | Validate product
+        |--------------------------------------------------------------------------
+        */
+        if (
+            !$post ||
+            $post->post_type !== 'product'
+        ) {
+            return false;
+        }
 
-		if ( $post && $post->post_type === 'product' ) {
-			$this->woo_product_id = $post->ID;
-		}
+
+        $this->woo_product_id = $post->ID;
+
+
+        if (empty($this->woo_product_id)) {
+            return false;
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Seller
+        |--------------------------------------------------------------------------
+        */
+        $this->seller_data = $this->getSellerData();
+
+        $seller_data = $this->seller_data;
+
+        if (empty($this->seller_data)) {
+            return false;
+        }
 
 		$template_id = get_post_meta( $this->woo_product_id, 'meliconnect_asoc_template_id', true );
 
@@ -620,43 +608,29 @@ class ProductEdit {
 		$meli_category_id = get_post_meta( $this->woo_product_id, 'meliconnect_meli_category_id', true );
 
 
-        
-        //Get size guide 
-        if (!empty($meli_category_id) && !empty($meli) && !empty($seller_data)) {
-
-            $size_guides_response = $meli->getWithHeader(
-                'categories/' . $meli_category_id . '/size_guides',
-                $seller_data->access_token
-            );
-
-            if (
-                isset($size_guides_response['body']) &&
-                is_array($size_guides_response['body'])
-            ) {
-                $this->meli_size_guides = $size_guides_response['body'];
-            } else{
-                $this->meli_size_guides = array();
-            }
-        }
-
         //Get category data
 		if ( ! empty( $meli_category_id ) ) {
-			$meli_category_data = MeliconMeli::simpleGet( 'https://api.mercadolibre.com/categories/' . $meli_category_id );
 
-			if ( ! empty( $meli_category_data ) ) {
-				$this->meli_category_data = $meli_category_data;
-				$this->formatCategoryData( $meli_category_data ); // Condition, Currencies, Buying_modes
-			}
+            //Get size guide 
+            $this->meli_size_guides = CategoryService::getCategorySizeGuides(
+                $meli_category_id,
+                $seller_data->user_id
+            );
 
-			if ( ! empty( $meli ) && ! empty( $seller_data ) ) {
-				$meli_category_attrs_response = $meli->getWithHeader( 'categories/' . $meli_category_id . '/attributes', $seller_data->access_token );
+			$category = CategoryService::getCategory(
+                $meli_category_id,
+                $seller_data->user_id
+            );
 
-				if ( isset( $meli_category_attrs_response['body'] ) && is_array( $meli_category_attrs_response['body'] ) ) {
-					$meli_category_attrs = $meli_category_attrs_response['body'];
-				} else {
-					$meli_category_attrs = array();
-				}
-			}
+            if ($category) {
+                $this->meli_category_data = $category;
+                $this->formatCategoryData($category);
+            }
+
+			$meli_category_attrs = CategoryService::getCategoryAttributes(
+                $meli_category_id,
+                $seller_data->user_id
+            );
 
 			if ( ! empty( $meli_category_attrs ) ) {
                 $this->meli_category_attrs = $meli_category_attrs;
@@ -677,59 +651,48 @@ class ProductEdit {
 				
 			}
 
-			if ( ! empty( $meli ) && ! empty( $seller_data ) ) {
-				$meli_sale_terms_response = $meli->getWithHeader( 'categories/' . $meli_category_id . '/sale_terms', $seller_data->access_token );
+			$this->meli_category_sale_terms = CategoryService::getCategorySaleTerms(
+                $meli_category_id,
+                $seller_data->user_id
+            );
 
-				if ( isset( $meli_sale_terms_response['body'] ) && is_array( $meli_sale_terms_response['body'] ) ) {
-					$meli_category_sale_terms = $meli_category_attrs_response['body'];
-				} else {
-					$meli_category_sale_terms = array();
-				}
-			}
+            $this->formatSaleTerms(
+                $this->meli_category_sale_terms
+            );
 
-			// $meli_category_sale_terms = MeliconMeli::simpleGet('https://api.mercadolibre.com/categories/' . $meli_category_id . '/sale_terms');
+            $shipping_preferences = CategoryService::getCategoryShippingPreferences(
+                $meli_category_id,
+                $seller_data->user_id
+            );
 
-			if ( ! empty( $meli_category_sale_terms ) ) {
-				$this->meli_category_sale_terms = $meli_category_sale_terms;
-				// Adds sale terms to view selects array
-				$this->formatSaleTerms( $meli_category_sale_terms );
-			}
+            if (
+                $shipping_preferences &&
+                isset($shipping_preferences->logistics)
+            ) {
+
+                $this->category_shipping_preferences = $shipping_preferences;
+
+                $this->select_options['shipping_methods'] =
+                    $this->formatCategoryShippingPreferencesResponse(
+                        $shipping_preferences->logistics
+                    );
+            }
+
+            $this->listing_types_by_category_and_seller =
+                CategoryService::getAvailableListingTypes(
+                    $meli_category_id,
+                    $seller_data->user_id
+                );
+
+            if (!empty($this->listing_types_by_category_and_seller)) {
+
+                $this->formatListingTypesResponse(
+                    $this->listing_types_by_category_and_seller
+                );
+            }
 		}
 
-		if ( ! empty( $meli ) && ! empty( $seller_data ) ) {
-
-			$this->formatChannels( $seller_data );
-
-			// Get available listing types by category and seller
-			$listing_types_by_category_and_seller_response = $meli->getWithHeader( 'users/' . $seller_data->user_id . '/available_listing_types?category_id=' . $meli_category_id, $seller_data->access_token );
-
-			if ( isset( $listing_types_by_category_and_seller_response['body']->available ) ) {
-				$this->listing_types_by_category_and_seller = $listing_types_by_category_and_seller_response['body']->available;
-
-				$this->formatListingTypesResponse( $listing_types_by_category_and_seller_response['body']->available );
-			}
-
-			// Get official stores by category and seller
-
-			// $official_stores_by_seller_response = MeliconMeli::simpleGet('https://api.mercadolibre.com/users/' . $seller_data->user_id . '/brands');
-
-			// $official_stores_by_seller_response = $meli->getWithHeader('users/' . $seller_data->user_id . '/brands', $seller_data->access_token);
-			// $official_stores_by_seller_response = $meli->getWithHeader('/users/1477536226/brands', $seller_data->access_token);
-
-			if ( isset( $official_stores_by_seller_response['body']->brands ) ) {
-				$this->official_stores_by_seller = $this->formatOfficialStroresResponse( $official_stores_by_seller_response['body']->brands );
-			}
-
-			if ( ! empty( $meli_category_id ) ) {
-				$category_shipping_preferences_response = $meli->getWithHeader( 'categories/' . $meli_category_id . '/shipping_preferences', $seller_data->access_token );
-
-				if ( isset( $category_shipping_preferences_response['body']->logistics ) ) {
-					$this->category_shipping_preferences = $category_shipping_preferences_response['body'];
-
-					$this->select_options['shipping_methods'] = $this->formatCategoryShippingPreferencesResponse( $category_shipping_preferences_response['body']->logistics );
-				}
-			}
-		}
+        $this->formatChannels( $seller_data );
 
 		/*
 		echo PHP_EOL . '-------------------- meli_category_sale_terms --------------------' . PHP_EOL;
@@ -860,6 +823,13 @@ class ProductEdit {
 	}
 
 	public function formatCategoryData( $meli_category_data ) {
+
+        if (is_object($meli_category_data)) {
+            $meli_category_data = json_decode(
+                json_encode($meli_category_data),
+                true
+            );
+        }
 
 		if ( isset( $meli_category_data['settings']['buying_modes'] ) ) {
 			$this->select_options['buying_modes'] = array();
@@ -1040,67 +1010,16 @@ class ProductEdit {
 
 	public function getPendingRequiredAttrs()
     {
-        $used_attrs = $this->matched_attrs;
-        $meli_attrs = $this->meli_category_attrs;
+        $product = wc_get_product($this->woo_product_id);
 
-        // IDs de atributos usados
-        $used_attr_ids = array_column($used_attrs, 'id');
+        if (! $product) {
+            return [];
+        }
 
-        // Detectar si existe algún GTIN cargado
-        $has_gtin = false;
-
-        $gtin_attr_ids = array(
-            'GTIN',
-            'EAN',
-            'UPC',
-            'ISBN',
+        return TemplateAttributeMatcherService::getPendingRequiredAttributes(
+            $product,
+            $this->meli_category_attrs
         );
-
-        foreach ($used_attr_ids as $used_attr_id) {
-
-            if (in_array($used_attr_id, $gtin_attr_ids, true)) {
-                $has_gtin = true;
-
-                //Helper::logData("Has GTIN as a required attribute: {$used_attr_id}", 'custom-export');
-                break;
-            }
-        }
-
-        $pending_required_attrs_names = array();
-
-        foreach ($meli_attrs as $meli_attr) {
-
-            if (! $this->isRequiredAttribute($meli_attr)) {
-                continue;
-            }
-
-            $id = is_array($meli_attr)
-                ? ($meli_attr['id'] ?? null)
-                : ($meli_attr->id ?? null);
-
-            $name = is_array($meli_attr)
-                ? ($meli_attr['name'] ?? '')
-                : ($meli_attr->name ?? '');
-
-            /*
-            * Si ya existe GTIN,
-            * EMPTY_GTIN_REASON deja de ser requerido
-            */
-            if (
-                $has_gtin &&
-                'EMPTY_GTIN_REASON' === $id
-            ) {
-                continue;
-            }
-
-            // Si no está usado => pendiente
-            if (! in_array($id, $used_attr_ids, true)) {
-
-                $pending_required_attrs_names[] = $name;
-            }
-        }
-
-        return $pending_required_attrs_names;
     }
 
 	public function isRequiredAttribute( $meli_attr ) {
@@ -1132,19 +1051,20 @@ class ProductEdit {
 
 
 
-	public function attr_is_matched( $attr_name ) {
-		$matched_attrs = $this->matched_attrs;
+	public function attr_is_matched($attr_name)
+    {
+        $product = wc_get_product($this->woo_product_id);
 
-		if ( ! empty( $matched_attrs ) && is_array( $matched_attrs ) ) {
-			foreach ( $matched_attrs as $matched ) {
-				if ( $matched->name === $attr_name ) {
-					return true;
-				}
-			}
-		}
+        if (! $product) {
+            return false;
+        }
 
-		return false;
-	}
+        return TemplateAttributeMatcherService::isMatchedAttribute(
+            $product,
+            $this->meli_category_attrs,
+            $attr_name
+        );
+    }
 
 	public function get_attr_value_type( $attr ) {
 		if ( is_object( $attr ) ) {
@@ -1278,30 +1198,7 @@ class ProductEdit {
 
 
 
-	public function findTaxonomyInMeliAttrs( $attrName ) {
 
-
-
-		if ( isset( $attrName ) && ! empty( $this->meli_category_attrs ) && is_array( $this->meli_category_attrs ) ) {
-            
-            $normalizedAttrName = Helper::normalizeString($attrName);
-
-			foreach ( $this->meli_category_attrs as $key => $value ) {
-
-                $normalizedName = Helper::normalizeString($value->name ?? '');
-                $normalizedId   = Helper::normalizeString($value->id ?? '');
-
-                if (
-                    $normalizedName === $normalizedAttrName ||
-                    $normalizedId === $normalizedAttrName
-                ) {
-                    return $value;
-                }
-			}
-		}
-
-		return false;
-	}
 
 
 	public function add_mercadolibre_product_tab( $tabs ) {
@@ -1386,6 +1283,8 @@ class ProductEdit {
             'lock_seller_selection' =>
                 !empty($seller_meli_id) && count($seller_ids_and_names) > 1,
         );
+
+        
 
 		// Cargar la vista con los datos
 		Helper::load_partial( 'includes/Core/Views/Partials/meliconnect_product_edit_mercadolibre_tab.php', $mercadolibre_view_data );

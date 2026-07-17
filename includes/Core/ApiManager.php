@@ -150,7 +150,7 @@ class ApiManager
             );
         }
 
-        Helper::logData('------ START SYNC PRODUCT CALLBACK ------', 'sync_product_callback');
+       
 
         // ===============================
         // SETTINGS
@@ -159,16 +159,19 @@ class ApiManager
 
         if (!(new self())->shouldHandleTopic($topic, $syncOptions)) {
 
-            Helper::logData(
+            /* Helper::logData(
                 "Sync skipped by settings: topic={$topic} DISABLED",
                 'sync_product_callback'
-            );
+            ); */
 
             return rest_ensure_response([
                 'success' => true,
                 'skipped' => true,
             ]);
         } else {
+
+            Helper::logData('------ START SYNC PRODUCT CALLBACK ------', 'sync_product_callback');
+            
             Helper::logData(
                 "Sync enabled: topic={$topic}",
                 'sync_product_callback'

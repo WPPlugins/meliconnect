@@ -27,9 +27,14 @@ $selected_seller         = isset( $_GET['seller_filter'] ) ? sanitize_text_field
 $total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTable::record_count();
 
 
+
+
 // phpcs:enable WordPress.Security.NonceVerification.Recommended
 ?>
 
+<script>
+const hasPreImportedListings = <?php echo $data['meli_user_listings_to_import_count'] > 0 ? 'true' : 'false'; ?>;
+</script>
 
 <!-- START MCSYNCAPP -->
 <div id="meliconnect-page-importer-main" class="meliconnect-app">

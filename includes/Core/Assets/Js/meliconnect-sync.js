@@ -111,7 +111,7 @@ jQuery(function ($) {
                     <td>${row.action}</td>
                     <td>${badgeStatus(row.status)}</td>
                     <td>${row.source}</td>
-                    <td><button class="meliconnect-button meliconenct-sm show-settings" data-settings="${encodeURIComponent(row.settings || '')}">View</button></td>
+                    <td><button class="meliconnect-button meliconenct-sm meliconnect-show-settings" data-settings="${encodeURIComponent(row.settings || '')}">View</button></td>
                 </tr>
 
                 <tr class="log-details" id="details-${row.id}" style="display:none;">
@@ -359,7 +359,7 @@ jQuery(function ($) {
     });
 
     // settings popup 
-    jQuery(document).on('click', '.show-settings', function (e) {
+    jQuery(document).on('click', '.meliconnect-show-settings', function (e) {
         e.stopPropagation();
 
         let settings = jQuery(this).data('settings') || '';

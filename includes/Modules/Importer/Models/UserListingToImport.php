@@ -287,7 +287,7 @@ class UserListingToImport
 
 
 
-    public static function groupListingsByFamily($meli_user_listings_data)
+    public static function groupListingsByFamily(array $meli_user_listings_data): array
     {
         $families = [];
 
@@ -295,11 +295,12 @@ class UserListingToImport
 
             $family_id = $listing_data['family_id'] ?? null;
 
-            if (empty($family_id)) {
-                continue;
-            }
+            // Si no tiene family_id, usar una clave temporal
+            $group_key = !empty($family_id)
+                ? $family_id
+                : '__single__' . $meli_listing_id;
 
-            $families[$family_id][$meli_listing_id] = $listing_data;
+            $families[$group_key][$meli_listing_id] = $listing_data;
         }
 
         return $families;
@@ -537,14 +538,7 @@ class UserListingToImport
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $result = $wpdb->query("DELETE FROM {$table_name}");
 
-        // Verificación del resultado
-        if ($result) {
-            wp_send_json_success(esc_html__('User listings reset successfully', 'meliconnect'));
-            return;
-        }
-
-        wp_send_json_error(esc_html__('There was an error resetting the user listings', 'meliconnect'));
-        return;
+        return $result;
     }
 
 

@@ -325,7 +325,7 @@ jQuery(document).ready(function ($) {
                             var currentUrl = window.location.href;
                             var newUrl = new URL(currentUrl);
                             newUrl.searchParams.set('show_sync_error', 'true');
-                            //window.location.href = newUrl;
+                            window.location.href = newUrl;
                         }
                     });
                 }

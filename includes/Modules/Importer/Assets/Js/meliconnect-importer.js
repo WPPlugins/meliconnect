@@ -201,17 +201,58 @@ jQuery(document).ready(function ($) {
     $(document).on('click', '#meliconnect-get-all-listings', function (e) {
         e.preventDefault();
         $(this).closest('.meliconnect-dropdown').removeClass('meliconnect-is-active');
-        getMeliUserListings(0);
+        askImportMode((replaceExisting) => {
+            getMeliUserListings(0, [], replaceExisting);
+        });
+        //getMeliUserListings(0);
     });
 
     $(document).on('click', '#meliconnect-get-active-listings', function (e) {
         e.preventDefault();
         $(this).closest('.meliconnect-dropdown').removeClass('meliconnect-is-active');
-        getMeliUserListings(1);
+        askImportMode((replaceExisting) => {
+            getMeliUserListings(1, [], replaceExisting);
+        });
+        //getMeliUserListings(1);
     });
 
+    function askImportMode(callback) {
 
-    function getMeliUserListings(onlyActive = 0, listingIds = []) {
+        if (!hasPreImportedListings) {
+            callback(0);
+            return;
+        }
+
+        MeliconSwal.fire({
+            icon: 'question',
+            title: 'Pre-imported listings already exist',
+            html: '<p>How would you like to continue?</p>',
+            showCancelButton: true,
+            showDenyButton: true,
+            confirmButtonText: 'Replace current listings',
+            denyButtonText: 'Keep current listings and add new ones',
+            cancelButtonText: 'Cancel',
+            buttonsStyling: false,
+            customClass: {
+                popup: 'meliconnect-import-mode-modal',
+                actions: 'meliconnect-import-mode-actions',
+                confirmButton: 'meliconnect-button meliconnect-is-primary',
+                denyButton: 'meliconnect-button meliconnect-is-info',
+                cancelButton: 'meliconnect-button meliconnect-is-secondary'
+            }
+        }).then((result) => {
+
+            if (result.isConfirmed) {
+                callback(1);
+            } else if (result.isDenied) {
+                callback(0);
+            }
+
+        });
+    }
+
+
+    function getMeliUserListings(onlyActive = 0, listingIds = [], replaceExisting = 0) {
 
         var form = $('#meliconnect-get-meli-user-listings')[0];
         var formData = new FormData(form);
@@ -221,6 +262,7 @@ jQuery(document).ready(function ($) {
         formData.append('action', 'meliconnect_get_meli_user_listings');
         formData.append('nonce', meliconnect_translations.get_listings_nonce);
         formData.append('only_active_listings', onlyActive);
+        formData.append('replace_existing', replaceExisting);
 
         if (listingIds.length) {
             listingIds.forEach(id => {
@@ -551,7 +593,11 @@ MLA111111111"
                 return;
             }
 
-            getMeliUserListings(0, result.value);
+            const listingIds = result.value;
+
+            askImportMode((replaceExisting) => {
+                getMeliUserListings(0, listingIds, replaceExisting);
+            });
 
         });
 

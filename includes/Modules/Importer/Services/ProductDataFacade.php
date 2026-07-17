@@ -59,22 +59,8 @@ class ProductDataFacade {
         //Helper::logData( 'Transformed data: ' . print_r( $transformedData, true ), 'custom-import' );
 
 		// create woocommerce product
-		$woo_products_ids = $this->productCreationService->createProduct( $transformedData['data'], $meli_listing_data['data'] );
+		$this->productCreationService->createProduct( $transformedData['data'], $meli_listing_data['data'] );
 
-		if ( isset( $woo_products_ids ) && ! empty( $woo_products_ids ) && is_array( $woo_products_ids ) ) {
-			foreach ( $woo_products_ids as $woo_product_id ) {
-
-				// $template_id = Template::createUpdateTemplateFromMeliListing('product', $woo_product_id, $meli_listing_data['data']);
-				$template_id = get_post_meta( $woo_product_id, 'meliconnect_asoc_template_id', true );
-
-				if ( $template_id ) {
-					// Deletes and Creates template attributes
-					Template::deleteCreateTemplatesAttributesFromMeliListing( $template_id, $meli_listing_data['data'], $woo_product_id );
-				} else {
-					Helper::logData( 'Error creating template for product: ' . $woo_product_id, 'custom-import' );
-				}
-			}
-		}
 
 		return true;
 	}

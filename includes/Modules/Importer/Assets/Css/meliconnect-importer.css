@@ -47,3 +47,18 @@
     word-break: break-word;
     text-align: left !important;
 }
+
+
+.meliconnect-import-mode-actions{
+    display:flex !important;
+    flex-direction:column;
+    width:100%;
+    gap:10px;
+}
+
+.meliconnect-import-mode-actions .swal2-confirm,
+.meliconnect-import-mode-actions .swal2-deny,
+.meliconnect-import-mode-actions .swal2-cancel{
+    width:100%;
+    margin:0 !important;
+}

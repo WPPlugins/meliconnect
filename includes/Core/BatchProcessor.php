@@ -164,16 +164,62 @@ class BatchProcessor
     /**
      * LOCK con TTL
      */
+
     private function acquireLock($lock_name, $log_channel, $ttl)
     {
+        Helper::logData(
+            'LOCK NAME=' . $lock_name,
+            $log_channel
+        );
+
         $existing_lock = get_option($lock_name);
 
-        // limpiar lock viejo
-        if ($existing_lock && (time() - $existing_lock) > $ttl) {
-            delete_option($lock_name);
+        if ($existing_lock) {
+
+            $age = time() - (int) $existing_lock;
+
+            Helper::logData(
+                "AGE={$age} TTL={$ttl}",
+                $log_channel
+            );
+
+            if ($age > $ttl) {
+
+                Helper::logData(
+                    'Deleting expired lock...',
+                    $log_channel
+                );
+
+                delete_option($lock_name);
+
+                // limpiar object cache (LiteSpeed / Redis / Memcached)
+                wp_cache_delete(
+                    $lock_name,
+                    'options'
+                );
+
+                Helper::logData(
+                    'Expired lock removed.',
+                    $log_channel
+                );
+
+                $existing_lock = false;
+            }
         }
 
-        $lock_acquired = add_option($lock_name, time(), '', 'no');
+        wp_cache_delete($lock_name, 'options');
+
+        $lock_acquired = add_option(
+            $lock_name,
+            time(),
+            '',
+            'no'
+        );
+
+        Helper::logData(
+            "add_option=" . ($lock_acquired ? 'true' : 'false'),
+            $log_channel
+        );
 
         if (!$lock_acquired) {
 
@@ -194,7 +240,13 @@ class BatchProcessor
     private function releaseLock($lock_name)
     {
         delete_option($lock_name);
+
+        wp_cache_delete(
+            $lock_name,
+            'options'
+        );
     }
+
 
     /**
      * Self-healing cron

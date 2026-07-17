@@ -33,6 +33,7 @@ class SizeChartService
         'garment' => [],
     ];
     protected $chart_attributes = [];
+    protected $input_attributes = [];
     protected $row_attributes = [];
 
     /* Identifica variation id para persistir ml_row_id al guardar */
@@ -88,117 +89,7 @@ class SizeChartService
     }
 
 
-    public static function syncTemplateAttributesFromSizeGrid($product_id)
-    {
-        global $wpdb;
 
-        $table = $wpdb->prefix . 'meliconnect_template_attributes';
-
-        // 1. obtener template + grid activo del producto
-        $template_id = get_post_meta($product_id, 'meliconnect_asoc_template_id', true);
-
-        if (empty($template_id)) {
-            return false;
-        }
-
-        $grid = $wpdb->get_row(
-            $wpdb->prepare(
-                "SELECT * 
-             FROM {$wpdb->prefix}meliconnect_size_grids 
-             WHERE product_id = %d AND status = 'active'
-             LIMIT 1",
-                $product_id
-            )
-        );
-
-        //Helper::logData('grid: ' . var_export($grid, true));
-
-        if (!$grid) {
-            /* Helper::logData('not found grid for product ' . $product_id); */
-            return false;
-        }
-
-        // 2. limpiar SOLO lo que vamos a reconstruir
-        $wpdb->delete($table, [
-            'template_id'       => $template_id,
-            'used_by'           => 'product',
-            'meli_attribute_id' => 'SIZE_GRID_ID'
-        ]);
-
-        $wpdb->delete($table, [
-            'template_id'       => $template_id,
-            'used_by'           => 'variation',
-            'meli_attribute_id' => 'SIZE_GRID_ROW_ID'
-        ]);
-
-        // 3. insertar GRID (nivel producto)
-        $wpdb->insert($table, [
-            'template_id'         => $template_id,
-            'used_by'             => 'product',
-            'used_asoc_id'        => $product_id,
-            'meli_attribute_id'   => 'SIZE_GRID_ID',
-            'meli_attribute_name' => 'Size Grid',
-            'meli_value_id'       => $grid->ml_chart_id,
-            'meli_value_name'     => $grid->ml_chart_id,
-        ]);
-
-        // 4. obtener rows del grid
-        $rows = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT * 
-             FROM {$wpdb->prefix}meliconnect_size_grid_rows 
-             WHERE grid_id = %d",
-                $grid->id
-            )
-        );
-
-        /* Helper::logData('rows: ' . var_export($rows, true)); */
-
-        if (empty($rows)) {
-            Helper::logData('not found rows for grid ' . $grid->id);
-            return false;
-        }
-
-        foreach ($rows as $row) {
-
-            /* Helper::logData('ROW RAW: ' . var_export($row, true)); */
-
-            if (empty($row->variation_ids)) {
-                /* Helper::logData('SKIP row (no variation_ids)'); */
-                continue;
-            }
-
-            $variation_ids = json_decode($row->variation_ids, true) ?: [];
-
-            /* Helper::logData([
-                'variation_ids_raw' => $row->variation_ids,
-                'decoded' => json_decode($row->variation_ids, true),
-                'json_error' => json_last_error_msg(),
-            ]); */
-
-            foreach ($variation_ids as $variation_id) {
-
-                $result = $wpdb->insert($table, [
-                    'template_id'         => $template_id,
-                    'used_by'             => 'variation',
-                    'used_asoc_id'        => $variation_id,
-                    'meli_attribute_id'   => 'SIZE_GRID_ROW_ID',
-                    'meli_attribute_name' => 'Size Grid Row',
-                    'meli_value_id'       => $row->ml_row_id,
-                    'meli_value_name'     => $row->size_label,
-                ]);
-
-                /* if ($result === false) {
-                    Helper::logData([
-                        'DB ERROR' => $wpdb->last_error,
-                        'QUERY' => $wpdb->last_query
-                    ]);
-                }  */
-            }
-        }
-
-        return true;
-    }
 
     public function mergeRowsWithLocalData(
         array $form_data,
@@ -411,7 +302,7 @@ class SizeChartService
                 }
             }
 
-            self::syncTemplateAttributesFromSizeGrid($product_id);
+            //self::syncTemplateAttributesFromSizeGrid($product_id);
 
             wp_send_json_success([
                 'chart_id' => $response['body']['id'],
@@ -535,6 +426,8 @@ class SizeChartService
             $chart_attributes,
             $rows
         ); */
+
+
 
         if (!empty($errors)) {
 
@@ -823,14 +716,17 @@ class SizeChartService
 
 
         /*
-     * Filas
-     */
+        * Filas
+        */
+        //Helper::logData('chart->rows: ' . var_export($chart->rows, true));
         if (!empty($chart->rows)) {
 
             foreach ($chart->rows as $row) {
 
 
                 $normalized_row = [];
+
+                $normalized_row['ml_row_id'] = $row->id ?? null;
 
                 foreach ($row->attributes as $attribute) {
 
@@ -956,22 +852,43 @@ class SizeChartService
             $seller_data->access_token
         );
 
-        $category = $meli->get(
-            '/categories/' . $category_id,
-            ['access_token' => $seller_data->access_token]
+        $category_info = CategoryService::getCategoryInfo(
+            $category_id,
+            $seller_id
         );
 
-        $domain_id = $category['body']->settings->catalog_domain ?? null;
-
-        if (empty($domain_id)) {
-            throw new \Exception(__('Category domain not found.', 'meliconnect'));
+        if (!$category_info) {
+            throw new \Exception(
+                __('Category not found.', 'meliconnect')
+            );
         }
 
-        $grid_attrs = Template::getTemplateMeta(
+        $domain_id = $category_info['domain_id'];
+
+        if (empty($domain_id)) {
+            throw new \Exception(
+                __('Category domain not found.', 'meliconnect')
+            );
+        }
+
+        $required = Template::getTemplateMeta(
             $template_id,
             'rules_grid_template_required',
             []
         );
+
+        $filters = Template::getTemplateMeta(
+            $template_id,
+            'rules_grid_filter',
+            []
+        );
+
+        $grid_attrs = array_values(array_unique(array_merge(
+            $required,
+            $filters
+        )));
+
+
         //Helper::logData('Grid attrs: ' . var_export($grid_attrs, true));
 
         if (empty($grid_attrs) || !is_array($grid_attrs)) {
@@ -979,8 +896,7 @@ class SizeChartService
         }
 
         $attributes = [];
-        $required_ids = [];
-        $found_ids = [];
+        $missing_required = [];
 
         foreach ($grid_attrs as $attribute_id) {
 
@@ -988,29 +904,26 @@ class SizeChartService
                 continue;
             }
 
-            $required_ids[] = $attribute_id;
-
             $templateAttr = Template::getTemplateAttributeByIds(
                 $template_id,
                 $attribute_id
             );
 
+            $isValid = !empty($templateAttr)
+                && !empty($templateAttr->meli_attribute_id)
+                && (
+                    !empty($templateAttr->meli_value_id)
+                    || !empty($templateAttr->meli_value_name)
+                );
 
+            if (!$isValid) {
 
-            if (
-                empty($templateAttr) ||
-                empty($templateAttr->meli_attribute_id) ||
-                (
-                    empty($templateAttr->meli_value_id) &&
-                    empty($templateAttr->meli_value_name)
-                )
-            ) {
+                if (in_array($attribute_id, $required, true)) {
+                    $missing_required[] = $attribute_id;
+                }
+
                 continue;
             }
-
-           
-
-            $found_ids[] = $templateAttr->meli_attribute_id;
 
             $attributes[] = [
                 'id' => $templateAttr->meli_attribute_id,
@@ -1028,22 +941,18 @@ class SizeChartService
             ];
         }
 
-        /* Helper::logData('Attributes: ' . var_export($attributes, true));
-        Helper::logData('Required ids: ' . var_export($required_ids, true));
-        Helper::logData('Found ids: ' . var_export($found_ids, true)); */
-
-        $missing_ids = array_values(array_diff($required_ids, $found_ids));
-
-        /* Helper::logData('Missing ids: ' . var_export($missing_ids, true)); */
-
-        if (!empty($missing_ids)) {
+        if (!empty($missing_required)) {
             throw new \Exception(
                 sprintf(
                     __('Missing required attributes for size guide: %s', 'meliconnect'),
-                    implode(', ', $missing_ids)
+                    implode(', ', $missing_required)
                 )
             );
         }
+
+        /* Helper::logData('Attributes: ' . var_export($attributes, true));
+        Helper::logData('Missing required: ' . var_export($missing_required, true));
+        Helper::logData('Domain: ' . var_export($domain_id, true)); */
 
         if (empty($attributes)) {
             throw new \Exception(
@@ -1057,7 +966,7 @@ class SizeChartService
             'meli' => $meli,
             'domain_id' => $domain_id,
             'attributes' => $attributes,
-            'missing_attributes' => $missing_ids,
+            'missing_attributes' => $missing_required,
         ];
     }
 
@@ -1065,7 +974,13 @@ class SizeChartService
     public function fetchTechnicalSpecs($attributes = [])
     {
         //Helper::logData('Domain: ' . var_export($this->domain_id, true));
-        //Helper::logData('Attributes: ' . var_export($attributes, true));
+        //Helper::logData('Attributes to send: ' . json_encode($attributes, JSON_PRETTY_PRINT));
+
+        $this->input_attributes = [];
+
+        foreach ($attributes as $attribute) {
+            $this->input_attributes[$attribute['id']] = $attribute;
+        }
 
         $response = $this->meli->post_v2(
             'domains/' . $this->domain_id . '/technical_specs?section=grids',
@@ -1075,8 +990,7 @@ class SizeChartService
 
         $this->schema = $response['body'] ?? null;
 
-        /* Helper::logData('attributes: ' . var_export($attributes, true));
-        Helper::logData('domain_id: ' . var_export($this->domain_id , true));
+        /* Helper::logData('domain_id: ' . var_export($this->domain_id , true));
         Helper::logData('seller_data: ' . var_export($this->seller_data->access_token, true));
         Helper::logData('response: ' . var_export($response, true)); */
 
@@ -1117,7 +1031,7 @@ class SizeChartService
                 SELECT id
                 FROM {$this->wpdb->prefix}meliconnect_size_grids
                 WHERE product_id = %d
-                AND status = 'draft'
+                /* AND status = 'draft' */
                 LIMIT 1
                 ",
                 $this->product_id
@@ -1213,10 +1127,22 @@ class SizeChartService
 
                         $tags = $attr['tags'] ?? [];
 
+                        // Valor enviado originalmente al consultar la API
+                        $input = $this->input_attributes[$attr['id']] ?? [];
+
+                        // Si MercadoLibre no devuelve values, usamos los enviados
+                        $values = !empty($attr['values'])
+                            ? $attr['values']
+                            : ($input['values'] ?? []);
+
                         $parsed_attribute = [
                             'id' => $attr['id'],
                             'name' => $attr['name'],
-                            'values' => $attr['values'] ?? [],
+                            'values' => $values,
+                            'value_id' => $values[0]['id']
+                                ?? ($input['value_id'] ?? null),
+                            'value_name' => $values[0]['name']
+                                ?? ($input['value_name'] ?? null),
                             'component' => $block['component'],
                             'required' => in_array('required', $tags, true),
                             'tags' => $tags,
@@ -1401,6 +1327,9 @@ class SizeChartService
 
     public function storeRows(array $rows)
     {
+
+        //Helper::logData('Rows: ' . var_export($rows, true));
+
         //Helper::logData('Storing rows');
         if (empty($this->grid)) {
             throw new \Exception(
@@ -1421,12 +1350,14 @@ class SizeChartService
 
             $variation_ids = $row['variation_ids'] ?? [];
 
+            $ml_row_id = $row['ml_row_id'] ?? null;
+
             $this->wpdb->insert(
                 $table,
                 [
                     'grid_id'      => $this->grid,
                     'variation_ids' => wp_json_encode($variation_ids),
-                    'ml_row_id'    => null,
+                    'ml_row_id'    => $ml_row_id,
                     'size_label'   => $size_label,
                     'data'         => wp_json_encode($row),
                     'sort_order'   => $sort_order++,
@@ -1541,6 +1472,7 @@ class SizeChartService
     ) {
         ob_start();
 
+
         $this->renderTable(
             $product_id,
             $prefilled_data
@@ -1549,25 +1481,91 @@ class SizeChartService
         return ob_get_clean();
     }
 
+    protected function getGridIdByProductId($productId)
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'meliconnect_size_grids';
+
+        return $wpdb->get_var(
+            $wpdb->prepare(
+                "
+            SELECT id
+            FROM {$table}
+            WHERE product_id = %d
+            LIMIT 1
+            ",
+                $productId
+            )
+        );
+    }
 
 
     public function renderTable(
-        $product_id,
+        int $product_id,
         array $prefilled_data = []
     ) {
-
-
         $product = wc_get_product($product_id);
 
         if (
-            !$product ||
-            !$product->is_type('variable')
+            !$product
         ) {
             return;
         }
 
+        $grid_id = $this->getGridIdByProductId($product_id);
+
+
         $grouped_variations = [];
 
+        /*
+     * Variaciones ya asociadas a filas de la guía
+     */
+        $variationMap = [];
+
+        if (!empty($grid_id)) {
+
+            $table = $this->wpdb->prefix . 'meliconnect_size_grid_rows';
+
+            $rows = $this->wpdb->get_results(
+                $this->wpdb->prepare(
+                    "
+                SELECT *
+                FROM {$table}
+                WHERE grid_id = %d
+                ORDER BY sort_order ASC, id ASC
+                ",
+                    $grid_id
+                )
+            );
+
+            foreach ($rows as $row) {
+
+                $variationIds = json_decode(
+                    $row->variation_ids,
+                    true
+                ) ?: [];
+
+                $rowData = json_decode(
+                    $row->data,
+                    true
+                ) ?: [];
+
+                foreach ($variationIds as $variationId) {
+
+                    $variationMap[$variationId] = [
+                        'size'      => $row->size_label,
+                        'row'       => $rowData,
+                        'ml_row_id' => $row->ml_row_id,
+                    ];
+                }
+            }
+        }
+
+        /*
+     * Fallback para productos que todavía
+     * no tienen guía creada.
+     */
         $size_keys = [
             'pa_talle',
             'pa_size',
@@ -1586,19 +1584,35 @@ class SizeChartService
                 continue;
             }
 
-            $attributes = $variation->get_attributes();
+            /*
+         * Primero buscamos la asociación en la tabla
+         */
+            if (isset($variationMap[$variation_id])) {
 
-            // Buscar el atributo de talle
-            $size = '';
+                $size = $variationMap[$variation_id]['size'];
 
-            foreach ($attributes as $attr_key => $attr_value) {
+                $rowValues = $variationMap[$variation_id]['row'];
+            } else {
 
-                $normalized_key = strtolower($attr_key);
+                /*
+             * Si no existe usamos el atributo WooCommerce
+             */
+                $size = '';
 
-                if (in_array($normalized_key, $size_keys, true) && !empty($attr_value)) {
-                    $size = $attr_value;
-                    break;
+                foreach ($variation->get_attributes() as $attr_key => $attr_value) {
+
+                    if (
+                        in_array(strtolower($attr_key), $size_keys, true)
+                        && !empty($attr_value)
+                    ) {
+                        $size = $attr_value;
+                        break;
+                    }
                 }
+
+                $rowValues =
+                    $prefilled_data['rows'][$size]
+                    ?? [];
             }
 
             if (empty($size)) {
@@ -1610,7 +1624,7 @@ class SizeChartService
                 $grouped_variations[$size] = [
                     'size'          => $size,
                     'variation_ids' => [],
-                    'row_values'    => $prefilled_data['rows'][$size] ?? [],
+                    'row_values'    => $rowValues,
                 ];
             }
 
@@ -1621,25 +1635,16 @@ class SizeChartService
             'attribute_groups'   => $this->getAttributeGroups(),
             'grouped_variations' => $grouped_variations,
             'product_id'         => $product_id,
+            'grid_id'            => $grid_id,
             'row_attributes'     => $this->getRowAttributes(),
             'chart_attributes'   => $this->getChartAttributes(),
             'chart_values'       => $prefilled_data['chart_attributes'] ?? [],
             'row_values'         => $prefilled_data['rows'] ?? [],
         ];
-        /* echo PHP_EOL . '-------------------- $size --------------------' . PHP_EOL;
-        echo '<pre>' . var_export($size, true) . '</pre>';
-        echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL;
-
-        echo PHP_EOL . '-------------------- $grouped_variations --------------------' . PHP_EOL;
-        echo '<pre>' . var_export($grouped_variations, true) . '</pre>';
-        echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL;
-
-        echo PHP_EOL . '-------------------- prefilled_data --------------------' . PHP_EOL;
-        echo '<pre>' . var_export($prefilled_data, true) . '</pre>';
-        echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL; */
 
         if (empty($view_data['chart_values'])) {
-            $view_data['chart_values'] = $this->getDefaultChartValues();
+            $view_data['chart_values'] =
+                $this->getDefaultChartValues();
         }
 
         Helper::load_partial(
@@ -1858,6 +1863,8 @@ class SizeChartService
             '',
             $domain_id
         );
+
+
         return [
             'site_id'    => $site_id,
             'domain_id'  => $clean_domain_id,
@@ -1899,5 +1906,309 @@ class SizeChartService
         }
 
         return $attributes;
+    }
+
+
+
+    /* Used in import process listing to import existing size chart */
+
+    public static function buildFromProduct(int $product_id): self
+    {
+        $requirements = self::getSizeChartRequirements($product_id);
+
+        return new self(
+            $product_id,
+            $requirements['meli'],
+            $requirements['seller_data'],
+            $requirements['domain_id'],
+            $requirements['template_id']
+        );
+    }
+
+    public function importFromListing(\stdClass $meliListingData): bool
+    {
+        $chartId = $this->getListingAttribute(
+            $meliListingData->attributes ?? [],
+            'SIZE_GRID_ID'
+        );
+
+        if (!$chartId) {
+            return false;
+        }
+
+        // Descargo la guía existente
+        $chart = $this->getChart($chartId);
+
+        if (empty($chart)) {
+            throw new \Exception(
+                __('Unable to download size chart.', 'meliconnect')
+            );
+        }
+
+        // Convierto las filas al formato del formulario
+        $form = $this->normalizeChartResponseForForm($chart);
+
+        // Obtengo el schema correcto desde technical_specs
+        $requirements = self::getSizeChartRequirements($this->product_id);
+
+        $this
+            ->fetchTechnicalSpecs($requirements['attributes'])
+            ->deleteDraft()
+            ->storeSchema()
+            ->parseSchema()
+            ->storeFields()
+            ->storeRows($form['rows'])
+            ->markAsActive($chartId);
+
+        update_post_meta(
+            $this->product_id,
+            '_meliconnect_size_chart_id',
+            $chartId
+        );
+
+        /* self::syncTemplateAttributesFromSizeGrid(
+            $this->product_id
+        ); */
+
+        return true;
+    }
+
+    public function mapProductVariationsToSizeChart($wooProduct)
+    {
+        Helper::logData('Mapping size chart variations');
+
+        if (empty($wooProduct['variations'])) {
+            return;
+        }
+
+        foreach ($wooProduct['variations'] as $variation) {
+
+            $meliVariationId = $variation['variation_id'] ?? null;
+
+            if (!$meliVariationId) {
+                Helper::logData(
+                    "No meli variation id for variation"
+                );
+                continue;
+            }
+
+
+            $wooVariationId = $this->getWooVariationIdByMeliId(
+                $meliVariationId
+            );
+
+
+            if (!$wooVariationId) {
+
+                Helper::logData(
+                    "Woo variation not found for {$meliVariationId}"
+                );
+
+                continue;
+            }
+
+
+            $sizeGridRowId = null;
+
+            if (!empty($variation['non_variable_attrs'])) {
+
+                foreach ($variation['non_variable_attrs'] as $attr) {
+
+                    if ($attr['id'] === 'SIZE_GRID_ROW_ID') {
+                        $sizeGridRowId = $attr['value_name'];
+                        break;
+                    }
+                }
+            }
+
+
+            if (!$sizeGridRowId) {
+                Helper::logData(
+                    "No SIZE_GRID_ROW_ID for variation {$wooVariationId}"
+                );
+                continue;
+            }
+
+
+            Helper::logData(
+                "Variation {$wooVariationId} -> Row {$sizeGridRowId}"
+            );
+
+
+            $this->attachVariationToRow(
+                (int) $wooVariationId,
+                $sizeGridRowId
+            );
+        }
+    }
+
+    protected function attachVariationToRow(
+        int $variationId,
+        string $mlRowId
+    ) {
+
+        $table = $this->wpdb->prefix . 'meliconnect_size_grid_rows';
+
+
+        $row = $this->wpdb->get_row(
+            $this->wpdb->prepare(
+                "SELECT *
+             FROM {$table}
+             WHERE ml_row_id = %s",
+                $mlRowId
+            )
+        );
+
+
+        if (!$row) {
+
+            Helper::logData(
+                "Size chart row not found: {$mlRowId}"
+            );
+
+            return;
+        }
+
+
+        $variationIds = json_decode(
+            $row->variation_ids,
+            true
+        ) ?: [];
+
+
+        if (!in_array($variationId, $variationIds, true)) {
+
+            $variationIds[] = $variationId;
+        }
+
+
+        $this->wpdb->update(
+            $table,
+            [
+                'variation_ids' => wp_json_encode($variationIds)
+            ],
+            [
+                'id' => $row->id
+            ]
+        );
+
+
+        Helper::logData(
+            "Variation {$variationId} attached to row {$mlRowId}"
+        );
+    }
+
+    protected function getWooVariationIdByMeliId(string $meliVariationId)
+    {
+        $args = [
+            'post_type'      => 'product_variation',
+            'post_status'    => 'any',
+            'posts_per_page' => 1,
+            'fields'         => 'ids',
+            'meta_query'     => [
+                [
+                    'key'     => 'meliconnect_meli_asoc_variation_id',
+                    'value'   => $meliVariationId,
+                    'compare' => '='
+                ]
+            ]
+        ];
+
+        $variations = get_posts($args);
+
+        return !empty($variations)
+            ? (int) $variations[0]
+            : null;
+    }
+
+    private function getListingAttribute(array $attributes, string $attributeId): ?string
+    {
+        foreach ($attributes as $attribute) {
+
+            if (($attribute->id ?? '') !== $attributeId) {
+                continue;
+            }
+
+            return $attribute->value_name
+                ?? ($attribute->values[0]->name ?? null);
+        }
+
+        return null;
+    }
+
+
+    public function getChart(string $chartId)
+    {
+        $response = $this->meli->get(
+            'catalog/charts/' . $chartId,
+            [
+                'access_token' => $this->seller_data->access_token
+            ]
+        );
+
+        return $response['body'] ?? [];
+    }
+
+    /* To send to hub in export */
+    public static function getProductSizeChartData($product_id)
+    {
+        global $wpdb;
+
+        $grid = $wpdb->get_row(
+            $wpdb->prepare(
+                "
+            SELECT *
+            FROM {$wpdb->prefix}meliconnect_size_grids
+            WHERE product_id = %d
+            AND status = 'active'
+            LIMIT 1
+            ",
+                $product_id
+            ),
+            ARRAY_A
+        );
+
+        if (!$grid || empty($grid['ml_chart_id'])) {
+            return null;
+        }
+
+
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "
+            SELECT *
+            FROM {$wpdb->prefix}meliconnect_size_grid_rows
+            WHERE grid_id = %d
+            ",
+                $grid['id']
+            ),
+            ARRAY_A
+        );
+
+
+        $variation_rows = [];
+
+        foreach ($rows as $row) {
+
+            $variation_ids = json_decode(
+                $row['variation_ids'],
+                true
+            ) ?: [];
+
+
+            foreach ($variation_ids as $variation_id) {
+
+                $variation_rows[$variation_id] = [
+                    'SIZE_GRID_ROW_ID' => $row['ml_row_id'],
+                    'SIZE'             => $row['size_label'],
+                ];
+            }
+        }
+
+
+        return [
+            'SIZE_GRID_ID' => $grid['ml_chart_id'],
+            'variations'   => $variation_rows,
+        ];
     }
 }

@@ -22,13 +22,13 @@ class SyncReconciler
 
     public function run()
     {
-        Helper::logData('--- SyncReconciler START ---', $this->log_channel);
-
-
         if (($this->settings['meliconnect_sync_enabled'] ?? 'false') !== 'true') {
-            Helper::logData('Sync not enabled', $this->log_channel);
+            //Helper::logData('Sync not enabled', $this->log_channel);
             return;
         }
+
+        Helper::logData('--- SyncReconciler START ---', $this->log_channel);
+
 
         $hours_threshold = (int) ($this->settings['meliconnect_sync_reconcile_hours'] ?? 6);
         Helper::logData("Reconcile interval configured: {$hours_threshold}", $this->log_channel);
