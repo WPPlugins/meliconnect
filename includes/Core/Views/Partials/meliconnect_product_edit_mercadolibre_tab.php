@@ -1,41 +1,83 @@
 <?php
 
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
+use Meliconnect\Meliconnect\Core\UI;
+
 
 if (! defined('ABSPATH')) {
-    exit; // Exit if accessed directly
+    exit;
 }
+
 ?>
-<div id="mercadolibre_product_data" class="meliconnect-product-edit-meli-tab wc-metaboxes-wrapper panel woocommerce_options_panel hidden">
+
+<div id="mercadolibre_product_data"
+    class="meliconnect-product-tab hidden">
+    <div class="mercadolibre_product_data_content">
 
 
-    <div class="options_group">
-        <div class="meliconnect-step-row <?php echo ($lock_seller_selection || $is_single_seller) ? 'meliconnect-column-disabled' : ''; ?>">
+        <!-- HEADER -->
+        <?php UI::pageHeader([
+            'title' => __('Mercado Libre Configuration', 'meliconnect'),
 
-            <div class="meliconnect-step-label">
-                <?php esc_html_e('Seller', 'meliconnect'); ?>
-            </div>
+            'description' => __(
+                'Configure how this product will be EXPORTED and synchronized with Mercado Libre.',
+                'meliconnect'
+            ),
+        ]); ?>
 
-            <div class="meliconnect-step-content">
-                <select id="template[seller_meli_id]" name="template[seller_meli_id]" <?php disabled($lock_seller_selection || $is_single_seller); ?>>
-                    <?php foreach ($sellers_ids_and_names as $seller_id => $seller_name) : ?>
-                        <option value="<?php echo esc_attr($seller_id); ?>" <?php selected($seller_meli_id, $seller_id); ?>><?php echo esc_html($seller_name); ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
 
-            <div class="meliconnect-step-action">
-                <?php if ($has_seller_selected && !$is_single_seller) : ?>
-                    <button
-                        type="button"
-                        id="meliconnect-change-seller"
-                        class="meliconnect-button meliconnect-is-small meliconnect-is-outlined meliconnect-is-primary">
-                        <?php esc_html_e('Change Seller', 'meliconnect'); ?>
-                    </button>
-                <?php endif; ?>
-            </div>
 
-        </div>
+        <!-- SELLER CARD -->
+        <?php
+        UI::card([
+            'id' => 'meliconnect-seller-card',
+
+            'class' => 'meliconnect-card-seller',
+
+
+            'header' => function () {
+                UI::cardHeader([
+                    'title' => __('Seller', 'meliconnect'),
+                    'description' => __('Select the Mercado Libre account where this product will be published.', 'meliconnect')
+                ]);
+            },
+
+
+            'content_class' => 'meliconnect-card-form',
+
+
+            'content' => function () use (
+                $sellers_ids_and_names,
+                $seller_meli_id,
+                $has_seller_selected,
+                $is_seller_locked,
+                $is_single_seller
+            ) {
+
+                UI::select([
+                    'name'    => 'template[seller_meli_id]',
+                    'id'      => 'template[seller_meli_id]',
+                    'value'   => $seller_meli_id,
+                    'options' => $sellers_ids_and_names,
+
+                    'disabled' => $is_seller_locked,
+                    'wrapper_class' => $is_seller_locked ? 'meliconnect-is-disabled' : '',
+                ]);
+
+                if ($has_seller_selected && !$is_single_seller) {
+                    UI::button([
+                        'id' => 'meliconnect-change-seller',
+                        'text' => __('Change Seller', 'meliconnect'),
+                        'variant' => 'outlined',
+                        'color' => 'primary',
+                        'size' => 'small',
+                        'type' => 'button',
+                    ]);
+                }
+            }
+
+        ]);
+        ?>
 
         <?php if ($has_seller_selected || $is_single_seller) : ?>
             <input
@@ -44,288 +86,774 @@ if (! defined('ABSPATH')) {
                 value="<?php echo esc_attr($seller_meli_id); ?>">
         <?php endif; ?>
 
-    </div>
 
-    <?php if ($can_show_category_manager) : ?>
+
+
+
+        <!-- CATEGORY CARD -->
 
         <?php
-        Helper::load_partial(
-            'includes/Core/Views/Partials/Category/meliconnect-category-manager.php',
-            [
-                'woo_product_id' => $woo_product_id,
-                'form_values'    => $form_values
-            ]
-        );
+        if ($can_show_category_manager) :
+
+            UI::card([
+
+                'header' => function () {
+
+                    UI::cardHeader([
+
+                        'title' => __('Category', 'meliconnect'),
+
+                        'description' => __(
+                            'Select the Mercado Libre category where this product will be published.',
+                            'meliconnect'
+                        )
+
+                    ]);
+                },
+
+                'description' => __(
+                    'Configure the Mercado Libre category and attributes for this product.',
+                    'meliconnect'
+                ),
+
+                'content_class' => 'meliconnect-category-content',
+
+                'content' => function () use (
+                    $can_show_category_manager,
+                    $woo_product_id,
+                    $form_values
+                ) {
+
+
+                    /* if ($can_show_category_manager) { */
+
+
+                        Helper::load_partial(
+                            'includes/Core/Views/Partials/Category/meliconnect-category-manager.php',
+                            [
+                                'woo_product_id' => $woo_product_id,
+                                'form_values'    => $form_values
+                            ]
+                        );
+                    /* } else {
+
+
+                        UI::notice([
+
+                            'type' => 'warning',
+
+                            'message' => __(
+                                'You must select and save a seller before configuring category options.',
+                                'meliconnect'
+                            )
+
+                        ]);
+                    } */
+                }
+
+            ]);
         ?>
 
-    <?php else : ?>
 
-        <div class="meliconnect-message meliconnect-is-warning meliconnect-category-message">
-            <div class="meliconnect-message-body">
-                <p>
-                    <?php esc_html_e(
-                        'You must select and save a seller before configuring category options.',
-                        'meliconnect'
-                    ); ?>
-                </p>
-            </div>
-        </div>
 
-    <?php endif; ?>
-
-    <?php if ($can_show_category_manager) : ?>
-        <div class="options_group meliconnect_hide_if_change_category ">
-            <p class="form-field meliconnect_general_buying_mode_field">
                 <?php
-                woocommerce_wp_select(
-                    array(
-                        'id'      => 'template[meta][buying_mode]',
-                        'label'   => esc_html__('Buying Mode', 'meliconnect'),
-                        'options' => $select_options['buying_modes'],
-                        'value'   => $form_values['buying_mode'],
-                    )
-                );
-                ?>
-            </p>
 
-            <p class="form-field meliconnect_general_listing_type_id_field">
+                UI::card([
+
+                    'class' => 'meliconnect_hide_if_change_category',
+
+                    'header' => function () {
+
+                        UI::cardHeader([
+
+                            'title' => __('Listing', 'meliconnect'),
+
+                            'description' => __(
+                                'Configure how this product will be published on Mercado Libre.',
+                                'meliconnect'
+                            )
+
+                        ]);
+                    },
+
+                    'content' => function () use (
+                        $select_options,
+                        $form_values
+                    ) {
+
+                ?>
+
+                    <div class="meliconnect-columns">
+
+
+                        <div class="meliconnect-column">
+
+
+                            <?php
+
+
+
+                            UI::select([
+
+                                'label' => __('Buying Mode', 'meliconnect'),
+
+                                'name' => 'template[meta][buying_mode]',
+
+                                'value' => $form_values['buying_mode'],
+
+                                'options' => $select_options['buying_modes']
+
+                            ]);
+
+                            ?>
+
+
+                        </div>
+
+
+
+                        <div class="meliconnect-column">
+
+
+                            <?php
+
+                            UI::select([
+
+                                'label' => __('Listing Type', 'meliconnect'),
+
+                                'name' => 'template[meta][listing_type_id]',
+
+                                'value' => $form_values['listing_type'],
+
+                                'options' => $select_options['listing_types']
+
+                            ]);
+
+                            ?>
+
+
+                        </div>
+
+                        <div class="meliconnect-column">
+
+
+                            <?php
+
+                            UI::select([
+
+                                'label' => __('Listing Status', 'meliconnect'),
+
+                                'name' => 'template[meta][status]',
+
+                                'value' => $form_values['status'],
+
+                                'options' => $select_options['status']
+
+                            ]);
+
+                            ?>
+                        </div>
+                    </div>
+
+                    <div class="meliconnect-columns">
+
+
+                        <div class="meliconnect-column">
+
+
+                            <?php
+
+                            UI::select([
+
+                                'label' => __('Product Condition', 'meliconnect'),
+
+                                'name' => 'template[meta][condition]',
+
+                                'value' => $form_values['condition'],
+
+                                'options' => $select_options['conditions']
+
+                            ]);
+
+                            ?>
+
+
+                        </div>
+
+
+                        <div class="meliconnect-column">
+
+
+                            <?php
+
+                            UI::select([
+
+                                'label' => __('Currency', 'meliconnect'),
+
+                                'name' => 'template[meta][currency_id]',
+
+                                'value' => $form_values['currency'],
+
+                                'options' => $select_options['currencies']
+
+                            ]);
+
+                            ?>
+
+
+                        </div>
+
+
+
+
+                    </div>
+
+
+
+
+                    <div class="meliconnect-columns">
+
+                        <div class="meliconnect-column meliconnect-is-4">
+
+
+                            <?php
+
+                            UI::select([
+
+                                'label' => __('Shipping Method', 'meliconnect'),
+
+                                'name' => 'template[meta][shipping_method]',
+
+                                'value' => $form_values['shipping_method'],
+
+                                'options' => $select_options['shipping_methods']
+
+                            ]);
+                            ?>
+
+                        </div>
+                        <div class="meliconnect-column meliconnect-is-6">
+                            <!-- SHIPPING OPTIONS -->
+                            <div class="meliconnect-field">
+
+                                <label class="meliconnect-label">
+
+                                    <?php esc_html_e('Shipping Options', 'meliconnect'); ?>
+
+                                </label>
+
+
+                                <div class="meliconnect-checkbox-group meliconnect-checkbox-inline">
+
+                                    <?php
+
+                                    UI::checkbox([
+
+                                        'id' => 'template_meta_local_pick_up',
+
+                                        'name' => 'template[meta][local_pick_up]',
+
+                                        'label' => __('Enable Local Pick Up', 'meliconnect'),
+
+                                        'checked' => !empty($form_values['local_pick_up'])
+
+                                    ]);
+
+
+                                    UI::checkbox([
+
+                                        'id' => 'template_meta_free_shipping',
+
+                                        'name' => 'template[meta][free_shipping]',
+
+                                        'label' => __('Enable Free Shipping', 'meliconnect'),
+
+                                        'checked' => !empty($form_values['free_shipping'])
+
+                                    ]);
+
+                                    ?>
+
+                                </div>
+
+                            </div>
+                        </div>
+                        <div class="meliconnect-column">
+
+                            <?php
+
+                            if (!empty($select_options['official_stores'])) {
+
+
+                                UI::select([
+
+                                    'label' => __('Official Store', 'meliconnect'),
+
+                                    'name' => 'template[meta][official_store_id]',
+
+                                    'value' => $form_values['official_store'],
+
+                                    'options' => $select_options['official_stores']
+
+                                ]);
+                            }
+
+                            ?>
+
+                        </div>
+
+                    </div>
+
+                    <div class="meliconnect-columns">
+
+                        <div class="meliconnect-column">
+                            <label class="meliconnect-label">
+
+                                <?php esc_html_e('Catalog Listing', 'meliconnect'); ?>
+
+                            </label>
+
+                            <?php
+
+                            UI::checkbox([
+
+                                'id' => 'template[meta][catalog_listing]',
+
+                                'name' => 'template[meta][catalog_listing]',
+
+                                'label' => __('Enable Catalog Listing', 'meliconnect'),
+
+                                'checked' => !empty($form_values['catalog_listing']),
+
+                            ]);
+
+
+
+                            ?>
+                        </div>
+                    </div>
                 <?php
-                woocommerce_wp_select(
-                    array(
-                        'id'      => 'template[meta][listing_type_id]',
-                        'label'   => esc_html__('Listing Type', 'meliconnect'),
-                        'options' => $select_options['listing_types'],
-                        'value'   => $form_values['listing_type'],
-                    )
-                );
+
+                    }
+
+                ]);
+
                 ?>
-            </p>
+            <?php
 
-            <p class="form-field meliconnect_general_condition_field">
-                <?php
-                woocommerce_wp_select(
-                    array(
-                        'id'      => 'template[meta][condition]',
-                        'label'   => esc_html__('Condition', 'meliconnect'),
-                        'options' => $select_options['conditions'],
-                        'value'   => $form_values['condition'],
-                    )
-                );
-                ?>
-            </p>
+            UI::card([
+                
+                'class' => 'meliconnect_hide_if_change_category',
 
+                'header' => function () {
 
+                    UI::cardHeader([
 
-            <p class="form-field meliconnect_general_warranty_type_field">
-                <label for="template[meta][warranty_type]"><?php esc_html_e('Warranty', 'meliconnect'); ?> </label>
-                <span class="wrap">
-                    <select id="template[warranty_type]" name="template[meta][warranty_type]">
-                        <?php foreach ($select_options['warranty_types'] as $key => $value) { ?>
-                            <option value="<?php echo esc_attr($key); ?>" <?php selected($key, $form_values['warranty_type'], true); ?>><?php echo esc_html($value); ?></option>
-                        <?php } ?>
-                    </select>
-                    <input
-                        id="meliconnect_general_warranty_time"
-                        style="max-width:60px"
-                        class="input-text wc_input_decimal"
-                        type="number"
-                        min="0"
-                        name="template[meta][warranty_time]"
-                        value="<?php echo esc_attr($form_values['warranty_time']); ?>" />
-                    <select id="template[warranty_time_unit]" name="template[meta][warranty_time_unit]">
-                        <?php foreach ($select_options['warranty_time_units'] as $key => $value) { ?>
-                            <option value="<?php echo esc_attr($key); ?>" <?php selected($key, $form_values['warranty_time_unit'], true); ?>><?php echo esc_html($value); ?></option>
-                        <?php } ?>
-                    </select>
-                </span>
-            </p>
+                        'title' => __('Warranty', 'meliconnect'),
 
-
-            <p class="form-field meliconnect_general_currency_field">
-                <?php
-                woocommerce_wp_select(
-                    array(
-                        'id'      => 'template[meta][currency_id]',
-                        'label'   => esc_html__('Currency', 'meliconnect'),
-                        'options' => $select_options['currencies'],
-                        'value'   => $form_values['currency'],
-                    )
-                );
-                ?>
-            </p>
-
-            <p class="form-field meliconnect_general_channels_field">
-                <?php
-                woocommerce_wp_select(
-                    array(
-                        'id'      => 'template[channels]',
-                        'label'   => esc_html__('Channels', 'meliconnect'),
-                        'options' => $select_options['channels'],
-                        'value'   => $form_values['channel'],
-                    )
-                );
-                ?>
-            </p>
-
-            <p class="form-field meliconnect_general_shipping_method_field">
-                <?php
-                woocommerce_wp_select(
-                    array(
-                        'id'      => 'template[meta][shipping_method]',
-                        'label'   => esc_html__('Shipping Method', 'meliconnect'),
-                        'options' => $select_options['shipping_methods'],
-                        'value'   => $form_values['shipping_method'],
-                    )
-                );
-                ?>
-            </p>
-
-
-            <p class="form-field meliconnect_general_local_pickup_field">
-            <p class="form-field template[meta][local_pick_up]_field ">
-                <label for="template[meta][local_pick_up]"><?php esc_html_e('Local Pick Up', 'meliconnect'); ?></label>
-                <input type="checkbox" name="template[meta][local_pick_up]" id="template[meta][local_pick_up]" value="1" class="meliconnect-checkbox"
-                    <?php echo (isset($form_values['local_pick_up']) && $form_values['local_pick_up'] == '1') ? 'checked' : ''; ?>>
-                <span class="description"><?php esc_html_e('Enable Local Pick Up', 'meliconnect'); ?></span>
-            </p>
-            <p class="form-field template[meta][free_shipping]_field ">
-                <label for="template[meta][free_shipping]"></label>
-                <input type="checkbox" name="template[meta][free_shipping]" id="template[meta][free_shipping]" value="1" class="meliconnect-checkbox"
-                    <?php echo (isset($form_values['free_shipping']) && $form_values['free_shipping'] == '1') ? 'checked' : ''; ?>>
-                <span class="description"><?php esc_html_e('Enable Free Shipping', 'meliconnect'); ?></span>
-            </p>
-
-
-            </p>
-
-
-            <p class="form-field meliconnect_general_manufacturing_time_field">
-                <label for="template[manufacturing_time]"><?php esc_html_e('Manufacturing Time', 'meliconnect'); ?> </label>
-                <span class="wrap">
-                    <input
-                        id="meliconnect_general_manufacturing_time"
-                        style="max-width:60px"
-                        class="input-text wc_input_decimal"
-                        type="number"
-                        min="0"
-                        max="45"
-                        name="template[meta][manufacturing_time]"
-                        value="<?php echo esc_attr($form_values['manufacturing_time']); ?>" />
-                    <select id="template[manufacturing_time_unit]" name="template[meta][manufacturing_time_unit]">
-                        <?php foreach ($select_options['manufacturing_time_units'] as $key => $value) { ?>
-                            <option value="<?php echo esc_attr($key); ?>" <?php selected($key, $form_values['manufacturing_time_unit'], true); ?>><?php echo esc_html($value); ?></option>
-                        <?php } ?>
-                    </select>
-                </span>
-            </p>
-
-
-
-            <?php if (! empty($select_options['official_stores'])) { ?>
-                <p class="form-field meliconnect_general_official_store_field">
-                    <?php
-                    woocommerce_wp_select(
-                        array(
-                            'id'      => 'template[meta][official_store_id]',
-                            'label'   => esc_html__('Official Store', 'meliconnect'),
-                            'options' => $select_options['official_stores'],
-                            'value'   => $form_values['official_store'],
+                        'description' => __(
+                            'Configure warranty and manufacturing time.',
+                            'meliconnect'
                         )
-                    );
-                    ?>
-                </p>
-            <?php } ?>
+
+                    ]);
+                },
+
+                'content' => function () use ($select_options, $form_values) {
+
+            ?>
+
+                <!-- WARRANTY -->
+
+                <div class="meliconnect-field">
+
+                    <label class="meliconnect-label">
+
+                        <?php esc_html_e('Warranty', 'meliconnect'); ?>
+
+                    </label>
+
+                    <div class="meliconnect-columns">
+
+                        <div class="meliconnect-column">
+
+                            <?php
+
+                            UI::select([
+
+                                'id' => 'template[warranty_type]',
+
+                                'name' => 'template[meta][warranty_type]',
+
+                                'value' => $form_values['warranty_type'],
+
+                                'options' => $select_options['warranty_types'],
+
+                                'wrapper' => false
+
+                            ]);
+
+                            ?>
+
+                        </div>
+
+                        <div class="meliconnect-column">
+
+                            <?php
+
+                            UI::input([
+
+                                'id' => 'meliconnect_general_warranty_time',
+
+                                'type' => 'number',
+
+                                'name' => 'template[meta][warranty_time]',
+
+                                'value' => $form_values['warranty_time'],
+
+                                'min' => 0,
+
+                                'wrapper' => false
+
+                            ]);
+
+                            ?>
+
+                        </div>
+
+                        <div class="meliconnect-column">
+
+                            <?php
+
+                            UI::select([
+
+                                'id' => 'template[warranty_time_unit]',
+
+                                'name' => 'template[meta][warranty_time_unit]',
+
+                                'value' => $form_values['warranty_time_unit'],
+
+                                'options' => $select_options['warranty_time_units'],
+
+                                'wrapper' => false
+
+                            ]);
+
+                            ?>
+
+                        </div>
+
+                    </div>
+
+                </div>
 
 
-            <p class="form-field template[meta][catalog_listing]_field">
-                <label for="template[meta][catalog_listing]"><?php esc_html_e('Catalog Listing', 'meliconnect'); ?></label>
-                <input type="checkbox" name="template[meta][catalog_listing]" id="template[meta][catalog_listing]" value="1" class="meliconnect-checkbox"
-                    <?php echo (isset($form_values['catalog_listing']) && $form_values['catalog_listing'] == '1') ? 'checked' : ''; ?>>
-                <span class="description"><?php esc_html_e('Enable Catalog Listing', 'meliconnect'); ?></span>
-            </p>
 
-            <p class="form-field meliconnect_general_status_field">
-                <?php
-                woocommerce_wp_select(
-                    array(
-                        'id'      => 'template[meta][status]',
-                        'label'   => esc_html__('Listing Status', 'meliconnect'),
-                        'options' => $select_options['status'],
-                        'value'   => $form_values['status'],
-                    )
-                );
-                ?>
-            </p>
 
-            <p class="form-field meliconnect_general_title_structure_field">
-                <label for="meliconnect_general_title_structure">
-                    <?php esc_html_e('Title Structure', 'meliconnect'); ?>
-                </label>
-                <input id="meliconnect_general_title_structure" class="input-text" type="text" name="template[meta][title_structure]" value="<?php echo esc_attr($form_values['title_structure']); ?>" />
-            </p>
-            <p class="form-field meliconnect_general_description_structure_field">
-                <label for="meliconnect_general_description_structure">
-                    <?php esc_html_e('Description Structure', 'meliconnect'); ?>
-                </label>
-                <input id="meliconnect_general_description_structure" class="input-text" type="text" name="template[meta][description_structure]" value="<?php echo esc_attr($form_values['description_structure']); ?>" />
-            </p>
-            <p class="form-field meliconnect_general_how_price_formed">
-                <?php
-                woocommerce_wp_select(
-                    array(
-                        'id'      => 'template[meta][price_create_method]',
-                        'label'   => esc_html__('How is the price formed? (*)', 'meliconnect'),
-                        'options' => array(
-                            'sale_price'    => esc_html__('Sale price', 'meliconnect'),
-                            'regular_price' => esc_html__('Only regular price', 'meliconnect'),
-                        ),
-                        'value'   => $form_values['price_create_method'],
-                    )
-                );
-                ?>
-            </p>
-            <p class="form-field meliconnect_general_has_sync_field">
-                <?php
-                woocommerce_wp_select(
-                    array(
-                        'id'      => 'template[meta][has_sync]',
-                        'label'   => esc_html__('Has Sync', 'meliconnect'),
-                        'options' => array(
-                            '1' => esc_html__('Yes', 'meliconnect'),
-                            '0' => esc_html__('No', 'meliconnect'),
-                        ),
-                        'value'   => $form_values['has_sync'],
-                    )
-                );
-                ?>
-            </p>
+
+
+
+
+
+
+
+                <!-- MANUFACTURING -->
+
+                <div class="meliconnect-field">
+
+                    <label class="meliconnect-label">
+
+                        <?php esc_html_e('Manufacturing Time', 'meliconnect'); ?>
+
+                    </label>
+
+                    <div class="meliconnect-columns">
+
+                        <div class="meliconnect-column">
+
+                            <?php
+
+                            UI::input([
+
+                                'id' => 'meliconnect_general_manufacturing_time',
+
+                                'type' => 'number',
+
+                                'name' => 'template[meta][manufacturing_time]',
+
+                                'value' => $form_values['manufacturing_time'],
+
+                                'min' => 0,
+
+                                'max' => 45,
+
+                                'wrapper' => false
+
+                            ]);
+
+                            ?>
+
+                        </div>
+
+                        <div class="meliconnect-column">
+
+                            <?php
+
+                            UI::select([
+
+                                'id' => 'template[manufacturing_time_unit]',
+
+                                'name' => 'template[meta][manufacturing_time_unit]',
+
+                                'value' => $form_values['manufacturing_time_unit'],
+
+                                'options' => $select_options['manufacturing_time_units'],
+
+                                'wrapper' => false
+
+                            ]);
+
+                            ?>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            <?php
+                }
+
+            ]);
+
+            ?>
+
+
+            <!-- MODIFIERS CARD -->
+
+            <?php
+            UI::card([
+
+                'class' => 'meliconnect_hide_if_change_category',
+
+                'header' => function () {
+
+                    UI::cardHeader([
+
+                        'title' => __('Modifiers', 'meliconnect'),
+
+                        'description' => __(
+                            'Configure how product information is generated.',
+                            'meliconnect'
+                        )
+
+                    ]);
+                },
+
+                'content' => function () use (
+                    $form_values,
+
+                ) {
+
+
+
+
+                    UI::input([
+
+                        'wrapper' => true,
+
+                        'label' => __('Title Structure', 'meliconnect'),
+
+                        'id' => 'meliconnect_general_title_structure',
+
+                        'name' => 'template[meta][title_structure]',
+
+                        'value' => $form_values['title_structure'],
+
+                    ]);
+
+
+                    UI::textarea([
+
+                        'id' => 'meliconnect_general_description_structure',
+
+                        'label' => __('Description Structure', 'meliconnect'),
+
+                        'name' => 'template[meta][description_structure]',
+
+                        'value' => $form_values['description_structure'],
+
+                    ]);
+
+
+                    UI::select([
+
+                        'id' => 'template[meta][price_create_method]',
+
+                        'label' => __('How is the price formed?', 'meliconnect'),
+
+                        'name' => 'template[meta][price_create_method]',
+
+                        'value' => $form_values['price_create_method'],
+
+                        'options' => [
+
+                            'sale_price' => __('Sale price', 'meliconnect'),
+
+                            'regular_price' => __('Only regular price', 'meliconnect'),
+
+                        ],
+
+                    ]);
+
+                    /* UI::select([
+
+                'id' => 'template[meta][has_sync]',
+
+                'label' => __('Synchronization', 'meliconnect'),
+
+                'name' => 'template[meta][has_sync]',
+
+                'value' => $form_values['has_sync'],
+
+                'options' => [
+
+                    '1' => __('Yes', 'meliconnect'),
+
+                    '0' => __('No', 'meliconnect'),
+
+                ]
+
+            ]); */
+
+
+
+            ?>
+
+                <div class="meliconnect-columns">
+
+                    <div class="meliconnect-column">
+
+                        <?php
+
+                        UI::adjustment([
+
+                            'title' => __('Price Adjustment', 'meliconnect'),
+
+                            'operand' => [
+                                'id'      => 'meliconnect_general_price_variation_operand',
+                                'name'    => 'template[meta][price_operand]',
+                                'value'   => $form_values['price_operand'],
+                                'options' => [
+                                    'sum'  => '+ ' . __('Increase', 'meliconnect'),
+                                    'rest' => '- ' . __('Decrease', 'meliconnect'),
+                                ],
+                            ],
+
+                            'amount' => [
+                                'id'    => 'meliconnect_general_price_variation_amount',
+                                'name'  => 'template[meta][price_amount]',
+                                'value' => $form_values['price_amount'],
+                                'type'  => 'number',
+                                'min'   => 0,
+                                'step'  => '0.01',
+                            ],
+
+                            'unit' => [
+                                'id'      => 'meliconnect_general_price_variation_type',
+                                'name'    => 'template[meta][price_type]',
+                                'value'   => $form_values['price_type'],
+                                'options' => [
+                                    'percent' => '%',
+                                    'price'   => '$',
+                                ],
+                            ],
+
+                        ]);
+
+                        ?>
+
+                    </div>
+
+                    <div class="meliconnect-column">
+
+                        <?php
+
+                        UI::adjustment([
+
+                            'title' => __('Stock Adjustment', 'meliconnect'),
+
+                            'operand' => [
+                                'id'      => 'meliconnect_general_stock_variation_operand',
+                                'name'    => 'template[meta][stock_operand]',
+                                'value'   => $form_values['stock_operand'],
+                                'options' => [
+                                    'sum'  => '+ ' . __('Increase', 'meliconnect'),
+                                    'rest' => '- ' . __('Decrease', 'meliconnect'),
+                                ],
+                            ],
+
+                            'amount' => [
+                                'id'    => 'meliconnect_general_stock_variation_amount',
+                                'name'  => 'template[meta][stock_amount]',
+                                'value' => $form_values['stock_amount'],
+                                'type'  => 'number',
+                                'min'   => 0,
+                                'step'  => 1,
+                            ],
+
+                            'unit' => [
+                                'id'      => 'meliconnect_general_price_variation_type',
+                                'name'    => 'template[meta][stock_type]',
+                                'value'   => $form_values['stock_type'],
+                                'options' => [
+                                    'unit'   => 'unit',
+                                ],
+                            ],
+
+                        ]);
+
+                        ?>
+
+                    </div>
+
+                </div>
+
+            <?php
+                }
+
+            ]);
+
+            ?>
+
+        <?php endif;  //end if can_show_category_manager main?>
+
+        <!-- SAVE ACTION -->
+
+
+        <div class="meliconnect-actions">
+
+            <?php
+            UI::button([
+                'id'         => 'meliconnect_save_template_button',
+                'class' => 'meliconnect_hide_if_change_category',
+                'type'       => 'button',
+                'variant'    => 'primary',
+                'text'       => __('Save Template', 'meliconnect'),
+                'loading'    => true,
+                'full_width' => true,
+            ]);
+            ?>
 
         </div>
 
 
-        <div class="options_group ">
 
-        </div>
-    <?php endif; ?>
+        <!-- HIDDEN DATA -->
+        <input type="hidden" id="meliconnect_current_category_id" value="<?php echo esc_attr($form_values['category_id']); ?>">
 
 
-    <div class="options_group meliconnect_product_edit_mercadolibre_tab_save">
-        <div class="toolbar toolbar-buttons">
-            <button
-                id="meliconnect_save_template_button"
-                type="button"
-                class="meliconnect-button meliconnect-is-primary">
-                <span class="meliconnect-button-text">
-                    <?php esc_html_e('Save Template', 'meliconnect'); ?>
-                </span>
+        <input type="hidden" id="meliconnect_woo_product_id" value="<?php echo esc_attr($woo_product_id); ?>">
 
-                <span class="meliconnect-spinner is-hidden">
-                    <span class="loader is-small is-loading"></span>
-                </span>
-            </button>
-        </div>
     </div>
 </div>
-
-<input type="hidden" id="meliconnect_current_category_id" value="<?php echo esc_attr($form_values['category_id']); ?>">
-<input type="hidden" id="meliconnect_woo_product_id" value="<?php echo esc_attr($woo_product_id); ?>">

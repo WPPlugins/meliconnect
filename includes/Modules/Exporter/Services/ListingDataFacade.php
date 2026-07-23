@@ -217,6 +217,7 @@ class ListingDataFacade
             $item_errors = $this->processItemResponse($woo_product_id, $listing['item']);
             $description_errors = $this->processDescriptionResponse($woo_product_id, $listing['description']);
 
+
             $listing_errors = [];
 
             if ($item_errors) {
@@ -259,10 +260,10 @@ class ListingDataFacade
         ], 'custom-export');
 
         $product = wc_get_product($storage_product_id);
-        
+
         $split_enabled = Helper::getOption('export_invalid_variations_mode', 'fail');
 
-        $is_split_mode =$product && $product->is_type('variable') && $split_enabled === 'split';
+        $is_split_mode = $product && $product->is_type('variable') && $split_enabled === 'split';
 
         $current_report = get_post_meta(
             $storage_product_id,
@@ -328,6 +329,9 @@ class ListingDataFacade
                 $woo_product_id,
                 $listing['item']
             );
+
+            $map_variation_metas = $this->updateVariationMetas($woo_product_id, $listing['variation_mapping'] ?? []);
+
 
 
             $desc_errors = $this->processDescriptionResponse(
@@ -417,7 +421,7 @@ class ListingDataFacade
             }
 
             // Recalcular resumen completo
-        
+
             $report['summary']['total_variations'] = count(
                 $report['variations']
             );
@@ -554,9 +558,12 @@ class ListingDataFacade
             $permalink  = $body['permalink'] ?? null;
             $seller_id  = $body['seller_id'] ?? null;
 
+
             delete_post_meta($woo_product_id, 'meliconnect_export_meli_errors');
             delete_post_meta($woo_product_id, 'meliconnect_export_meli_error_time');
-            delete_post_meta($woo_product_id, 'meliconnect_last_export_json_sent');
+            //delete_post_meta($woo_product_id, 'meliconnect_last_export_json_sent');
+            //delete_post_meta($woo_product_id, 'meliconnect_last_export_json_received');
+            //delete_post_meta($woo_product_id, 'meliconnect_last_export_data_sent_to_meli');
 
             ProductToExport::mark_as_finished_with_listing_data(
                 $woo_product_id,
@@ -566,6 +573,8 @@ class ListingDataFacade
             );
 
             $this->updateProductMetas($woo_product_id, $response);
+
+            
 
             return null;
         }
@@ -591,7 +600,7 @@ class ListingDataFacade
             }
         }
 
-        // allback si no vino cause
+        // Callback si no vino cause
         if (empty($errors) && !empty($response['errors'])) {
 
             $errors[] = is_array($response['errors'])
@@ -605,6 +614,65 @@ class ListingDataFacade
         }
 
         return $errors ?: null;
+    }
+
+
+    private function updateVariationMetas($wooProductId, array $mapping)
+    {
+
+
+        if (empty($mapping)) {
+            return;
+        }
+
+        Helper::logData('MAPPING:' . var_export($mapping, true));
+
+        foreach ($mapping as $variation) {
+
+            if (
+                empty($variation['woo_variation_id']) ||
+                empty($variation['meli_variation_id'])
+            ) {
+                continue;
+            }
+
+
+            $wooVariationId = $variation['woo_variation_id'];
+
+
+            update_post_meta(
+                $wooVariationId,
+                'meliconnect_meli_asoc_variation_id',
+                $variation['meli_variation_id']
+            );
+
+
+            if (!empty($variation['user_product_id'])) {
+
+                update_post_meta(
+                    $wooVariationId,
+                    'meliconnect_meli_variation_user_product_id',
+                    $variation['user_product_id']
+                );
+            }
+
+
+            update_post_meta(
+                $wooVariationId,
+                'meliconnect_meli_attribute_combinations',
+                $variation['attribute_combinations']
+            );
+        }
+
+
+        if (!empty($variationMapping)) {
+
+            update_post_meta(
+                $wooProductId,
+                'meliconnect_variation_mapping',
+                $mapping
+            );
+        }
     }
 
     private function processDescriptionResponse($woo_product_id, $response)

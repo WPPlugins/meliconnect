@@ -48,34 +48,13 @@ use Meliconnect\Meliconnect\Core\Helpers\Helper;
                 </div>
             </div>
 
-            <!-- <div class="meliconnect_log_container wc-metabox postbox   closed open">
-				<h3 class="">
-					<div class="handlediv" aria-expanded="true"></div>
-					<div class="tips sort"></div>
-					<strong class="log_name meliconnect-is-size-6"><?php esc_html_e('Listing', 'meliconnect'); ?></strong>
-				</h3>
-				<div class="woocommerce_log_data wc-metabox-content hidden" style="display: block;">
-
-					<pre><?php echo wp_json_encode($item_export_error, JSON_PRETTY_PRINT); ?></pre>
-				</div>
-			</div>
-			<div class="meliconnect_log_container wc-metabox postbox closed ">
-				<h3 class="">
-					<div class="handlediv" aria-expanded="false"></div>
-					<div class="tips sort"></div>
-					<strong class="log_name meliconnect-is-size-6"><?php esc_html_e('Description', 'meliconnect'); ?></strong>
-				</h3>
-				<div class="woocommerce_log_data wc-metabox-content hidden" style="display: none;">
-					<pre><?php echo wp_json_encode($description_export_error, JSON_PRETTY_PRINT); ?></pre>
-				</div>
-			</div> -->
 
         </div>
         <div class="meliconnect_log_container wc-metabox postbox   closed open">
             <h3 class="">
                 <div class="handlediv" aria-expanded="true"></div>
                 <div class="tips sort"></div>
-                <strong class="log_name meliconnect-is-size-6"><?php esc_html_e('Json', 'meliconnect'); ?></strong>
+                <strong class="log_name meliconnect-is-size-6"><?php esc_html_e('Last JSON sent to HUB', 'meliconnect'); ?></strong>
             </h3>
             <div class="woocommerce_log_data wc-metabox-content hidden" style="display: block;">
                 <button type="button" style="position:absolute;right:20px;" class="meliconnect-button meliconnect-is-link meliconnect-m-2 meliconnect-is-small" id="copy-last-json-button">
@@ -84,10 +63,35 @@ use Meliconnect\Meliconnect\Core\Helpers\Helper;
                 <pre id="meliconnect-json-to-copy"><?php echo wp_json_encode($last_json_sent, JSON_PRETTY_PRINT); ?></pre>
             </div>
         </div>
+        <div class="meliconnect_log_container wc-metabox postbox closed open">
+            <h3>
+                <div class="handlediv" aria-expanded="true"></div>
+                <div class="tips sort"></div>
+                <strong class="log_name meliconnect-is-size-6">
+                    <?php esc_html_e('Last JSON sent to Mercado Libre', 'meliconnect'); ?>
+                </strong>
+            </h3>
+
+            <div class="woocommerce_log_data wc-metabox-content hidden" style="display:block;">
+                <button
+                    type="button"
+                    style="position:absolute;right:20px;"
+                    class="meliconnect-button meliconnect-is-link meliconnect-m-2 meliconnect-is-small"
+                    id="copy-last-json-meli-button">
+
+                    <?php esc_html_e('Copy to clipboard', 'meliconnect'); ?>
+                </button>
+
+                <pre id="meliconnect-json-to-copy-meli"><?php echo wp_json_encode($last_json_sent_to_meli, JSON_PRETTY_PRINT); ?></pre>
+            </div>
+        </div>
         <div class="meliconnect-mt-4">
             <button id="meliconnect_clean_export_errors_button" type="button" class="meliconnect-button meliconnect-is-primary "><?php esc_html_e('Clean Export Errors', 'meliconnect'); ?></button>
         </div>
     </div>
+
+
+
 
 
 </div>

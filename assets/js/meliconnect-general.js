@@ -141,3 +141,4 @@ function dismissMessage(event, notificationId) {
         }
     });
 }
+

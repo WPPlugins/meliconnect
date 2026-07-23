@@ -88,15 +88,6 @@ class WooCommerceProductCreationService
 
 
 
-            /*   if ($template_id) {
-                Template::deleteCreateTemplatesMetasFromMeliListing($template_id, $meliListingData);
-
-                $product_data['extra_data']['postmetas']['meliconnect_asoc_template_id'] = $template_id;
-            } else {
-                Helper::logData('Error creating template for product: ' . $woo_product->get_id(), 'custom-import');
-                return false;
-            } */
-
             if (isset($product_data['extra_data']['attributes']) && $product_data['extra_data']['attributes'] !== false) {
                 $productAttributes = $this->createOrUpdateProductAttributes($woo_product, $product_data['extra_data']['attributes']);
 
@@ -109,7 +100,7 @@ class WooCommerceProductCreationService
 
             if (isset($product_data['variations']) && ! empty($product_data['variations'])) {
 
-                $this->assignVariableAttributes($woo_product, $product_data['variations'], $template_id);
+                $this->assignVariableAttributes($woo_product, $product_data['variations']);
 
                 $import_settings = Helper::getMeliconnectOptions('import');
                 $update_variations_startegy = $import_settings['meliconnect_import_variable_update_strategy'] ?? 'recreate';
@@ -129,14 +120,31 @@ class WooCommerceProductCreationService
 
             $woo_product->save();
 
-            $template_id = Template::createUpdateTemplateFromMeliListing('product', $woo_product->get_id(), $meliListingData);
+            $template_id = Template::createUpdateTemplateFromMeliListing(
+                'product',
+                $woo_product->get_id(),
+                $meliListingData
+            );
 
             /* Import size chart */
-            $service = SizeChartService::buildFromProduct( $woo_product->get_id());
+            try {
 
-            $service->importFromListing($meliListingData);
+                $service = SizeChartService::buildFromProduct($woo_product->get_id());
 
-            $service->mapProductVariationsToSizeChart($product_data);
+                $service->importFromListing($meliListingData);
+
+                $service->mapProductVariationsToSizeChart($product_data);
+            } catch (\Throwable $e) {
+
+                Helper::logData(
+                    'Size chart import skipped for product '
+                        . $woo_product->get_id()
+                        . ': '
+                        . $e->getMessage(),
+                    'custom-import'
+                );
+
+            }
 
             $woo_products_ids[] = $woo_product->get_id();
 
@@ -670,7 +678,7 @@ class WooCommerceProductCreationService
 
                 update_post_meta(
                     $variation_post_id,
-                    'meliconnect_meli_user_product_id',
+                    'meliconnect_meli_variation_user_product_id',
                     $variation_data['user_product_id']
                 );
             }

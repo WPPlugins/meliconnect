@@ -361,6 +361,7 @@ class DatabaseManager
             `meli_variation_id` varchar(100) DEFAULT NULL,
 			`meli_attribute_id` varchar(100) DEFAULT NULL,
             `meli_attribute_name` varchar(250) DEFAULT NULL,
+            `custom_attribute_name` varchar(250) DEFAULT NULL,
             `meli_value_id` varchar(250) DEFAULT NULL,
             `meli_value_name` varchar(250) DEFAULT NULL,
             `meli_value_type` varchar(250) DEFAULT NULL,
@@ -370,6 +371,7 @@ class DatabaseManager
             `variation_attribute_tag` tinyint(1) NOT NULL DEFAULT 0, /* Attribute used as variation attribute */
             `grid_template_required_tag` tinyint(1) NOT NULL DEFAULT 0, /* Each attribute can be used to create a grid template */
             `required_tag` tinyint(1) NOT NULL DEFAULT 0,
+            `is_custom_attribute` tinyint(1) NOT NULL DEFAULT 0,
             `not_apply` tinyint(1) NOT NULL DEFAULT 0, 
 			`created_at` timestamp NOT NULL DEFAULT current_timestamp(),
 			`updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
@@ -641,6 +643,8 @@ class DatabaseManager
             'template_attributes' => array(
                 'add' => array(
                     'grid_template_required_tag'  => 'tinyint(1) NOT NULL DEFAULT 0',
+                    'custom_attribute_name' => 'varchar(250) DEFAULT NULL',
+                    'is_custom_attribute' => 'tinyint(1) NOT NULL DEFAULT 0',
                 ),
             ),
         );

@@ -8,83 +8,33 @@ if (is_object($find_in_meli_attr)) {
     $find_in_meli_attr = json_decode(json_encode($find_in_meli_attr), true);
 }
 
-$is_match = ! empty($find_in_meli_attr);
+
+$is_custom = !empty($find_in_meli_attr['custom_attribute']);
+
+$is_match = !empty($find_in_meli_attr) && !$is_custom;
+
+$is_custom_variation = $is_custom && !empty($is_variation_attribute);
 
 $accordion_id = 'meli-attr-' . uniqid();
 
+$statusClass = 'is-danger';
+
+
+if ($is_match) {
+    $statusClass = 'is-success';
+}
+
+if ($is_custom_variation) {
+    $statusClass = 'is-warning';
+}
+
 ?>
 
-<style>
-    .meliconnect-accordion {
-        margin: 12px 0 12px 15px;
-        border: 1px solid #dbdbdb;
-        border-radius: 6px;
-        overflow: hidden;
-        background: #fff;
-    }
 
-    .meliconnect-accordion-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        cursor: pointer;
-        padding: 12px 14px;
-        transition: background 0.2s ease;
-        user-select: none;
-    }
-
-    .meliconnect-accordion-header:hover {
-        background: #fafafa;
-    }
-
-    .meliconnect-accordion-header.is-success {
-        border-left: 4px solid #48c78e;
-    }
-
-    .meliconnect-accordion-header.is-danger {
-        border-left: 4px solid #f14668;
-    }
-
-    .meliconnect-accordion-title {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-weight: 600;
-    }
-
-    .meliconnect-accordion-icon {
-        transition: transform 0.25s ease;
-        font-size: 12px;
-    }
-
-    .meliconnect-accordion.active .meliconnect-accordion-icon {
-        transform: rotate(180deg);
-    }
-
-    .meliconnect-accordion-content {
-        display: none;
-        padding: 14px;
-        border-top: 1px solid #ededed;
-    }
-
-    .meliconnect-accordion.active .meliconnect-accordion-content {
-        display: block;
-    }
-
-    .meliconnect-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-    }
-
-    .meliconnect-tag {
-        margin-bottom: 0 !important;
-    }
-</style>
 
 <div class="meliconnect-accordion" id="<?php echo esc_attr($accordion_id); ?>">
 
-    <div class="meliconnect-accordion-header <?php echo $is_match ? 'is-success' : 'is-danger'; ?>">
+    <div class="meliconnect-accordion-header <?php echo esc_attr($statusClass); ?>">
 
         <div class="meliconnect-accordion-title">
 
@@ -109,6 +59,26 @@ $accordion_id = 'meli-attr-' . uniqid();
                         );
                     }
                     ?>
+                </span>
+
+            <?php elseif ($is_custom_variation) : ?>
+
+                <span>
+                    <i class="fas fa-magic"></i>
+                </span>
+
+                <span>
+
+                    <?php
+                    printf(
+                        esc_html__(
+                            'This WooCommerce attribute could be exported as a custom Mercado Libre variation: %s',
+                            'meliconnect'
+                        ),
+                        esc_html($find_in_meli_attr['name'])
+                    );
+                    ?>
+
                 </span>
 
             <?php else : ?>
@@ -137,7 +107,7 @@ $accordion_id = 'meli-attr-' . uniqid();
 
     <div class="meliconnect-accordion-content">
 
-        <?php if ($is_match) : ?>
+        <?php if ($is_match && !$is_custom_variation) : ?>
 
             <?php
             $is_required = in_array(
@@ -246,7 +216,25 @@ $accordion_id = 'meli-attr-' . uniqid();
                 <?php endif; ?>
 
             </div>
+        <?php elseif ($is_custom_variation) : ?>
 
+            <div class="meliconnect-notification meliconnect-is-warning">
+                <?php esc_html_e(
+                    'Mercado Libre does not provide a matching variation attribute for this WooCommerce attribute.',
+                    'meliconnect'
+                ); ?>
+
+                <br><br>
+
+                <?php esc_html_e(
+                    'It will be exported as a custom variation attribute using the following name:',
+                    'meliconnect'
+                ); ?>
+
+
+                <strong><?php echo esc_html($find_in_meli_attr['name']); ?></strong>
+
+            </div>
         <?php endif; ?>
 
     </div>

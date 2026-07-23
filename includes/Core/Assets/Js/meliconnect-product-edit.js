@@ -7,6 +7,47 @@ jQuery(document).ready(function ($) {
 
     showExportErrors();
 
+    $('a[href="#mercadolibre_product_data"]').on('click', function () {
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('meliconnect_tab', 'mercadolibre');
+
+        history.replaceState({}, '', url);
+
+    });
+
+    $('a[href="#meliconnect_logs_product_data"]').on('click', function () {
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('meliconnect_tab', 'mercadolibre_logs');
+
+        history.replaceState({}, '', url);
+
+    });
+
+    $('a[href="#meliconnect_product_edit_mercadolibre_size_guide_tab"]').on('click', function () {
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('meliconnect_tab', 'mercadolibre_size_guide');
+
+        history.replaceState({}, '', url);
+
+    });
+
+    const params = new URLSearchParams(window.location.search);
+
+    if (params.get('meliconnect_tab') === 'mercadolibre') {
+        $('a[href="#mercadolibre_product_data"]').trigger('click');
+    }
+
+    if (params.get('meliconnect_tab') === 'mercadolibre_size_guide') {
+        $('a[href="#meliconnect_product_edit_mercadolibre_size_guide_tab"]').trigger('click');
+    }
+
+    if (params.get('meliconnect_tab') === 'mercadolibre_logs') {
+        $('a[href="#meliconnect_logs_product_data"]').trigger('click');
+    }
+
     if (current_category == '') {
         $('.meliconnect_hide_if_change_category').hide();
         $('.meliconnect_show_if_change_category').show();
@@ -64,191 +105,6 @@ jQuery(document).ready(function ($) {
         }
     }
 
-
-
-    /*  // Inicializar Select2
-     function initializeCategorySelect2(selectElement) {
-         selectElement.select2({
-             placeholder: "Select a category",
-             width: '50%'
-         });
-     }
- 
-     function loadCategories(category_id) {
-         var seller_id = $('#template\\[seller_meli_id\\]').val();
- 
-         $.ajax({
-             url: meliconnect_translations.admin_ajax_url,
-             type: 'POST',
-             data: {
-                 action: 'meliconnect_load_meli_categories',
-                 category_id: category_id,
-                 seller_id: seller_id,
-                 nonce: meliconnect_translations.meliconnect_load_meli_categories_nonce
-             },
-             success: function (response) {
-                 if (response.success) {
- 
-                     if (response.data.options !== null && response.data.options.trim() !== '') {
-                         // Destruir la instancia anterior de Select2
-                         $('#meliconnect_general_category_id').select2('destroy');
- 
-                         // Actualizar el <select> con las nuevas opciones
-                         $('#meliconnect_general_category_id').html(response.data.options);
- 
-                         initializeCategorySelect2($('#meliconnect_general_category_id'));
- 
-                         $('#meliconnect_general_category_id_input').val('');
- 
-                     } else {
-                         $('.meliconnect_general_category_id_field').hide();
- 
-                         $('#meliconnect_general_category_id_input').val(category_id).trigger('change');
-                     }
- 
-                     // Actualizar el árbol de subcategorías
-                     $('#subcategory-tree-container').html(response.data.path_from_route_html);
- 
-                     $('#subcategory-tree-input').val(JSON.stringify(response.data.path_from_route_json));
-                     $('#meliconnect-category-name-input').val(response.data.category_name);
- 
-                 } else {
-                     console.error(response.data.message);
-                 }
-             }
-         });
-     }
- 
- 
-     // Cargar categorías principales al cargar la página
-     loadCategories(current_category_id);
- 
-     // Manejar la selección de la primera categoría para cargar subcategorías
-     $('#meliconnect_general_category_id').change(function () {
-         var selectedCategory = $(this).val();
-         if (selectedCategory) {
-             loadCategories(selectedCategory);
-         }
-     });
- 
- 
-     //When changes seller reload categories
-     $('body').on('change', '#template\\[seller_meli_id\\]', function (e) {
-         loadCategories(0);
-         $('.meliconnect_general_category_id_field').show();
-     });
- 
-     $('body').on('click', '.meliconnect-category-link', function (e) {
-         e.preventDefault();
- 
-         console.log($('#meliconnect_general_category_id_input').val());
- 
-         var category_id = $(this).data('category-id');
- 
-         loadCategories(category_id);
- 
-         $('.meliconnect_general_category_id_field').show();
-         $('.meliconnect_hide_if_change_category').hide();
-     });
- 
- 
- 
-     $('body').on('change', '#meliconnect_general_category_id_input', function (e) {
- 
-         var newCategoryId = $(this).val();
-         var product_title = $('#title').val();
-         var seller_meli_id = $('#template\\[seller_meli_id\\]').val();
-         var category_tree = $('#subcategory-tree-input').val();
-         var category_name = $('#meliconnect-category-name-input').val();
- 
- 
-         if (current_category_id !== newCategoryId) {
-             // Only if selected category is different from the current category
-             $('#meliconnect-update-category-button-container').show();
-             $('.meliconnect_hide_if_change_category').hide();
-             $('.meliconnect_show_if_change_category').show();
- 
-             var meliconSwalTitle, meliconSwalText;
- 
-             if (current_category_id === null || current_category_id === '') {
-                 meliconSwalTitle = 'You have selected a category';
-                 meliconSwalText = 'You must save template category to see the template attributes related. Page will be reloaded.';
-                 meliconSwalConfirmButtonText = 'Save changes';
-                 meliconSwalCancelButtonText = 'Maybe later';
-             } else {
-                 meliconSwalTitle = 'Are you sure you want to change the category?';
-                 meliconSwalText = 'You have selected a different category. If you save the changes, page will be reloaded and related information will be updated.';
-                 meliconSwalConfirmButtonText = 'Yes, save changes';
-                 meliconSwalCancelButtonText = 'No, keep current category';
-             }
- 
-             // Disparar el modal de SweetAlert2
-             MeliconSwal.fire({
-                 title: meliconSwalTitle,
-                 text: meliconSwalText,
-                 icon: 'warning',
-                 showCancelButton: true,
-                 confirmButtonText: meliconSwalConfirmButtonText,
-                 cancelButtonText: meliconSwalCancelButtonText,
-                 customClass: {
-                     confirmButton: 'meliconnect-button meliconnect-is-primary',
-                     cancelButton: 'meliconnect-button meliconnect-is-secondary'
-                 }
-             }).then((result) => {
-                 if (result.isConfirmed) {
-                     var category_id = $('#meliconnect_general_category_id_input').val();
-                     if (category_id) {
- 
-                         $.ajax({
-                             url: meliconnect_translations.admin_ajax_url,
-                             type: 'POST',
-                             data: {
-                                 action: 'meliconnect_update_meli_category',
-                                 nonce: meliconnect_translations.meliconnect_update_meli_category_nonce,
-                                 category_id: category_id,
-                                 woo_product_id: woo_product_id,
-                                 product_title: product_title,
-                                 seller_meli_id: seller_meli_id,
-                                 category_tree: category_tree,
-                                 category_name: category_name,
-                             },
-                             success: function (response) {
-                                 if (response.success) {
-                                     Toast.fire({
-                                         icon: 'success',
-                                         title: response.data.message,
-                                         timer: 1000,
-                                     });
-                                     location.reload();
- 
-                                 } else {
-                                     MeliconSwal.fire({
-                                         icon: 'error',
-                                         title: 'Error',
-                                         text: response.data.message
-                                     })
-                                 }
-                             }
-                         });
-                     }
- 
-                 } else if (result.isDismissed) {
-                     $(this).val(current_category_id);
- 
-                     loadCategories(current_category_id);
-                     $('.meliconnect_hide_if_change_category').show();
-                     $('.meliconnect_show_if_change_category').hide();
-                 }
-             });
-         }
- 
-         if (current_category_id === newCategoryId && current_category_id !== '') {
-             $('#meliconnect-update-category-button-container').hide();
-             $('.meliconnect_hide_if_change_category').show();
-             $('.meliconnect_show_if_change_category').hide();
-         }
- 
-     }); */
 
 
 
@@ -742,22 +598,45 @@ jQuery(document).ready(function ($) {
 
 
     /*Copy last JSON sent to mercadolibre for debug purposes */
-    const $copyBtn = $('#copy-last-json-button');
-    const $jsonPre = $('#meliconnect-json-to-copy');
+    function initCopyButton(buttonSelector, preSelector, defaultText) {
+        const $button = $(buttonSelector);
+        const $pre = $(preSelector);
 
-    if ($copyBtn.length && $jsonPre.length) {
-        $copyBtn.on('click', function () {
-            const text = $jsonPre.text();
+        console.log($button, $pre);
 
-            navigator.clipboard.writeText(text).then(function () {
-                $copyBtn.text('Copied!');
-                setTimeout(() => {
-                    $copyBtn.text('Copy last JSON sent');
-                }, 2000);
-            }).catch(function (err) {
-                alert('Error copying JSON: ' + err);
-            });
+        if (!$button.length || !$pre.length) {
+            return;
+        }
+
+        $button.on('click', function () {
+
+            navigator.clipboard.writeText($pre.text())
+                .then(function () {
+
+                    $button.text('Copied!');
+
+                    setTimeout(function () {
+                        $button.text(defaultText);
+                    }, 2000);
+
+                })
+                .catch(function (err) {
+                    alert('Error copying JSON: ' + err);
+                });
+
         });
     }
+
+    initCopyButton(
+        '#copy-last-json-button',
+        '#meliconnect-json-to-copy',
+        'Copy last JSON sent'
+    );
+
+    initCopyButton(
+        '#copy-last-json-meli-button',
+        '#meliconnect-json-to-copy-meli',
+        'Copy last JSON sent to Mercado Libre'
+    );
 
 });

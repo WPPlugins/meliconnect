@@ -889,8 +889,6 @@ class SizeChartService
         )));
 
 
-        //Helper::logData('Grid attrs: ' . var_export($grid_attrs, true));
-
         if (empty($grid_attrs) || !is_array($grid_attrs)) {
             throw new \Exception(__('No grid attributes configured. Try updating product.', 'meliconnect'));
         }

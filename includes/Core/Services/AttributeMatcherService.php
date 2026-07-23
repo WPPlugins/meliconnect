@@ -143,6 +143,31 @@ class AttributeMatcherService
             return self::resolveGtinValue($product);
         }
 
+
+        // =========================
+        // FALLBACK BRAND -> Use WooCommerce Brands
+        // =========================
+        if ($meli_id === 'BRAND') {
+
+            $brands = wp_get_post_terms($product->get_id(), 'product_brand');
+
+            if (!is_wp_error($brands) && !empty($brands)) {
+
+                $brand = reset($brands);
+
+                Helper::logData(
+                    'Brand resolved from WooCommerce Brand taxonomy: ' . $brand->name,
+                    'custom-export'
+                );
+
+                return [
+                    'id'     => null,
+                    'name'   => $brand->name,
+                    'struct' => null,
+                ];
+            }
+        }
+
         $meli_group = self::getSynonymGroup($meli_name);
         $tokenized_meli_name = self::tokenize($meli_name);
 
@@ -331,6 +356,9 @@ class AttributeMatcherService
                 ];
             }
         }
+
+
+        
 
         Helper::logData('No match found at all for ' . $woo_name . ' (' . $woo_product_id . ')', 'custom-export');
 

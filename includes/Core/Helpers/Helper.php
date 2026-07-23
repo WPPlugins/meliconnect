@@ -403,9 +403,12 @@ class Helper {
             'meliconnect_meli_family_is_parent',
             'meliconnect_meli_family_parent_id',
             'meliconnect_meli_user_product_id',
+            'meliconnect_meli_variation_user_product_id',
 
             'meliconnect_meli_image_id',
             'meliconnect_meli_image_url',
+            'meliconnect_meli_image_hash',
+            'meliconnect_meli_image_seller_id',
 
             // Template
             'meliconnect_asoc_template_id',
@@ -675,24 +678,7 @@ class Helper {
 
 	
 
-    public static function meliconnect_find_variation_by_meli_asoc_variation_id($meliVariationId)
-    {
-        $args = [
-            'post_type'  => 'product_variation',
-            'meta_query' => [
-                [
-                    'key'   => 'meliconnect_meli_asoc_variation_id',
-                    'value' => $meliVariationId,
-                ]
-            ],
-            'fields' => 'ids',
-            'posts_per_page' => 1
-        ];
 
-        $query = new \WP_Query($args);
-
-        return $query->have_posts() ? $query->posts[0] : null;
-    }
 
     public static function meliconnect_find_product_by_listing_id( string $listingId, $logChannel='sync_product_callback' ): ?int
     {

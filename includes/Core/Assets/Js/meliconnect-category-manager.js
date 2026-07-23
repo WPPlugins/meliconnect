@@ -49,12 +49,12 @@ jQuery(function ($) {
 
         selectedCategoryId = categoryId;
 
-        console.trace(
+        /* console.trace(
             'Selected category',
             categoryId, '--',
             categoryName, '--',
             categoryPath
-        );
+        ); */
 
         $('#meliconnect_selected_category_id').val(categoryId);
 

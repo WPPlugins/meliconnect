@@ -79,7 +79,7 @@ class MercadoLibreListingAdapter
             'meli_user'       => $meli_user_data,
             'export_settings' => $this->settings,
             'meli_listing'    => MeliconMeli::getMercadoLibreListingData($meliListingId, $meli_user_data->access_token),
-            'woo_product'     => $this->getWooProductData($woo_product_id),
+            'woo_product'     => $this->getWooProductData($woo_product_id, $meli_user_data),
             'template'        => $this->getMeliconTemplateData($template_id),
             'sync_options'    => $sync_options,
         );
@@ -99,9 +99,26 @@ class MercadoLibreListingAdapter
         // Enviar datos sin procesar al servidor y recibir datos transformados
         $server_response = $this->sendDataToServer($rawData);
 
+        update_post_meta($woo_product_id, 'meliconnect_last_export_json_received', $server_response);
+
         $decoded_response = json_decode($server_response, true);
 
         $item_body = $decoded_response['data'][0]['item']['body'] ?? [];
+
+        $data_sent_to_meli =  $decoded_response['data'][0]['data-sent-to-meli'] ?? [];
+
+        $result = update_post_meta(
+            $woo_product_id,
+            'meliconnect_last_export_data_sent_to_meli',
+            $data_sent_to_meli
+        );
+
+        Helper::logData([
+            'result' => $result,
+            'last_error' => $GLOBALS['wpdb']->last_error,
+        ], 'custom-export');
+
+        update_post_meta($woo_product_id, 'meliconnect_last_export_data_sent_to_meli', $data_sent_to_meli);
 
         $log_context = [
             'status'            => $decoded_response['status'] ?? null,
@@ -166,13 +183,18 @@ class MercadoLibreListingAdapter
     {
         $template_owner_id = $this->getTemplateOwnerProductId($woo_product_id);
 
+        //Helper::logData('Template owner ID: ' . $template_owner_id, 'custom-export');
+        //Helper::logData('Template ID: ' . $template_id, 'custom-export');
+
         if (!empty($template_id)) {
 
             $existing = Template::getTemplateData($template_id);
 
+            //Helper::logData('Existing template data: ' . wp_json_encode($existing), 'custom-export');
+
             if (
                 !empty($existing)
-                && (int) $existing->used_asoc_id === (int) $template_owner_id
+                && (int) $existing['used_asoc_id'] === (int) $template_owner_id
             ) {
 
                 Helper::logData('Updating existing template', 'custom-export');
@@ -223,6 +245,18 @@ class MercadoLibreListingAdapter
             $meli_user_data
         );
 
+        $categoryInfo = CategoryService::getCategoryInfo(
+            $category['category_id'],
+            $meli_user_data->user_id
+        );
+
+        if ($categoryInfo) {
+
+            $category['domain_id'] = $categoryInfo['domain_id'] ?? '';
+            $category['category_name'] = $categoryInfo['name'];
+            $category['category_path'] = $categoryInfo['path'];
+        }
+
         $category_id = $category['category_id'];
 
         //Helper::logData('Meli category: ' . var_export($category, true), 'custom-export');
@@ -234,7 +268,7 @@ class MercadoLibreListingAdapter
             'name'           => $product->get_name(),
             'category_id'    => $category_id,
             'category_name'  => $category['category_name'] ?? null,
-            'category_path'  => "",
+            'category_path' => $category['category_path'] ?? '',
             'status'         => 1,
         ];
 
@@ -254,7 +288,8 @@ class MercadoLibreListingAdapter
             $template_id,
             $woo_product_id,
             $meli_user_data,
-            $category
+            $category,
+            true
         );
 
         return $template_id;
@@ -319,10 +354,43 @@ class MercadoLibreListingAdapter
             return;
         }
 
-        $category = $this->resolveCategory(
-            $woo_product_id,
-            $meli_user_data
-        );
+        $template = Template::getTemplateData($template_id);
+
+        if (!empty($template['category_id'])) {
+
+            $categoryInfo = CategoryService::getCategoryInfo(
+                $template['category_id'],
+                $meli_user_data->user_id
+            );
+
+            if ($categoryInfo) {
+
+                $category = [
+                    'domain_id'     => $categoryInfo['domain_id'] ?? '',
+                    'domain_name'   => '',
+                    'category_id'   => $categoryInfo['id'],
+                    'category_name' => $categoryInfo['name'],
+                    'category_path' => $categoryInfo['path'],
+                    'attributes'    => [],
+                ];
+            } else {
+
+                $category = [
+                    'domain_id'     => '',
+                    'domain_name'   => '',
+                    'category_id'   => $template['category_id'],
+                    'category_name' => $template['category_name'],
+                    'category_path' => $template['category_path'] ?? '',
+                    'attributes'    => [],
+                ];
+            }
+        } else {
+
+            $category = $this->resolveCategory(
+                $woo_product_id,
+                $meli_user_data
+            );
+        }
 
         $category_id = $category['category_id'];
 
@@ -334,7 +402,7 @@ class MercadoLibreListingAdapter
             'name'           => $product->get_name(),
             'category_id'    => $category_id,
             'category_name'  => $category['category_name'] ?? null,
-            'category_path'  => "",
+            'category_path'  => $category['category_path'] ?? '',
             'status'         => 1,
         ]);
 
@@ -342,7 +410,8 @@ class MercadoLibreListingAdapter
             $template_id,
             $woo_product_id,
             $meli_user_data,
-            $category
+            $category,
+            false
         );
     }
 
@@ -418,7 +487,8 @@ class MercadoLibreListingAdapter
         $template_id,
         $woo_product_id,
         $meli_user_data,
-        $category
+        $category,
+        $initialize = false
     ) {
 
         $template_metas = $this->buildTemplateMetas(
@@ -431,10 +501,12 @@ class MercadoLibreListingAdapter
             $template_metas
         );
 
-        Template::createCustomTemplateMetas(
-            $template_id,
-            []
-        );
+        if ($initialize) {
+            Template::createCustomTemplateMetas(
+                $template_id,
+                []
+            );
+        }
 
         $category_id = $category['category_id'];
 
@@ -704,7 +776,7 @@ class MercadoLibreListingAdapter
     }
 
 
-    
+
 
 
     protected function saveListingMetas($template_id, $metas)
@@ -796,24 +868,26 @@ class MercadoLibreListingAdapter
         return $template;
     }
 
-    public function getWooProductData($woo_product_id)
+    public function getWooProductData($woo_product_id, $meli_user_data)
     {
         $product = wc_get_product($woo_product_id);
         if (! $product) {
             return null;
         }
 
+        //meliconnect_meli_seller_id
+
         $product_meta = $this->getWooProductMeta($woo_product_id);
 
         // Obtener la URL y los metadatos de la imagen principal
         $image_id   = $product->get_image_id();
-        $image_data = $this->getImageData($image_id);
+        $image_data = $this->getImageData($image_id, $meli_user_data);
 
         // Obtener las URLs y los metadatos de la galería de imágenes
         $gallery_image_ids = $product->get_gallery_image_ids();
         $gallery_images    = array();
         foreach ($gallery_image_ids as $gallery_image_id) {
-            $gallery_images[] = $this->getImageData($gallery_image_id);
+            $gallery_images[] = $this->getImageData($gallery_image_id, $meli_user_data);
         }
 
         $product_data = array(
@@ -856,7 +930,7 @@ class MercadoLibreListingAdapter
 
                 // Obtener la URL y los metadatos de la imagen de la variación
                 $variation_image_id   = $variation->get_image_id();
-                $variation_image_data = $this->getImageData($variation_image_id);
+                $variation_image_data = $this->getImageData($variation_image_id, $meli_user_data);
 
                 $variations[] = array(
                     'variations_data' => array(
@@ -871,6 +945,7 @@ class MercadoLibreListingAdapter
                         'dimensions'        => $variation->get_dimensions(false),
                         'shipping_class_id' => $variation->get_shipping_class_id(),
                         'image'             => $variation_image_data,
+                        'status'            => $variation->get_status(),
                     ),
                     'variations_meta' => $variation_meta,
                 );
@@ -956,8 +1031,10 @@ class MercadoLibreListingAdapter
         $meta_fields = get_post_meta($product_id);
 
         $metas_to_send = array(
-            'meliconnect_meli_listing_id',
+            'meliconnect_meli_listing_id',//For single products
+            'meliconnect_meli_asoc_variation_id',//Saves meli variation id for variations
             'meliconnect_meli_user_product_id',
+            'meliconnect_meli_variation_user_product_id',//Saves meli variation user product id for variations
             'meliconnect_meli_seller_id',
             'meliconnect_meli_permalink',
             'meliconnect_meli_listing_type_id',
@@ -997,44 +1074,142 @@ class MercadoLibreListingAdapter
         return $meta_data;
     }
 
-    private function getImageData($woo_image_id)
+    private function getImageData($woo_image_id, $meli_user_data)
     {
-        if (! $woo_image_id) {
+        if (!$woo_image_id) {
             return null;
         }
 
         $image_url = wp_get_attachment_url($woo_image_id);
 
-        // Obtiene el ID de MercadoLibre asociado desde los meta datos de la imagen en WooCommerce
-        $ml_image_id        = get_post_meta($woo_image_id, 'meliconnect_meli_image_id', true);
-        $ml_image_seller_id = get_post_meta($woo_image_id, 'meliconnect_meli_image_seller_id', true);
-        $ml_image_url       = get_post_meta($woo_image_id, 'meliconnect_meli_image_url', true);
 
-        $access_token = UserConnection::get_meli_access_token_by_seller($ml_image_seller_id);
+        // Datos previamente sincronizados
+        $ml_image_id = get_post_meta(
+            $woo_image_id,
+            'meliconnect_meli_image_id',
+            true
+        );
 
-        // Si existe un ID de MercadoLibre, verifica que la imagen exista en MercadoLibre
-        if (! empty($ml_image_id)) {
-            $ml_image_data = MeliconMeli::getMeliImageData($ml_image_id, $access_token);
+        $ml_image_seller_id = get_post_meta(
+            $woo_image_id,
+            'meliconnect_meli_image_seller_id',
+            true
+        );
 
-            if (isset($ml_image_data['id']) && ! empty($ml_image_data['id'])) {
+
+        // Si la imagen nunca fue subida, asignamos el vendedor actual
+        if (empty($ml_image_seller_id)) {
+            $ml_image_seller_id = $meli_user_data->user_id ?? null;
+        }
+
+
+        $ml_image_url = get_post_meta(
+            $woo_image_id,
+            'meliconnect_meli_image_url',
+            true
+        );
+
+
+        $access_token = UserConnection::get_meli_access_token_by_seller(
+            $ml_image_seller_id
+        );
+
+
+        /*
+     * 1) Si existe imagen en Meli, validamos que siga existiendo
+     */
+        if (!empty($ml_image_id)) {
+
+            $ml_image_data = MeliconMeli::getMeliImageData(
+                $ml_image_id,
+                $access_token
+            );
+
+
+            if (
+                isset($ml_image_data['id']) &&
+                !empty($ml_image_data['id'])
+            ) {
+
                 $ml_image_id = $ml_image_data['id'];
+
+
+                // Recuperar URL si no estaba guardada
+                if (empty($ml_image_url)) {
+                    $ml_image_url = $ml_image_data['url'] ?? null;
+                }
             }
         }
 
-        // Si no hay un ID de MercadoLibre o la imagen no existe en MercadoLibre, sube la imagen
-        /*
-		if (empty($ml_image_id)) {
-			$acces_token = '';
-			$ml_image_id = MeliconMeli::uploadPictureToMeli($woo_image_id, $acces_token);
-		} */
 
-        return array(
-            'woo_id'             => $woo_image_id,
-            'ml_image_id'        => ! empty($ml_image_id) ? $ml_image_id : null,
-            'ml_image_url'       => ! empty($ml_image_url) ? $ml_image_url : null,
-            'ml_image_seller_id' => ! empty($ml_image_seller_id) ? $ml_image_seller_id : null,
-            'url'                => $image_url,
-        );
+        /*
+     * 2) Si no existe en Meli, subirla
+     */
+        if (empty($ml_image_id)) {
+
+            Helper::logData('Uploading image to MercadoLibre', 'custom-export');
+
+            $uploaded_image = MeliconMeli::uploadPictureToMeli(
+                $woo_image_id,
+                $access_token
+            );
+
+            Helper::logData('Image uploaded to MercadoLibre. Response: ' . wp_json_encode($uploaded_image), 'custom-export');
+
+
+            if (!empty($uploaded_image['id'])) {
+
+                $ml_image_id = $uploaded_image['id'];
+                $ml_image_url = $uploaded_image['url'] ?? null;
+                $ml_image_hash = $uploaded_image['hash'] ?? null;
+
+
+                update_post_meta(
+                    $woo_image_id,
+                    'meliconnect_meli_image_id',
+                    $ml_image_id
+                );
+
+                update_post_meta(
+                    $woo_image_id,
+                    'meliconnect_meli_image_hash',
+                    $ml_image_hash
+                );
+
+
+                update_post_meta(
+                    $woo_image_id,
+                    'meliconnect_meli_image_url',
+                    $ml_image_url
+                );
+
+
+                update_post_meta(
+                    $woo_image_id,
+                    'meliconnect_meli_image_seller_id',
+                    $ml_image_seller_id
+                );
+            }
+        }
+
+
+        return [
+            'woo_id' => $woo_image_id,
+
+            'ml_image_id' => !empty($ml_image_id)
+                ? $ml_image_id
+                : null,
+
+            'ml_image_url' => !empty($ml_image_url)
+                ? $ml_image_url
+                : null,
+
+            'ml_image_seller_id' => !empty($ml_image_seller_id)
+                ? $ml_image_seller_id
+                : null,
+
+            'url' => $image_url,
+        ];
     }
 
 

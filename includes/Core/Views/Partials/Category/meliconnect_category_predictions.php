@@ -1,4 +1,4 @@
-<div id="meliconnect-category-predictions-section" class="meliconnect-mx-4">
+<div id="meliconnect-category-predictions-section" class="meliconnect-my-4">
     <?php if (empty($predictions)) : ?>
 
         <div class="meliconnect-notification meliconnect-is-warning">

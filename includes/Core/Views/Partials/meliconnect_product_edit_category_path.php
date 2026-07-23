@@ -9,7 +9,7 @@ if (!defined('ABSPATH')) {
 
         <?php if (!empty($category_name)) : ?>
 
-            <p class="form-field">
+            <p class="form-field meliconnect-mt-2">
 
                 <label>
                     <?php esc_html_e('Selected Category', 'meliconnect'); ?>:
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 
         <?php endif; ?>
 
-        <div class="meliconnect-category-path-row">
+        <div class="meliconnect-category-path-row meliconnect-mt-2">
             <?php if (!empty($path_from_root)) : ?>
                 <label class="meliconnect-selected-category-span">
                     <?php esc_html_e('Category Root', 'meliconnect'); ?>:

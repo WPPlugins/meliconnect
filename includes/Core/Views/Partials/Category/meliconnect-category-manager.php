@@ -21,26 +21,25 @@
 
                     <div class="meliconnect-step-row meliconnect-column-disabled">
 
-                        <div class="meliconnect-step-label">
-                            <?php esc_html_e('Category', 'meliconnect'); ?>
-                        </div>
+                        <div class="meliconnect-columns">
+                            <div class="meliconnect-column meliconnect-is-9 meliconnect-step-content">
+                                <div><?php echo esc_html($form_values['category_name'] ?? 'undefined name'); ?></div>
 
-                        <div class="meliconnect-step-content">
-                            <div><?php echo esc_html($form_values['category_name']?? 'undefined name'); ?></div>
+                                <div>
+                                    <?php echo esc_html($form_values['category_path'] ?? 'undefined path'); ?>
+                                </div>
+                            </div>
 
-                            <div>
-                                <?php echo esc_html($form_values['category_path'] ?? 'undefined path'); ?>
+                            <div class="meliconnect-column meliconnect-is-3 meliconnect-step-action">
+                                <button
+                                    type="button"
+                                    id="meliconnect-remove-category"
+                                    class="meliconnect-button meliconnect-is-small meliconnect-is-outlined meliconnect-is-primary">
+                                    <?php esc_html_e('Change Category', 'meliconnect'); ?>
+                                </button>
                             </div>
                         </div>
 
-                        <div class="meliconnect-step-action">
-                            <button
-                                type="button"
-                                id="meliconnect-remove-category"
-                                class="meliconnect-button meliconnect-is-small meliconnect-is-outlined meliconnect-is-primary">
-                                <?php esc_html_e('Change Category', 'meliconnect'); ?>
-                            </button>
-                        </div>
 
                     </div>
 
@@ -58,7 +57,7 @@
                         <p>
                             <?php esc_html_e('Search Category', 'meliconnect'); ?>
                         </p>
-                        <p>
+                        <div class="meliconnect-search-row">
 
                             <input
                                 type="text"
@@ -69,13 +68,13 @@
                             <button
                                 type="button"
                                 id="meliconnect-search-category"
-                                class="meliconnect-button meliconnect-is-primary ">
+                                class="meliconnect-button meliconnect-is-primary">
 
                                 <?php esc_html_e('Search', 'meliconnect'); ?>
 
                             </button>
 
-                        </p>
+                        </div>
 
                         <div id="meliconnect-predictor-root" style="margin-bottom:10px;"></div>
 
@@ -84,23 +83,19 @@
                             style="display:none;">
                         </div>
 
-                        <p class="meliconnect-mt-3">
+                        <button
+                            type="button"
+                            id="meliconnect-toggle-manual"
+                            class="meliconnect-button meliconnect-is-outlined meliconnect-is-primary meliconnect-is-small meliconnect-mt-5">
 
-                            <a
-                                href="#"
-                                id="meliconnect-toggle-manual"
-                                class="meliconnect-browse-categories-link">
+                            <i class="fas fa-sitemap meliconnect-mr-2"></i>
 
-                                <i class="fas fa-sitemap"></i>
+                            <?php esc_html_e(
+                                'Browse Categories Manually',
+                                'meliconnect'
+                            ); ?>
 
-                                <?php esc_html_e(
-                                    'Browse Categories Manually',
-                                    'meliconnect'
-                                ); ?>
-
-                            </a>
-
-                        </p>
+                        </button>
                     </div>
 
                     <!-- Manual selector -->
@@ -130,19 +125,19 @@
 
                         <p class="meliconnect-mt-3">
 
-                            <a
-                                href="#"
+                            <button
+                                type="button"
                                 id="meliconnect-toggle-manual-back"
-                                class="meliconnect-back-link meliconnect-has-text-primary">
+                                class="meliconnect-button meliconnect-is-outlined meliconnect-is-primary meliconnect-is-small meliconnect-mt-5">
 
-                                <i class="fas fa-arrow-left"></i>
+                                <i class="fas fa-arrow-left meliconnect-mr-2"></i>
 
                                 <?php esc_html_e(
                                     'Back to Category Suggestions',
                                     'meliconnect'
                                 ); ?>
 
-                            </a>
+                            </button>
 
                         </p>
 
@@ -191,4 +186,3 @@
     </p>
 
 </div>
-<hr>

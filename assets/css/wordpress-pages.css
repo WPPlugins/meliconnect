@@ -84,6 +84,8 @@
     display: none;
 }
 
+/* Product edit page category manager */
+
 #meliconnect-category-predictions-section .meliconnect-category-predictions {
     display: flex;
     flex-direction: column;
@@ -105,6 +107,23 @@
 #meliconnect-category-predictions-section .meliconnect-category-card:hover {
     border-color: #485fc7;
     box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+}
+
+#meliconnect-category-manager-section .meliconnect-search-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+#meliconnect-category-manager-section .meliconnect-search-row .meliconnect-input {
+    flex: 1;
+    min-width: 0;
+}
+
+#meliconnect-category-manager-section .meliconnect-search-row .meliconnect-button {
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 #meliconnect-category-predictions-section .meliconnect-category-card__title {
@@ -242,53 +261,16 @@
     flex: 1;
 }
 
-#meliconnect-category-manager-section .meliconnect-browse-categories-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 14px;
-    border: 1px solid #485fc7;
-    border-radius: 6px;
-    background: #eff4ff;
-    color: #485fc7;
-    font-weight: 600;
-    text-decoration: none;
-    transition: all .15s ease;
-}
-
-#meliconnect-category-manager-section .meliconnect-browse-categories-link:hover {
-    background: #485fc7;
-    color: #fff;
-}
 
 
-#meliconnect-category-manager-section .meliconnect-back-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: #6b7280;
-    font-weight: 600;
-    text-decoration: none;
-    transition: all .15s ease;
-}
 
-#meliconnect-category-manager-section .meliconnect-back-link:hover {
-    color: #374151;
-    transform: translateX(-2px);
-}
 
-#meliconnect-category-manager-section .meliconnect-back-link i {
-    font-size: 12px;
-}
 
 
 
 
 
 .meliconnect-step-row {
-    display: grid;
-    grid-template-columns: 100px 1fr 150px;
-    gap: 10px;
     align-items: center;
 }
 
@@ -595,4 +577,353 @@
     color: #6b7280;
 
     word-break: break-word;
+}
+
+/* MATCH attributes section in prduct-edit-page */
+.meliconnect-accordion {
+    margin: 12px 0 12px 15px;
+    border: 1px solid #dbdbdb;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.meliconnect-accordion-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    padding: 12px 14px;
+    transition: background 0.2s ease;
+    user-select: none;
+}
+
+.meliconnect-accordion-header:hover {
+    background: #fafafa;
+}
+
+.meliconnect-accordion-header.is-success {
+    border-left: 4px solid #48c78e;
+}
+
+.meliconnect-accordion-header.is-danger {
+    border-left: 4px solid #f14668;
+}
+
+.meliconnect-accordion-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+
+.meliconnect-accordion-icon {
+    transition: transform 0.25s ease;
+    font-size: 12px;
+}
+
+.meliconnect-accordion.active .meliconnect-accordion-icon {
+    transform: rotate(180deg);
+}
+
+.meliconnect-accordion-content {
+    display: none;
+    padding: 14px;
+    border-top: 1px solid #ededed;
+}
+
+.meliconnect-accordion.active .meliconnect-accordion-content {
+    display: block;
+}
+
+.meliconnect-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.meliconnect-tag {
+    margin-bottom: 0 !important;
+}
+
+/* STOCK AND PRICE adjustment in product edit page */
+/* .meliconnect-sync-adjustments-field{
+    display:flex;
+    align-items:flex-start;
+    padding:9px;
+    border-top:1px solid #eee;
+}
+
+.meliconnect-sync-adjustments-field > label{
+    width:150px;
+    padding:0 12px 0 0;
+    font-weight:600;
+    box-sizing:border-box;
+}
+
+.meliconnect-sync-adjustments-content{
+    flex:1;
+}
+
+.meliconnect-sync-adjustments-content .description{
+    margin:0 0 15px;
+    color:#777;
+}
+
+.meliconnect-adjustment-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+}
+
+.meliconnect-adjustment-title{
+    width:70px;
+    font-weight:600;
+}
+
+.meliconnect-adjustment-row select{
+    min-width:170px;
+}
+
+.meliconnect-adjustment-row input{
+    width:90px;
+}
+
+.meliconnect-adjustment-unit{
+    color:#666;
+} */
+
+
+/* PRODUCT EDIT PAGE mercadolibre tab */
+/* ==================================================
+   MELICONNECT ADMIN UI
+================================================== */
+
+
+#mercadolibre_product_data {
+    float: left;
+    width: 80%;
+}
+
+#mercadolibre_product_data .meliconnect-product-tab {
+    padding: 24px;
+}
+
+/* HEADER */
+
+#mercadolibre_product_data .meliconnect-page-header {
+
+    margin-bottom: 2rem;
+
+}
+
+
+#mercadolibre_product_data .meliconnect-page-title {
+
+    font-size: 1.2rem;
+
+    font-weight: 600;
+
+    margin-bottom: .2rem;
+
+}
+
+
+#mercadolibre_product_data .meliconnect-page-description {
+
+    color: #6b7280;
+    font-size: 0.8rem;
+    padding: 8px 12px;
+}
+
+
+
+
+
+/* CARDS */
+
+.meliconnect-card {
+
+    background: white;
+
+    border-radius: 12px;
+
+    border: 1px solid #e5e7eb;
+
+    margin-bottom: 1.5rem;
+
+    overflow: hidden;
+
+}
+
+
+
+.meliconnect-card-header {
+
+    padding: 1rem 1.2rem;
+
+    border-bottom: 1px solid #e5e7eb;
+
+    background: #fafafa;
+
+    display: block;
+
+}
+
+
+
+.meliconnect-card-title {
+    display: inline;
+    ;
+    font-size: 1rem;
+
+    font-weight: 600;
+
+    margin-bottom: .15rem;
+
+}
+
+
+
+.meliconnect-card-description {
+
+    display: inline;
+
+    font-size: .9rem;
+
+    color: #6b7280;
+
+}
+
+
+
+.meliconnect-card-content {
+
+    padding: 1.2rem;
+
+}
+
+
+
+
+
+/* INPUTS CUSTOM */
+
+#mercadolibre_product_data .meliconnect-input,
+#mercadolibre_product_data .meliconnect-textarea,
+#mercadolibre_product_data .meliconnect-select select {
+
+
+    border-radius: 8px;
+
+}
+
+
+
+
+
+/* BOTONES */
+
+#mercadolibre_product_data .meliconnect-button-primary {
+
+
+    background: #3273dc;
+
+    border-color: #3273dc;
+
+    color: white;
+
+
+}
+
+
+
+#mercadolibre_product_data .meliconnect-button-primary:hover {
+
+
+    opacity: .9;
+
+
+}
+
+
+
+
+/* ACTION BAR */
+
+#mercadolibre_product_data .meliconnect-actions {
+
+
+    display: flex;
+
+    justify-content: flex-end;
+
+    padding: 1rem 0 2rem;
+
+
+}
+
+
+
+
+
+/* AJUSTES PRECIO/STOCK */
+
+
+#mercadolibre_product_data .meliconnect-adjustment-card {
+
+
+    border: 1px solid #e5e7eb;
+
+    border-radius: 10px;
+
+    padding: 1rem;
+
+    height: 100%;
+
+}
+
+
+
+
+/* ESTADO DESHABILITADO */
+
+
+#mercadolibre_product_data .meliconnect-is-disabled {
+
+
+    opacity: .5;
+
+    pointer-events: none;
+
+}
+
+
+
+.meliconnect-adjustment-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.meliconnect-checkbox-inline {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.meliconnect-checkbox-inline .meliconnect-field {
+    margin-bottom: 0;
+}
+
+.mercadolibre_product_data_content {
+    margin: 0.8rem 2rem;
+}
+
+
+#meliconnect-json-to-copy-meli, #meliconnect-json-to-copy {
+    max-height: 800px;
+    width: 99%;
+    overflow-y: scroll;
 }
