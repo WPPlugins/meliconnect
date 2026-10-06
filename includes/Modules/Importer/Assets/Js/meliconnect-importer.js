@@ -198,23 +198,6 @@ jQuery(document).ready(function ($) {
 
 
 
-    $(document).on('click', '#meliconnect-get-all-listings', function (e) {
-        e.preventDefault();
-        $(this).closest('.meliconnect-dropdown').removeClass('meliconnect-is-active');
-        askImportMode((replaceExisting) => {
-            getMeliUserListings(0, [], replaceExisting);
-        });
-        //getMeliUserListings(0);
-    });
-
-    $(document).on('click', '#meliconnect-get-active-listings', function (e) {
-        e.preventDefault();
-        $(this).closest('.meliconnect-dropdown').removeClass('meliconnect-is-active');
-        askImportMode((replaceExisting) => {
-            getMeliUserListings(1, [], replaceExisting);
-        });
-        //getMeliUserListings(1);
-    });
 
     function askImportMode(callback) {
 
@@ -252,88 +235,691 @@ jQuery(document).ready(function ($) {
     }
 
 
-    function getMeliUserListings(onlyActive = 0, listingIds = [], replaceExisting = 0) {
 
-        var form = $('#meliconnect-get-meli-user-listings')[0];
-        var formData = new FormData(form);
+    const MELICONNECT_IMPORT_BATCH_SIZE = 50;
 
-        const $button = $('#meliconnect-listings-dropdown-button');
 
-        formData.append('action', 'meliconnect_get_meli_user_listings');
-        formData.append('nonce', meliconnect_translations.get_listings_nonce);
-        formData.append('only_active_listings', onlyActive);
-        formData.append('replace_existing', replaceExisting);
+    /*
+     * ============================================================
+     * INICIO IMPORTACIÓN
+     * ============================================================
+     */
 
-        if (listingIds.length) {
-            listingIds.forEach(id => {
-                formData.append('listing_ids[]', id);
-            });
+    $(document).on('click', '#meliconnect-get-all-listings', function (e) {
+
+        e.preventDefault();
+
+        $(this)
+            .closest('.meliconnect-dropdown')
+            .removeClass('meliconnect-is-active');
+
+        askImportMode((replaceExisting) => {
+
+            getMeliUserListings(
+                0,
+                [],
+                replaceExisting
+            );
+
+        });
+
+    });
+
+
+    $(document).on('click', '#meliconnect-get-active-listings', function (e) {
+
+        e.preventDefault();
+
+        $(this)
+            .closest('.meliconnect-dropdown')
+            .removeClass('meliconnect-is-active');
+
+        askImportMode((replaceExisting) => {
+
+            getMeliUserListings(
+                1,
+                [],
+                replaceExisting
+            );
+
+        });
+
+    });
+
+
+    /*
+     * ============================================================
+     * IMPORTADOR
+     * ============================================================
+     */
+
+    let meliconnectImportRunning = false;
+    let meliconnectImportRequest = 0;
+
+    function getMeliUserListings(
+        onlyActive = 0,
+        listingIds = [],
+        replaceExisting = 0,
+        processId = null
+    ) {
+
+        const requestId = ++meliconnectImportRequest;
+
+        console.group(
+            `%c[MELICONNECT] IMPORT REQUEST #${requestId}`,
+            'background:#2271b1;color:white;font-weight:bold;'
+        );
+
+        console.log('Timestamp:', new Date().toISOString());
+        console.log('Phase:', processId ? 'process' : 'start');
+        console.log('Process ID:', processId);
+        console.log('Only active:', onlyActive);
+        console.log('Replace existing:', replaceExisting);
+        console.log('Listing IDs:', listingIds);
+        console.log('Batch size:', MELICONNECT_IMPORT_BATCH_SIZE);
+
+        console.groupEnd();
+
+        const form =
+            $('#meliconnect-get-meli-user-listings')[0];
+
+        if (!form) {
+            return;
         }
 
+
+        const formData =
+            new FormData(form);
+
+
+        const $button =
+            $('#meliconnect-listings-dropdown-button');
+
+
+        formData.append(
+            'action',
+            'meliconnect_get_meli_user_listings'
+        );
+
+        formData.append(
+            'nonce',
+            meliconnect_translations.get_listings_nonce
+        );
+
+        formData.append(
+            'only_active_listings',
+            onlyActive
+        );
+
+        formData.append(
+            'replace_existing',
+            replaceExisting
+        );
+
+
+        /*
+         * start / process
+         */
+        formData.append(
+            'import_phase',
+            processId
+                ? 'process'
+                : 'start'
+        );
+
+
+        if (processId) {
+
+            formData.append(
+                'process_id',
+                processId
+            );
+
+        }
+
+
+        /*
+         * Solo enviamos IDs cuando realmente
+         * tenemos un batch.
+         */
+        listingIds.forEach(id => {
+
+            formData.append(
+                'listing_ids[]',
+                id
+            );
+
+        });
+
+
         $.ajax({
+
             type: 'POST',
-            url: meliconnect_translations.admin_ajax_url,
+
+            url:
+                meliconnect_translations.admin_ajax_url,
+
             data: formData,
+
             contentType: false,
             processData: false,
 
+            dataType: 'json',
+
+
             beforeSend: function () {
-                $button.addClass('meliconnect-is-loading').prop('disabled', true);
+
+                $button
+                    .addClass('meliconnect-is-loading')
+                    .prop('disabled', true);
+
             },
+
+
+            success: function (response) {
+
+                console.group(
+                    `%c[MELICONNECT] AJAX SUCCESS #${requestId}`,
+                    'background:#46b450;color:white;font-weight:bold;'
+                );
+
+                //console.log('HTTP status:', xhr.status);
+                //console.log('textStatus:', textStatus);
+                console.log('response:', response);
+                console.log('response.success:', response?.success);
+                console.log('response.data:', response?.data);
+                console.log('phase:', response?.data?.phase);
+                console.log('process_id:', response?.data?.process_id);
+                console.log('processed:', response?.data?.processed);
+                console.log('total:', response?.data?.total);
+                console.log('finished:', response?.data?.finished);
+
+                console.groupEnd();
+
+                if (!response.success) {
+
+                    console.error(
+                        '[MELICONNECT] Backend returned an unsuccessful response',
+                        response
+                    );
+
+                    showImportError(response);
+
+                    return;
+                }
+
+
+                const data =
+                    response.data || {};
+
+
+                /*
+                 * =================================================
+                 * START
+                 * =================================================
+                 */
+
+                if (data.phase === 'start') {
+
+                    const newProcessId =
+                        data.process_id;
+
+                    const total =
+                        parseInt(
+                            data.total || 0,
+                            10
+                        );
+
+
+                    if (!newProcessId) {
+
+                        showImportError({
+                            data: {
+                                message:
+                                    'Could not create import process.'
+                            }
+                        });
+
+                        return;
+                    }
+
+
+                    if (!total) {
+
+                        MeliconSwal.fire({
+                            icon: 'info',
+                            title:
+                                meliconnect_translations.success_message,
+                            text:
+                                'No listings were found.',
+                            timer: 2000,
+                            showConfirmButton: false
+                        }).then(() => {
+
+                            location.reload();
+
+                        });
+
+                        return;
+                    }
+
+
+                    showImportProgress(
+                        0,
+                        total
+                    );
+
+
+                    /*
+                     * El backend ya tiene todos los IDs.
+                     *
+                     * Pedimos el primer batch.
+                     */
+                    processNextBatch(
+                        onlyActive,
+                        replaceExisting,
+                        newProcessId
+                    );
+
+                    return;
+                }
+
+
+                /*
+                 * =================================================
+                 * BATCH
+                 * =================================================
+                 */
+
+                if (data.phase === 'batch') {
+
+                    console.group(
+                        '%c[MELICONNECT] BATCH RESPONSE',
+                        'background:#996800;color:white;font-weight:bold;'
+                    );
+
+                    console.log('Process:', data.process_id);
+                    console.log('Processed:', data.processed);
+                    console.log('Total:', data.total);
+                    console.log('Finished:', data.finished);
+                    console.log('Remaining:', data.remaining);
+                    console.log('Response:', data);
+
+                    console.groupEnd();
+
+
+
+                    showImportProgress(
+                        data.processed,
+                        data.total
+                    );
+
+
+                    if (data.finished) {
+
+                        console.log(
+                            '[MELICONNECT] All batches processed. Starting finalize.'
+                        );
+
+
+                        finalizeMeliUserListings(
+                            data.process_id,
+                            onlyActive,
+                            replaceExisting
+                        );
+
+                        return;
+                    }
+
+                    console.log(
+                        '[MELICONNECT] Requesting next batch...'
+                    );
+
+                    /*
+                     * Todavía quedan publicaciones.
+                     */
+                    processNextBatch(
+                        onlyActive,
+                        replaceExisting,
+                        data.process_id
+                    );
+
+                    return;
+                }
+
+
+                /*
+                 * =================================================
+                 * FINALIZE
+                 * =================================================
+                 */
+
+                if (data.phase === 'finalize') {
+                    console.log(
+                        '[MELICONNECT] IMPORT FINISHED'
+                    );
+                    finishImport(
+                        data
+                    );
+
+                }
+
+            },
+
+
+            error: function (xhr, status, error) {
+
+                console.group(
+                    '%c[MELICONNECT] AJAX ERROR',
+                    'background:#dc3232;color:white;font-weight:bold;'
+                );
+
+                console.error('HTTP status:', xhr.status);
+                console.error('status:', status);
+                console.error('error:', error);
+
+                console.error(
+                    'responseText:',
+                    xhr.responseText
+                );
+
+                console.error(
+                    'responseJSON:',
+                    xhr.responseJSON
+                );
+
+                console.groupEnd();
+
+                showImportError(xhr);
+
+            }
+
+        });
+
+    }
+
+
+    /*
+     * ============================================================
+     * PROCESAR SIGUIENTE BATCH
+     * ============================================================
+     */
+
+    function processNextBatch(
+        onlyActive,
+        replaceExisting,
+        processId
+    ) {
+
+        getMeliUserListings(
+            onlyActive,
+            [],
+            replaceExisting,
+            processId
+        );
+
+    }
+
+
+    /*
+     * ============================================================
+     * FINALIZAR
+     * ============================================================
+     */
+
+    function finalizeMeliUserListings(
+        processId,
+        onlyActive,
+        replaceExisting
+    ) {
+
+        const form =
+            $('#meliconnect-get-meli-user-listings')[0];
+
+        if (!form) {
+            return;
+        }
+
+
+        const formData =
+            new FormData(form);
+
+
+        formData.append(
+            'action',
+            'meliconnect_get_meli_user_listings'
+        );
+
+        formData.append(
+            'nonce',
+            meliconnect_translations.get_listings_nonce
+        );
+
+        formData.append(
+            'import_phase',
+            'finalize'
+        );
+
+        formData.append(
+            'process_id',
+            processId
+        );
+
+        formData.append(
+            'only_active_listings',
+            onlyActive
+        );
+
+        formData.append(
+            'replace_existing',
+            replaceExisting
+        );
+
+
+        $.ajax({
+
+            type: 'POST',
+
+            url:
+                meliconnect_translations.admin_ajax_url,
+
+            data: formData,
+
+            contentType: false,
+            processData: false,
+
 
             success: function (response) {
 
                 if (!response.success) {
 
-                    const errorMessage =
-                        response?.data?.message ||
-                        response?.data ||
-                        meliconnect_translations.default_error_message;
-
-                    MeliconSwal.fire({
-                        icon: 'error',
-                        title: meliconnect_translations.error,
-                        text: errorMessage
-                    });
+                    showImportError(response);
 
                     return;
                 }
 
-                MeliconSwal.fire({
-                    icon: 'success',
-                    title: meliconnect_translations.success_message,
-                    text: response?.data?.message ||
-                        meliconnect_translations.all_items_imported,
-                    timer: 2000,
-                    showConfirmButton: false
-                }).then(() => {
-                    location.reload();
-                });
+
+                finishImport(
+                    response.data || {}
+                );
 
             },
 
-            error: function (xhr, status, error) {
 
-                let errorMessage =
-                    xhr?.responseJSON?.data?.message ||
-                    xhr?.responseJSON?.data ||
-                    error ||
-                    meliconnect_translations.default_error_message;
+            error: function (
+                xhr,
+                status,
+                error
+            ) {
 
-                MeliconSwal.fire({
-                    icon: 'error',
-                    title: meliconnect_translations.error,
-                    text: errorMessage
-                });
-
-            },
-
-            complete: function () {
-
-                $button.removeClass('meliconnect-is-loading').prop('disabled', false);
+                showImportError(
+                    xhr
+                );
 
             }
+
         });
+
+    }
+
+
+    /*
+     * ============================================================
+     * FIN DEL IMPORT
+     * ============================================================
+     */
+
+    function finishImport(data) {
+        console.warn(
+            '[MELICONNECT] FINISH IMPORT CALLED',
+            data
+        );
+        /*
+        * Ocultar progreso.
+        */
+        $('#meliconnect-import-progress')
+            .fadeOut(200);
+
+        const $button =
+            $('#meliconnect-listings-dropdown-button');
+
+
+        $button
+            .removeClass('meliconnect-is-loading')
+            .prop('disabled', false);
+
+
+        MeliconSwal.fire({
+
+            icon: 'success',
+
+            title:
+                meliconnect_translations.success_message,
+
+            text:
+                data.message ||
+                meliconnect_translations.all_items_imported,
+
+            timer: 2000,
+
+            showConfirmButton: false
+
+        }).then(() => {
+
+            //TO DEBUG
+            location.reload();
+
+        });
+
+    }
+
+
+    /*
+     * ============================================================
+     * ERROR
+     * ============================================================
+     */
+
+    function showImportError(response) {
+
+        $('#meliconnect-import-progress').hide();
+
+        console.error(
+            '[MELICONCONNECT] IMPORT ERROR RAW:',
+            response
+        );
+
+        const message =
+            response?.responseJSON?.data?.message ||
+            response?.responseJSON?.data ||
+            response?.data?.message ||
+            response?.data ||
+            response?.statusText ||
+            meliconnect_translations.default_error_message;
+
+
+        $('#meliconnect-listings-dropdown-button')
+            .removeClass('meliconnect-is-loading')
+            .prop('disabled', false);
+
+
+        MeliconSwal.fire({
+
+            icon: 'error',
+
+            title:
+                meliconnect_translations.error,
+
+            html:
+                `<pre style="text-align:left;white-space:pre-wrap;">${$('<div>').text(
+                    typeof message === 'string'
+                        ? message
+                        : JSON.stringify(message, null, 2)
+                ).html()
+                }</pre>`,
+
+        });
+
+    }
+
+
+    /*
+     * ============================================================
+     * PROGRESO
+     * ============================================================
+     */
+
+    function showImportProgress(processed, total) {
+
+        processed = parseInt(processed || 0, 10);
+        total = parseInt(total || 0, 10);
+
+        if (!total) {
+            return;
+        }
+
+        const percentage = Math.min(
+            100,
+            Math.round(
+                (processed / total) * 100
+            )
+        );
+
+
+        /*
+         * Mostrar contenedor.
+         */
+        $('#meliconnect-import-progress')
+            .show();
+
+
+        /*
+         * Cantidades.
+         */
+        $('#meliconnect-import-progress-processed')
+            .text(processed);
+
+        $('#meliconnect-import-progress-total')
+            .text(total);
+
+
+        /*
+         * Porcentaje.
+         */
+        $('#meliconnect-import-progress-percentage')
+            .text(
+                percentage + '%'
+            );
+
+
+        /*
+         * Barra.
+         */
+        $('#meliconnect-import-progress-fill')
+            .css(
+                'width',
+                percentage + '%'
+            );
     }
 
     /* START functions to select items table */
@@ -379,6 +965,7 @@ jQuery(document).ready(function ($) {
             $('#selected-items-tag').hide();
             $('#meliconnect-no-active-filters-text').show();
         }
+        console.log('selectedCount', selectedCount);
 
         // tu lógica actual
         if (selectedCount > 0) {

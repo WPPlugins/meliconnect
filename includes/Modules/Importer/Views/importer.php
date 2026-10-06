@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 use Meliconnect\Meliconnect\Core\Controllers\SettingController;
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
 use Meliconnect\Meliconnect\Modules\Importer\Controllers\ImportController;
+use Meliconnect\Meliconnect\Modules\Importer\UserListingsTable;
 
 $importController = new ImportController();
 $data             = $importController->getData();
@@ -23,9 +24,14 @@ $selected_listing_status = isset( $_GET['listing_status_filter'] ) ? sanitize_te
 $selected_template       = isset( $_GET['template_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['template_filter'] ) ) : '';
 $selected_listing_type   = isset( $_GET['listing_type_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['listing_type_filter'] ) ) : '';
 $selected_seller         = isset( $_GET['seller_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['seller_filter'] ) ) : '';
+$selected_publication_type = isset( $_GET['publication_type_filter'] ) ? sanitize_text_field( wp_unslash( $_GET['publication_type_filter'] ) ) : '';
+$selected_is_catalog = isset($_GET['is_catalog_filter']) ? sanitize_key(wp_unslash($_GET['is_catalog_filter'])) : '';
 
-$total_filtered_items = Meliconnect\Meliconnect\Modules\Importer\UserListingsTable::record_count();
+$publication_types = UserListingsTable::get_publication_types();
+$filters = UserListingsTable::get_current_filters();
 
+
+$total_filtered_items = UserListingsTable::record_count( $filters );
 
 
 
@@ -486,6 +492,40 @@ const hasPreImportedListings = <?php echo $data['meli_user_listings_to_import_co
 				<?php } ?>
 
 
+                <div id="meliconnect-import-progress" class="meliconnect-import-progress" style="display:none;">
+
+                    <div class="meliconnect-import-progress__content">
+
+                        <div class="meliconnect-import-progress__title">
+                            Importando publicaciones
+                        </div>
+
+                        <div class="meliconnect-import-progress__status">
+                            <span id="meliconnect-import-progress-processed">0</span>
+                            /
+                            <span id="meliconnect-import-progress-total">0</span>
+                        </div>
+
+                        <div class="meliconnect-import-progress__bar">
+                            <div
+                                id="meliconnect-import-progress-fill"
+                                class="meliconnect-import-progress__fill"
+                                style="width:0%;"
+                            ></div>
+                        </div>
+
+                        <div
+                            id="meliconnect-import-progress-percentage"
+                            class="meliconnect-import-progress__percentage"
+                        >
+                            0%
+                        </div>
+
+                    </div>
+
+                </div>
+
+
 				<div id="meliconnect-importer-table" class="meliconnect-card meliconnect-p-4">
 					<?php if ( isset( $data['current_process']->status ) && $data['current_process']->status == 'processing' ) { ?>
 						<div id="meliconnect-import-table-overlay" class="active"></div>
@@ -539,6 +579,62 @@ const hasPreImportedListings = <?php echo $data['meli_user_listings_to_import_co
 														</div>
 													</div>
 
+                                                    <div class="meliconnect-control meliconnect-is-expanded">
+                                                        <div class="meliconnect-select meliconnect-is-fullwidth">
+                                                            <select
+                                                                class="meliconnect-select"
+                                                                name="publication_type_filter"
+                                                            >
+                                                                <option value="">
+                                                                    <?php esc_html_e( 'All Publication Types', 'meliconnect' ); ?>
+                                                                </option>
+
+                                                                <?php foreach ( $publication_types as $publication_type ) : ?>
+
+                                                                    <option
+                                                                        value="<?php echo esc_attr( $publication_type ); ?>"
+                                                                        <?php selected( $selected_publication_type, $publication_type ); ?>
+                                                                    >
+                                                                        <?php
+                                                                        echo esc_html(
+                                                                            UserListingsTable::get_publication_type_label( $publication_type )
+                                                                        );
+                                                                        ?>
+                                                                    </option>
+
+                                                                <?php endforeach; ?>
+
+                                                            </select>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="meliconnect-control meliconnect-is-expanded">
+                                                        <div class="meliconnect-select meliconnect-is-fullwidth">
+                                                            <select
+                                                                class="meliconnect-select"
+                                                                name="is_catalog_filter"
+                                                            >
+                                                                <option value="">
+                                                                    <?php esc_html_e('All Catalog Types', 'meliconnect'); ?>
+                                                                </option>
+
+                                                                <option
+                                                                    value="yes"
+                                                                    <?php selected($selected_is_catalog, 'yes'); ?>
+                                                                >
+                                                                    <?php esc_html_e('Catalog', 'meliconnect'); ?>
+                                                                </option>
+
+                                                                <option
+                                                                    value="no"
+                                                                    <?php selected($selected_is_catalog, 'no'); ?>
+                                                                >
+                                                                    <?php esc_html_e('Not Catalog', 'meliconnect'); ?>
+                                                                </option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+
 													<?php
 
 													$sellers = Helper::getSellersIdsAndNames();
@@ -589,7 +685,7 @@ const hasPreImportedListings = <?php echo $data['meli_user_listings_to_import_co
 
 							<?php
 
-							$userListingsTable = new Meliconnect\Meliconnect\Modules\Importer\UserListingsTable();
+							$userListingsTable = new UserListingsTable();
 							$userListingsTable->prepare_items();
 							$userListingsTable->display();
 							?>

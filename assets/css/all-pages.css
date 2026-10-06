@@ -2,7 +2,7 @@
     display: none;
 }
 
-.switch[type=checkbox].is-warning:checked+label::before, .switch[type=checkbox].is-warning:checked+label:before{
+.switch[type=checkbox].meliconnect-is-rounded.is-warning:checked+label::before, .switch[type=checkbox].meliconnect-is-rounded.is-warning:checked+label:before{
     background-color: #bfbf36 !important;
 }
 

@@ -47,18 +47,21 @@ class ProductEdit
     public function __construct()
     {
 
-        add_action('add_meta_boxes', array($this, 'add_meliconnect_meta_box_data'));
-        add_action('add_meta_boxes', array($this, 'add_meliconnect_meta_box_actions'));
+        add_action('add_meta_boxes_product', array($this, 'add_meliconnect_meta_box_data'));
+        add_action('add_meta_boxes_product', array($this, 'add_meliconnect_meta_box_actions'));
         add_filter('woocommerce_product_data_tabs', array($this, 'add_mercadolibre_product_tab'));
         add_action('woocommerce_product_data_panels', array($this, 'add_mercadolibre_product_tab_content'));
         add_action('woocommerce_product_data_panels', array($this, 'add_mercadolibre_product_size_guide_tab_content'));
         add_action('woocommerce_product_data_panels', array($this, 'add_meliconnect_logs_product_tab_content'));
+        add_action('woocommerce_product_data_panels', array($this, 'add_meliconnect_product_sync_tab_content'));
 
         add_action('woocommerce_product_options_attributes', array($this, 'add_mercadolibre_attrs_content'));
 
         add_action('woocommerce_after_product_attribute_settings', array($this, 'match_mercadolibre_atts'), 10, 2);
 
         add_action('woocommerce_process_product_meta', array($this, 'meliconnect_save_custom_product_data'), 9999, 1);
+
+        add_action('woocommerce_process_product_meta', array($this, 'save_meliconnect_product_sync_data'), 9999, 1);
 
         add_action('woocommerce_admin_process_variation_object', array($this, 'meliconnect_woocommerce_save_product_variation'), 10, 2);
 
@@ -153,22 +156,21 @@ class ProductEdit
     public function meliconnect_woocommerce_save_product_variation($variation, $i)
     {
 
-        if (! isset($_POST['meliconnect_variation_nonce']) || ! check_admin_referer('meliconnect_save_product_variation_nonce', 'meliconnect_variation_nonce')) {
-            // Si el nonce no es válido, aborta la ejecución
-            wp_die('Invalid nonce. Please reload the page and try again.');
+
+
+        if (! isset($_POST['template']['variations']) || isset($_POST['product_id'])) {
+            Helper::logData('No template data found for product variation ' . $i . ' - ' . $variation->get_id());
+            return;
         }
 
-        if (isset($_POST['product_id'])) {
-            $parent_id = sanitize_text_field(wp_unslash($_POST['product_id']));
-        } else {
-            wp_die('Product ID not found.');
-        }
+        Helper::logData('Saving template data for product variation ' . $i . ' - ' . $variation->get_id());
 
-        if (isset($_POST['template']['variations'])) {
-            $template_variations = sanitize_text_field(wp_unslash($_POST['template']['variations']));
-        } else {
-            wp_die('Product ID not found.');
-        }
+
+        $parent_id = sanitize_text_field(wp_unslash($_POST['product_id']));
+
+
+        $template_variations = sanitize_text_field(wp_unslash($_POST['template']['variations']));
+
 
         $variation_id = $variation->get_id();
         $template_id  = get_post_meta($parent_id, 'meliconnect_asoc_template_id', true);
@@ -427,10 +429,13 @@ class ProductEdit
 
 
 
-    public function set_product_vars()
+    public function set_product_vars($post = null)
     {
 
-        global $post;
+        if (!$post instanceof \WP_Post) {
+            global $post;
+        }
+
 
         /*
         |--------------------------------------------------------------------------
@@ -915,6 +920,42 @@ class ProductEdit
         );
     }
 
+    public function save_meliconnect_product_sync_data($post_id)
+    {
+        if (
+            !isset($_POST['_wpnonce']) ||
+            !wp_verify_nonce(
+                sanitize_text_field(wp_unslash($_POST['_wpnonce'])),
+                'update-post_' . $post_id
+            )
+        ) {
+            return;
+        }
+
+        if (
+            !current_user_can('edit_post', $post_id)
+        ) {
+            return;
+        }
+
+        $raw_sync_options = isset($_POST['meliconnect_product_sync'])
+            ? (array) wp_unslash($_POST['meliconnect_product_sync'])
+            : array();
+
+        $sync_options = array(
+            'disabled' => !empty($raw_sync_options['disabled']) ? 1 : 0,
+            'price'    => !empty($raw_sync_options['price']) ? 1 : 0,
+            'stock'    => !empty($raw_sync_options['stock']) ? 1 : 0,
+            'status'   => !empty($raw_sync_options['status']) ? 1 : 0,
+        );
+
+        update_post_meta(
+            $post_id,
+            'meliconnect_product_sync',
+            $sync_options
+        );
+    }
+
 
 
 
@@ -1147,6 +1188,13 @@ class ProductEdit
             );
         }
 
+        $tabs['meliconnect_product_sync'] = array(
+            'label'    => esc_html__('Sync', 'meliconnect'),
+            'target'   => 'meliconnect_product_sync_data',
+            'class'    => array('show_if_simple', 'show_if_variable'), // Mostrar para productos simples y variables
+            'priority' => 60,
+        );
+
         $tabs['meliconnect_logs'] = array(
             'label'    => esc_html__('Export Logs', 'meliconnect'),
             'target'   => 'meliconnect_logs_product_data',
@@ -1349,6 +1397,44 @@ class ProductEdit
         );
     }
 
+    public function add_meliconnect_product_sync_tab_content()
+    {
+        global $pagenow;
+
+        if ($pagenow === 'post-new.php') {
+            return;
+        }
+        
+        if (!$this->set_product_vars()) {
+            return;
+        }
+
+
+        if (empty($this->woo_product_id)) {
+            return;
+        }
+
+        $sync_options = get_post_meta(
+            $this->woo_product_id,
+            'meliconnect_product_sync',
+            true
+        );
+
+        if (!is_array($sync_options)) {
+            $sync_options = array();
+        }
+
+        $logs_view_data = array(
+            'woo_product_id' => $this->woo_product_id,
+            'sync_options'   => $sync_options,
+        );
+
+        Helper::load_partial(
+            'includes/Core/Views/Partials/meliconnect_product_sync_tab.php',
+            $logs_view_data
+        );
+    }
+
 
 
     public function add_meliconnect_logs_product_tab_content()
@@ -1412,11 +1498,13 @@ class ProductEdit
 
     // Función para agregar el metabox en la página de edición de productos
 
-    public function add_meliconnect_meta_box_data()
+    public function add_meliconnect_meta_box_data($post = null)
     {
+        if (!$post instanceof \WP_Post) {
+            return;
+        }
 
-
-        $this->set_product_vars();
+        $this->set_product_vars($post);
 
         add_meta_box(
             'meliconnect_meta_box_data', // ID del metabox
@@ -1428,11 +1516,19 @@ class ProductEdit
         );
     }
 
-    public function add_meliconnect_meta_box_actions()
+    public function add_meliconnect_meta_box_actions($post = null)
     {
-        $this->set_product_vars();
+        if (!$post instanceof \WP_Post) {
+            return;
+        }
+        /* echo PHP_EOL . '-------------------- post --------------------' . PHP_EOL;
+        echo '<pre>' . var_export( $post, true) . '</pre>';
+        echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL; */
 
-        global $post;
+        if (!$this->set_product_vars($post)) {
+            return;
+        }
+
 
         $meli_listing_id = get_post_meta($post->ID, 'meliconnect_meli_listing_id', true);
 

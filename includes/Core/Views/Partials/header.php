@@ -162,7 +162,7 @@ $notifications = Notification::getNotifications();
                         </div>
                         <div class="meliconnect-column meliconnect-is-2 has-text-right">
                             <a class='meliconnect-sidebar-inner-header-cancel' onclick="toggleSidebar()">
-                                <i class="fa fa-times" aria-hidden="true"></i>
+                                <i class="fas fa-times" aria-hidden="true"></i>
                             </a>
                         </div>
                     </div>

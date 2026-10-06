@@ -8,6 +8,9 @@ if (! defined('ABSPATH')) {
 
 use Error;
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
+use Meliconnect\Meliconnect\Modules\Importer\Services\ListingGroupingService;
+use Meliconnect\Meliconnect\Modules\Importer\Services\ListingDeduplicationService;
+use Meliconnect\Meliconnect\Modules\Importer\Services\ListingParentResolver;
 
 class UserListingToImport
 {
@@ -66,38 +69,518 @@ class UserListingToImport
         );
     }
 
+    public static function getListingsByProcessId(
+        string $process_id
+    ): array {
+
+        global $wpdb;
+
+        self::init();
+
+        $table_name =
+            self::$table_name;
+
+
+        $results =
+            $wpdb->get_results(
+                $wpdb->prepare(
+                    "
+                SELECT *
+                FROM {$table_name}
+                WHERE process_id = %s
+                ORDER BY id ASC
+                ",
+                    $process_id
+                )
+            );
+
+
+        return $results ?: [];
+    }
+
+    public static function finalizeImportProcess(
+        $meli_user,
+        string $process_id
+    ) {
+
+        global $wpdb;
+
+        self::init();
+
+        $table_name =
+            self::$table_name;
+
+
+        /*
+        * ============================================================
+        * OBTENER TODO LO DESCARGADO
+        * ============================================================
+        */
+
+        $rows =
+            self::getListingsByProcessId(
+                $process_id
+            );
+
+        if (empty($rows)) {
+            return [
+                'count' => 0,
+            ];
+        }
+
+
+        /*
+        * ============================================================
+        * RECONSTRUIR LISTINGS
+        * ============================================================
+        */
+
+        $listings = [];
+
+        foreach ($rows as $row) {
+
+            $listing =
+                json_decode(
+                    $row->meli_response,
+                    true
+                );
+
+            if (! is_array($listing)) {
+                continue;
+            }
+
+            $listing_id =
+                $row->meli_listing_id;
+
+            $listings[$listing_id] =
+                $listing;
+        }
+
+        if (empty($listings)) {
+            return [
+                'count' => 0,
+            ];
+        }
+
+
+        /*
+        * ============================================================
+        * IDs ORIGINALES
+        * ============================================================
+        */
+
+        $original_listing_ids =
+            array_keys($listings);
+
+        /*
+        * ============================================================
+        * MARCAR LISTINGS YA VINCULADOS A WOOCOMMERCE
+        * ============================================================
+        */
+
+        $listings =
+            self::markVinculatedListings(
+                $listings
+            );
+
+
+        /*
+        * ============================================================
+        * AGRUPACIÓN
+        * ============================================================
+        */
+
+        $groups =
+            ListingGroupingService::group(
+                $listings
+            );
+
+
+        /*
+        * ============================================================
+        * DEDUPLICACIÓN
+        * ============================================================
+        */
+
+        $groups =
+            ListingDeduplicationService::deduplicate(
+                $groups
+            );
+
+
+        /*
+        * ============================================================
+        * RESOLVER PARENTS
+        * ============================================================
+        */
+
+        $family_parents =
+            ListingParentResolver::resolve(
+                $groups
+            );
+
+
+        /*
+        * ============================================================
+        * APLANAR
+        * ============================================================
+        */
+
+        $listings =
+            ListingGroupingService::flatten(
+                $groups
+            );
+
+
+        /*
+        * ============================================================
+        * ENRIQUECER
+        * ============================================================
+        */
+
+        $listings =
+            self::enrichListings(
+                $listings,
+                $groups,
+                $family_parents
+            );
+
+
+        /*
+     * ============================================================
+     * IDs QUE SOBREVIVIERON AL DEDUPE
+     * ============================================================
+     */
+
+        $final_listing_ids =
+            array_keys(
+                $listings
+            );
+
+
+        /*
+     * ============================================================
+     * ELIMINAR DUPLICADOS DESCARTADOS
+     *
+     * Solamente dentro de ESTE proceso.
+     * ============================================================
+     */
+
+        $removed_ids =
+            array_diff(
+                $original_listing_ids,
+                $final_listing_ids
+            );
+
+
+        if (! empty($removed_ids)) {
+
+            $placeholders =
+                implode(
+                    ',',
+                    array_fill(
+                        0,
+                        count($removed_ids),
+                        '%s'
+                    )
+                );
+
+
+            $args =
+                array_merge(
+                    [$process_id],
+                    array_values(
+                        $removed_ids
+                    )
+                );
+
+
+            $wpdb->query(
+                $wpdb->prepare(
+                    "
+                DELETE FROM {$table_name}
+                WHERE process_id = %s
+                AND meli_listing_id IN ($placeholders)
+                ",
+                    ...$args
+                )
+            );
+        }
+
+
+        /*
+        * ============================================================
+        * ACTUALIZAR LOS LISTINGS FINALES
+        * ============================================================
+        */
+
+        foreach (
+            $listings
+            as $meli_listing_id => $listing
+        ) {
+
+            $wpdb->update(
+
+                $table_name,
+
+                [
+
+                    'meli_listing_title' =>
+                    $listing['family_name']
+                        ?: ($listing['title'] ?? ''),
+
+                    'meli_response' =>
+                    wp_json_encode(
+                        $listing
+                    ),
+
+                    'meli_status' =>
+                    $listing['status'] ?? '',
+
+                    'meli_sub_status' =>
+                    wp_json_encode(
+                        $listing['sub_status'] ?? []
+                    ),
+
+                    'meli_product_type' =>
+                    $listing['meli_product_type']
+                        ?? 'simple',
+
+                    'meli_family_id' =>
+                    $listing['family_id']
+                        ?? '',
+
+                    'meli_family_name' =>
+                    $listing['family_name']
+                        ?? '',
+
+                    'meli_family_is_parent' =>
+                    $listing['meli_family_is_parent']
+                        ?? 1,
+
+                    'meli_parent_listing_id' =>
+                    $listing['meli_parent_listing_id']
+                        ?? null,
+
+                ],
+
+                [
+
+                    'process_id' =>
+                    $process_id,
+
+                    'meli_listing_id' =>
+                    $meli_listing_id,
+
+                ]
+
+            );
+        }
+
+
+        /*
+        * ============================================================
+        * LOG
+        * ============================================================
+        */
+
+        Helper::logData(
+            [
+
+                'process_id' =>
+                $process_id,
+
+                'original_count' =>
+                count(
+                    $original_listing_ids
+                ),
+
+                'final_count' =>
+                count(
+                    $final_listing_ids
+                ),
+
+                'removed_by_dedupe' =>
+                count(
+                    $removed_ids
+                ),
+
+            ],
+            'import-actions'
+        );
+
+
+        return [
+
+            'count' =>
+            count(
+                $final_listing_ids
+            ),
+
+            'original_count' =>
+            count(
+                $original_listing_ids
+            ),
+
+            'removed_by_dedupe' =>
+            count(
+                $removed_ids
+            ),
+
+        ];
+    }
+
+
+    private static function markVinculatedListings(
+        array $listings
+    ): array {
+
+        global $wpdb;
+
+        if (empty($listings)) {
+            return $listings;
+        }
+
+        $listing_ids =
+            array_keys($listings);
+
+        $placeholders =
+            implode(
+                ',',
+                array_fill(
+                    0,
+                    count($listing_ids),
+                    '%s'
+                )
+            );
+
+        $results =
+            $wpdb->get_results(
+                $wpdb->prepare(
+                    "
+                SELECT
+                    post_id,
+                    meta_value
+                FROM {$wpdb->postmeta}
+                WHERE meta_key = 'meliconnect_meli_listing_id'
+                AND meta_value IN ($placeholders)
+                ",
+                    ...$listing_ids
+                )
+            );
+
+        /*
+     * Mapa:
+     *
+     * MLA123 => 456
+     * MLA456 => 789
+     */
+        $vinculated =
+            [];
+
+        foreach ($results as $row) {
+
+            $vinculated[(string) $row->meta_value] =
+                (int) $row->post_id;
+        }
+
+        /*
+        * Marcar cada listing.
+        */
+        foreach ($listings as $listing_id => &$listing) {
+
+            $listing['is_vinculated'] =
+                isset(
+                    $vinculated[$listing_id]
+                );
+
+            $listing['vinculated_product_id'] =
+                $vinculated[$listing_id]
+                ?? null;
+        }
+
+        unset($listing);
+
+        return $listings;
+    }
+
 
     public static function enrichListings(
         array $listings,
-        array $families,
+        array $groups,
         array $family_parents
     ): array {
 
+        /*
+     * Crear mapa:
+     *
+     * listing_id => group_key
+     */
+        $listing_groups = [];
+
+        foreach ($groups as $group_key => $group_listings) {
+
+            foreach ($group_listings as $listing_id => $listing) {
+
+                $listing_groups[$listing_id] =
+                    $group_key;
+            }
+        }
+
+
         foreach ($listings as $listing_id => &$listing) {
 
-            $family_id = $listing['family_id'] ?? null;
+            /*
+         * Por defecto es parent.
+         */
+            $listing['meli_family_is_parent'] =
+                1;
 
-            $listing['meli_family_is_parent'] = 1;
-            $listing['meli_parent_listing_id'] = null;
+            $listing['meli_parent_listing_id'] =
+                null;
 
+
+            /*
+         * Grupo al que pertenece.
+         */
+            $group_key =
+                $listing_groups[$listing_id]
+                ?? null;
+
+
+            /*
+         * Resolver parent.
+         */
             if (
-                $family_id &&
-                isset($family_parents[$family_id]) &&
-                $family_parents[$family_id] !== $listing_id
+                $group_key !== null &&
+                isset($family_parents[$group_key]) &&
+                $family_parents[$group_key] !== $listing_id
             ) {
 
-                $listing['meli_family_is_parent'] = 0;
-                $listing['meli_parent_listing_id'] = $family_parents[$family_id];
+                $listing['meli_family_is_parent'] =
+                    0;
+
+                $listing['meli_parent_listing_id'] =
+                    $family_parents[$group_key];
             }
 
+
+            /*
+         * Determinar simple / variable.
+         */
             $family_size = 1;
 
             if (
-                $family_id &&
-                isset($families[$family_id])
+                $group_key !== null &&
+                isset($groups[$group_key])
             ) {
-                $family_size = count($families[$family_id]);
+
+                $family_size =
+                    count(
+                        $groups[$group_key]
+                    );
             }
+
 
             $listing['meli_product_type'] =
                 $family_size > 1
@@ -112,7 +595,8 @@ class UserListingToImport
 
     public static function persistListings(
         $meli_user,
-        array $listings
+        array $listings,
+        string $process_id
     ) {
         global $wpdb;
 
@@ -120,384 +604,220 @@ class UserListingToImport
 
         $table_name = self::$table_name;
 
-        $process_id = hash(
-            'sha256',
-            $meli_user->user_id .
-                time() .
-                bin2hex(random_bytes(8))
-        );
 
-        $vinculated_products  = Helper::getPostsWithMetaArray(
-            'meliconnect_meli_listing_id'
-        );
+        $vinculated_products =
+            Helper::getPostsWithMetaArray(
+                'meliconnect_meli_listing_id'
+            );
 
-        $vinculated_templates = Helper::getPostsWithMetaArray(
-            'meliconnect_meli_template_id'
-        );
+
+        $vinculated_templates =
+            Helper::getPostsWithMetaArray(
+                'meliconnect_meli_template_id'
+            );
+
 
         foreach ($listings as $meli_listing_id => $listing) {
 
+            $sku = '';
+
+            //Helper::logData('Listing: ' . var_export($listing, true));
+
+            foreach ($listing['attributes'] ?? [] as $attribute) {
+
+                $attribute_id = is_object($attribute)
+                    ? ($attribute->id ?? '')
+                    : ($attribute['id'] ?? '');
+
+                $value_name = is_object($attribute)
+                    ? ($attribute->value_name ?? '')
+                    : ($attribute['value_name'] ?? '');
+
+                if ($attribute_id === 'SELLER_SKU') {
+                    $sku = $value_name;
+                }
+
+                if ($attribute_id === 'GTIN') {
+                    $gtin = $value_name;
+                }
+            }
+
+
+
             $data = [
-                'process_id'                => $process_id,
 
-                'meli_listing_id'           => $meli_listing_id,
-                'meli_user_id'              => $meli_user->user_id,
+                'process_id' =>
+                $process_id,
 
-                'meli_listing_title'        => $listing['family_name']
+                'meli_listing_id' =>
+                $meli_listing_id,
+
+                'meli_user_id' =>
+                $meli_user->user_id,
+
+                'meli_sku' => $sku ?? '',
+
+                'meli_gtin' => $gtin ?? '',
+
+                'meli_listing_title' =>
+                $listing['family_name']
                     ?: ($listing['title'] ?? ''),
 
-                'meli_response'             => wp_json_encode($listing),
+                'meli_listing_type_id' => $listing['listing_type_id'] ?? '',
 
-                'meli_status'               => $listing['status'] ?? '',
-                'meli_sub_status'           => wp_json_encode(
+                'meli_is_catalog' => ($listing['catalog_listing'] ?? false) === true ? 1 : 0,
+
+                'meli_response' =>
+                wp_json_encode(
+                    $listing
+                ),
+
+                'meli_status' =>
+                $listing['status'] ?? '',
+
+                'meli_sub_status' =>
+                wp_json_encode(
                     $listing['sub_status'] ?? []
                 ),
 
-                'meli_product_type'         => $listing['meli_product_type'] ?? 'simple',
+                /*
+                * Todavía no sabemos si será simple/variable
+                * hasta finalizar todas las familias.
+                */
+                'meli_product_type' =>
+                'simple',
 
-                'meli_family_id'            => $listing['family_id'] ?? '',
-                'meli_family_name'          => $listing['family_name'] ?? '',
+                'meli_family_id' =>
+                $listing['family_id'] ?? '',
 
-                'meli_family_is_parent'     => $listing['meli_family_is_parent'] ?? 1,
-                'meli_parent_listing_id'    => $listing['meli_parent_listing_id'] ?? null,
+                'meli_family_name' =>
+                $listing['family_name'] ?? '',
 
-                'meli_user_product_id'      => $listing['user_product_id'] ?? '',
-                'meli_seller_custom_field'  => $listing['seller_custom_field'] ?? '',
+                /*
+             * Se resolverán al finalizar.
+             */
+                'meli_family_is_parent' =>
+                1,
 
-                'vinculated_product_id'     => $vinculated_products[$meli_listing_id] ?? null,
-                'vinculated_template_id'    => $vinculated_templates[$meli_listing_id] ?? null,
+                'meli_parent_listing_id' =>
+                null,
 
-                'import_status'             => 'pending',
+                'meli_user_product_id' =>
+                $listing['user_product_id'] ?? '',
+
+                'meli_seller_custom_field' =>
+                $listing['seller_custom_field'] ?? '',
+
+                /*
+             * Conservamos las vinculaciones existentes.
+             */
+                'vinculated_product_id' =>
+                $vinculated_products[$meli_listing_id] ?? null,
+
+                'vinculated_template_id' =>
+                $vinculated_templates[$meli_listing_id] ?? null,
+
+                'import_status' =>
+                'pending',
             ];
 
-            $existing_id = $wpdb->get_var(
-                $wpdb->prepare(
-                    "
-                SELECT id
-                FROM {$table_name}
-                WHERE meli_listing_id = %s
-                ",
-                    $meli_listing_id
-                )
-            );
+
+            /*
+         * Buscar si ya existe.
+         */
+            $existing_id =
+                $wpdb->get_var(
+                    $wpdb->prepare(
+                        "
+                    SELECT id
+                    FROM {$table_name}
+                    WHERE meli_listing_id = %s
+                    ",
+                        $meli_listing_id
+                    )
+                );
+
 
             if ($existing_id) {
 
+                /*
+                * No modificamos el ID de la publicación
+                * ni el user ID.
+                *
+                * Pero SÍ actualizamos process_id para saber
+                * que pertenece a esta importación.
+                */
                 unset(
-                    $data['process_id'],
                     $data['meli_listing_id'],
                     $data['meli_user_id']
                 );
 
-                $wpdb->update(
-                    $table_name,
-                    $data,
-                    [
-                        'meli_listing_id' => $meli_listing_id,
-                    ]
-                );
+
+                $result =
+                    $wpdb->update(
+                        $table_name,
+                        $data,
+                        [
+                            'meli_listing_id' =>
+                            $meli_listing_id,
+                        ]
+                    );
             } else {
 
-                $wpdb->insert(
-                    $table_name,
-                    $data
-                );
-            }
-        }
-    }
-
-
-
-
-
-
-    private static function normalizeTitle(string $title): string
-    {
-        $title = mb_strtolower($title, 'UTF-8');
-
-        // reemplaza múltiples espacios por uno solo
-        $title = preg_replace('/\s+/', ' ', $title);
-
-        return trim($title);
-    }
-
-    private static function selectPreferredListing(
-        array $listings,
-        string $strategy
-    ): array {
-
-        $listings = array_values($listings);
-
-        usort($listings, function ($a, $b) use ($strategy) {
-
-            switch ($strategy) {
-
-                case 'highest_price':
-                    return ($b['price'] ?? 0) <=> ($a['price'] ?? 0);
-
-                case 'lowest_price':
-                    return ($a['price'] ?? 0) <=> ($b['price'] ?? 0);
-
-                case 'highest_stock':
-                    return ($b['available_quantity'] ?? 0)
-                        <=> ($a['available_quantity'] ?? 0);
-
-                case 'lowest_stock':
-                    return ($a['available_quantity'] ?? 0)
-                        <=> ($b['available_quantity'] ?? 0);
-
-                case 'newest_listing':
-                    return strcmp(
-                        $b['id'] ?? '',
-                        $a['id'] ?? ''
+                $result =
+                    $wpdb->insert(
+                        $table_name,
+                        $data
                     );
-
-                case 'oldest_listing':
-                    return strcmp(
-                        $a['id'] ?? '',
-                        $b['id'] ?? ''
-                    );
-
-                default:
-                    return ($a['price'] ?? 0) <=> ($b['price'] ?? 0);
-            }
-        });
-
-        /* Helper::logData(
-            [
-                'strategy' => $strategy,
-                'candidates' => array_map(
-                    function ($item) {
-                        return [
-                            'id' => $item['id'] ?? '',
-                            'title' => $item['title'] ?? '',
-                            'price' => $item['price'] ?? '',
-                            'stock' => $item['available_quantity'] ?? '',
-                        ];
-                    },
-                    $listings
-                ),
-                'selected' => $listings[0]['id'] ?? null,
-            ],
-            'import-actions'
-        ); */
-
-        return $listings[0];
-    }
-
-
-
-    public static function groupListingsByFamily(array $meli_user_listings_data): array
-    {
-        $families = [];
-
-        foreach ($meli_user_listings_data as $meli_listing_id => $listing_data) {
-
-            $family_id = $listing_data['family_id'] ?? null;
-
-            // Si no tiene family_id, usar una clave temporal
-            $group_key = !empty($family_id)
-                ? $family_id
-                : '__single__' . $meli_listing_id;
-
-            $families[$group_key][$meli_listing_id] = $listing_data;
-        }
-
-        return $families;
-    }
-
-
-
-
-
-
-
-
-
-
-    public static function calculateFamilyParents($families)
-    {
-        self::logFamilySummary($families);
-
-        $family_parents = [];
-
-        // 1. Obtener todos los family_ids que estamos procesando
-        $family_ids = array_keys($families);
-
-        if (empty($family_ids)) {
-            return $family_parents;
-        }
-
-        // 2. Buscar TODOS los parents existentes en una sola query
-        $existing_parents_query = get_posts([
-            'post_type'      => 'product',
-            'posts_per_page' => -1,
-            'fields'         => 'ids',
-            'meta_query'     => [
-                [
-                    'key'     => 'meliconnect_meli_family_id',
-                    'value'   => $family_ids,
-                    'compare' => 'IN',
-                ],
-                [
-                    'key'   => 'meliconnect_meli_family_is_parent',
-                    'value' => 1,
-                ],
-            ],
-        ]);
-
-        // 3. Armar mapa: family_id → meli_listing_id
-        $existing_parents_map = [];
-
-        if (! empty($existing_parents_query)) {
-            foreach ($existing_parents_query as $post_id) {
-
-                $family_id       = get_post_meta($post_id, 'meliconnect_meli_family_id', true);
-                $meli_listing_id = get_post_meta($post_id, 'meliconnect_meli_listing_id', true);
-
-                if ($family_id && $meli_listing_id) {
-                    $existing_parents_map[$family_id] = $meli_listing_id;
-                }
-            }
-        }
-
-        // 4. Resolver parent por cada familia
-        foreach ($families as $family_id => $listings) {
-
-            Helper::logData(
-                [
-                    'family_id' => $family_id,
-                    'existing_parent' => $existing_parents_map[$family_id] ?? null,
-                ],
-                'import-actions'
-            );
-
-            // 4.1 Si ya existe en WP → usarlo
-            if (isset($existing_parents_map[$family_id])) {
-                $family_parents[$family_id] = $existing_parents_map[$family_id];
-                continue;
             }
 
-            // 4.2 Fallback determinístico → menor meli_listing_id
-            $listing_ids = array_keys($listings);
 
-            sort($listing_ids, SORT_STRING);
-
-            $family_parents[$family_id] = $listing_ids[0];
-
-            Helper::logData(
-                [
-                    'family_id'       => $family_id,
-                    'listing_count'   => count($listings),
-                    'listing_ids'     => array_keys($listings),
-                    'selected_parent' => $family_parents[$family_id] ?? null,
-                ],
-                'import-actions'
-            );
-        }
-
-
-
-        return $family_parents;
-    }
-
-    public static function flattenFamilies(array $families)
-    {
-        $listings = [];
-
-        foreach ($families as $family) {
-
-            foreach ($family as $listing_id => $listing) {
-                $listings[$listing_id] = $listing;
-            }
-        }
-
-        return $listings;
-    }
-
-    public static function dedupeFamilies(array $families)
-    {
-        $import_settings = Helper::getMeliconnectOptions('import');
-
-        $dedupe_enabled = (
-            $import_settings['meliconnect_import_dedupe_variations'] ?? 'false'
-        ) === 'true';
-
-        if (!$dedupe_enabled) {
-            return $families;
-        }
-
-        $strategy = $import_settings['meliconnect_import_dedupe_strategy']
-            ?? 'lowest_price';
-
-        foreach ($families as $family_id => $listings) {
-
-            $grouped_by_title = [];
-
-            foreach ($listings as $listing_id => $listing) {
-
-                $title = self::normalizeTitle(
-                    $listing['title'] ?? ''
-                );
-
-                $grouped_by_title[$title][$listing_id] = $listing;
-            }
-
-            $deduped = [];
-
-            foreach ($grouped_by_title as $title => $duplicates) {
-
-                $selected = self::selectPreferredListing(
-                    $duplicates,
-                    $strategy
-                );
+            if ($result === false) {
 
                 Helper::logData(
                     [
-                        'family_id' => $family_id,
-                        'title' => $title,
-                        'strategy' => $strategy,
-                        'candidates' => array_map(
-                            function ($item) {
-                                return [
-                                    'id'                => $item['id'],
-                                    //'title'             => $item['title'] ?? null,
-                                    //'family_id'         => $item['family_id'] ?? null,
-                                    'user_product_id'   => $item['user_product_id'] ?? null,
-                                    'price'             => $item['price'] ?? null,
-                                    'stock'             => $item['available_quantity'] ?? null,
-                                ];
-                            },
-                            $duplicates
-                        ),
-                        'selected' => $selected['id']
+                        'error' =>
+                        $wpdb->last_error,
+
+                        'listing_id' =>
+                        $meli_listing_id,
                     ],
                     'import-actions'
                 );
-
-                $deduped[$selected['id']] = $selected;
             }
-
-
-            $families[$family_id] = $deduped;
-
-            Helper::logData(
-                [
-                    'family_id' => $family_id,
-                    'before_count' => count($listings),
-                    'after_count' => count($deduped),
-                    'remaining_ids' => array_keys($deduped),
-                ],
-                'import-actions'
-            );
         }
-
-
-
-        return $families;
     }
 
-    public static function logFamilySummary($families)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    /* public static function logFamilySummary($families)
     {
         $families_summary = [];
 
@@ -523,7 +843,7 @@ class UserListingToImport
             ],
             'import-actions'
         );
-    }
+    } */
 
 
 

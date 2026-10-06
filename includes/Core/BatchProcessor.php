@@ -3,7 +3,7 @@
 namespace Meliconnect\Meliconnect\Core;
 
 if ( ! defined( 'ABSPATH' ) ) {
-	exit; // Exit if accessed directly
+    exit; // Exit if accessed directly
 }
 
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
@@ -68,14 +68,12 @@ class BatchProcessor
             if (!empty($config['after_loop'])) {
                 call_user_func($config['after_loop'], $items);
             }
-
         } catch (\Throwable $e) {
 
             Helper::logData(
                 'Fatal error: ' . $e->getMessage(),
                 $config['log_channel']
             );
-
         } finally {
 
             if ($lock_acquired) {
@@ -104,7 +102,7 @@ class BatchProcessor
             $wpdb->query('START TRANSACTION');
 
             Helper::logData(
-                '-- START item ' . $item->id. ' --',
+                '-- START item ' . $item->id . ' --',
                 $config['log_channel']
             );
 
@@ -127,10 +125,19 @@ class BatchProcessor
                 '-- END item -- ' . $item->id,
                 $config['log_channel']
             );
-
         } catch (\Throwable $e) {
 
             $wpdb->query('ROLLBACK');
+
+            $error_data = array(
+                'item_id'        => $item->id,
+                'process_id'     => $item->process_id,
+                'error_type'     => get_class($e),
+                'message'        => $e->getMessage(),
+                'file'           => $e->getFile(),
+                'line'           => $e->getLine(),
+                'trace'          => $e->getTraceAsString(),
+            );
 
             ProcessItems::markAsFailed(
                 $item->id,
@@ -141,7 +148,7 @@ class BatchProcessor
             $final_status_set = true;
 
             Helper::logData(
-                'Error item ' . $item->id . ': ' . $e->getMessage(),
+                $error_data,
                 $config['log_channel']
             );
         }
@@ -274,7 +281,6 @@ class BatchProcessor
                 'Next cron scheduled.',
                 $config['log_channel']
             );
-
         } else {
 
             Helper::logData(

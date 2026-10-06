@@ -19,6 +19,8 @@ class SyncHashHelper
         return [
             'id' => $meli->id ?? null,
 
+            'seller_id' => $meli->seller_id ?? null,
+
             'variation_id' => $variation->id ?? null,
 
             'price' => (float) ($source->price ?? 0),

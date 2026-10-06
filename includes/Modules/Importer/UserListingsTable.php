@@ -80,10 +80,34 @@ class UserListingsTable extends \WP_List_Table
             LIMIT %d OFFSET %d
         ";
 
-        return $wpdb->get_results(
-            $wpdb->prepare($sql, ...$query_params),
+        $prepared_sql = $wpdb->prepare(
+            $sql,
+            ...$query_params
+        );
+
+        /* Helper::logData(
+            array(
+                'sql'         => $prepared_sql,
+                'query_params' => $query_params,
+                'wpdb_error'  => $wpdb->last_error,
+            ),
+            'sql-listings'
+        ); */
+
+        $results = $wpdb->get_results(
+            $prepared_sql,
             ARRAY_A
         );
+
+        /* Helper::logData(
+            array(
+                'result_count' => count($results),
+                'wpdb_error'   => $wpdb->last_error,
+            ),
+            'sql-listings-result'
+        ); */
+
+        return $results;
     }
 
     private static function get_family_visibility_condition()
@@ -95,6 +119,31 @@ class UserListingsTable extends \WP_List_Table
         )';
     }
 
+
+
+    /**
+     * ============================================================
+     * RELEASE FINALIZE LOCK
+     * ============================================================
+     */
+    private static function releaseFinalizeLock(
+        string $process_id
+    ): void {
+
+        $lock_key =
+            'meliconnect_finalize_lock_' .
+            $process_id;
+
+        wp_cache_delete(
+            $lock_key,
+            'meliconnect'
+        );
+
+        delete_transient(
+            $lock_key
+        );
+    }
+
     private static function build_filters_query($filters)
     {
         global $wpdb;
@@ -102,65 +151,322 @@ class UserListingsTable extends \WP_List_Table
         $where_clauses = array();
         $query_params  = array();
 
-        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Solo lectura de filtros de búsqueda.
-        $filters = array(
-            'search'       => isset($_REQUEST['search']) ? sanitize_text_field(wp_unslash($_REQUEST['search'])) : '',
-            'vinculation'  => isset($_REQUEST['vinculation_filter']) ? sanitize_text_field(wp_unslash($_REQUEST['vinculation_filter'])) : '',
-            'listing_type' => isset($_REQUEST['listing_type_filter']) ? sanitize_text_field(wp_unslash($_REQUEST['listing_type_filter'])) : '',
-            'seller_id'    => isset($_REQUEST['seller_filter']) ? sanitize_text_field(wp_unslash($_REQUEST['seller_filter'])) : '',
-            'status'       => isset($_REQUEST['listing_status_filter']) ? sanitize_text_field(wp_unslash($_REQUEST['listing_status_filter'])) : '',
-        );
-        // phpcs:enable WordPress.Security.NonceVerification.Recommended
+        $table_name = $wpdb->prefix . 'meliconnect_user_listings_to_import';
 
+        /*
+        * Normalizar filtros
+        */
+        $filters = self::get_current_filters();
+
+        /*
+        * =========================================================
+        * SEARCH
+        * =========================================================
+        *
+        * Busca en:
+        *
+        * 1.  ID del padre
+        * 2.  ID de una variación
+        * 3.  SKU del padre
+        * 4.  SKU de una variación
+        * 5.  Título del padre
+        * 6.  Título de una variación
+        * 7.  family_id del padre
+        * 8.  family_id de una variación
+        * 9.  user_product_id del padre
+        * 10. user_product_id de una variación
+        * 11. vinculated_product_id del padre
+        * 12. vinculated_product_id de una variación
+        *
+        * Si encuentra una variación, el resultado sigue siendo
+        * el registro padre gracias a get_family_visibility_condition().
+        */
         if (! empty($filters['search'])) {
-            $search          = '%' . $wpdb->esc_like($filters['search']) . '%';
-            $where_clauses[] = '(meli_listing_title LIKE %s OR meli_sku LIKE %s OR meli_listing_id LIKE %s)';
-            $query_params[]  = $search;
-            $query_params[]  = $search;
-            $query_params[]  = $search;
+
+            $search = '%' . $wpdb->esc_like($filters['search']) . '%';
+
+            $where_clauses[] = "(
+                p.meli_listing_id LIKE %s
+                OR p.meli_listing_title LIKE %s
+                OR p.meli_sku LIKE %s
+                OR p.meli_gtin LIKE %s
+                OR p.meli_seller_custom_field LIKE %s
+                OR p.meli_family_id LIKE %s
+                OR p.meli_user_product_id LIKE %s
+                OR p.vinculated_product_id LIKE %s
+
+                OR JSON_CONTAINS(
+                    p.meli_response,
+                    JSON_QUOTE(%s),
+                    '$.meli_deduped_listing_ids'
+                )
+
+                OR EXISTS (
+                    SELECT 1
+                    FROM {$table_name} child
+                    WHERE child.meli_parent_listing_id = p.meli_listing_id
+                    AND (
+                        child.meli_listing_id LIKE %s
+                        OR child.meli_listing_title LIKE %s
+                        OR child.meli_sku LIKE %s
+                        OR child.meli_gtin LIKE %s
+                        OR child.meli_seller_custom_field LIKE %s
+                        OR child.meli_family_id LIKE %s
+                        OR child.meli_user_product_id LIKE %s
+                        OR child.vinculated_product_id LIKE %s
+
+                        OR JSON_CONTAINS(
+                            child.meli_response,
+                            JSON_QUOTE(%s),
+                            '$.meli_deduped_listing_ids'
+                        )
+                    )
+                )
+            )";
+
+            // Padre
+            $query_params[] = $search; // meli_listing_id
+            $query_params[] = $search; // meli_listing_title
+            $query_params[] = $search; // meli_sku
+            $query_params[] = $search; // meli_gtin
+            $query_params[] = $search; // meli_seller_custom_field
+            $query_params[] = $search; // meli_family_id
+            $query_params[] = $search; // meli_user_product_id
+            $query_params[] = $search; // vinculated_product_id
+
+            // ID dentro de meli_deduped_listing_ids del padre
+            $query_params[] = $filters['search']; // deduped IDs
+
+            // Variación
+            $query_params[] = $search; // meli_listing_id
+            $query_params[] = $search; // meli_listing_title
+            $query_params[] = $search; // meli_sku
+            $query_params[] = $search; // meli_gtin
+            $query_params[] = $search; // meli_seller_custom_field
+            $query_params[] = $search; // meli_family_id
+            $query_params[] = $search; // meli_user_product_id
+            $query_params[] = $search; // vinculated_product_id
+
+            // ID dentro de meli_deduped_listing_ids de la variación
+            $query_params[] = $filters['search']; // deduped IDs
         }
 
+        /*
+        * =========================================================
+        * VINCULATION
+        * =========================================================
+        */
         if (! empty($filters['vinculation'])) {
-            if ($filters['vinculation'] == 'yes_product') {
-                $where_clauses[] = 'vinculated_product_id IS NOT NULL AND vinculated_product_id > 0';
-            } elseif ($filters['vinculation'] == 'no_product') {
-                $where_clauses[] = 'vinculated_product_id IS NULL OR vinculated_product_id = 0';
-            } elseif ($filters['vinculation'] == 'yes_template') {
-                $where_clauses[] = 'vinculated_template_id IS NOT NULL AND vinculated_template_id > 0';
-            } elseif ($filters['vinculation'] == 'no_template') {
-                $where_clauses[] = 'vinculated_template_id IS NULL OR vinculated_template_id = 0';
+
+            if ($filters['vinculation'] === 'yes_product') {
+
+                $where_clauses[] =
+                    '(p.vinculated_product_id IS NOT NULL
+              AND p.vinculated_product_id > 0)';
+            } elseif ($filters['vinculation'] === 'no_product') {
+
+                $where_clauses[] =
+                    '(p.vinculated_product_id IS NULL
+              OR p.vinculated_product_id = 0)';
+            } elseif ($filters['vinculation'] === 'yes_template') {
+
+                $where_clauses[] =
+                    '(p.vinculated_template_id IS NOT NULL
+              AND p.vinculated_template_id > 0)';
+            } elseif ($filters['vinculation'] === 'no_template') {
+
+                $where_clauses[] =
+                    '(p.vinculated_template_id IS NULL
+              OR p.vinculated_template_id = 0)';
             }
         }
 
+        /*
+        * =========================================================
+        * LISTING TYPE
+        * =========================================================
+        */
         if (! empty($filters['listing_type'])) {
+
             $where_clauses[] = 'meli_product_type = %s';
             $query_params[]  = $filters['listing_type'];
         }
 
-        if (! empty($filters['seller_id']) && $filters['seller_id'] != 'all') {
+
+        /*
+        * =========================================================
+        * PUBLICATION TYPE
+        * =========================================================
+        */
+        if (! empty($filters['publication_type'])) {
+
+            $where_clauses[] = 'meli_listing_type_id = %s';
+
+            $query_params[] = $filters['publication_type'];
+        }
+
+        /*
+        * =========================================================
+        * IS CATALOG
+        * =========================================================
+        */
+        if (! empty($filters['is_catalog'])) {
+
+            if ($filters['is_catalog'] === 'yes') {
+
+                $where_clauses[] = 'meli_is_catalog = %d';
+                $query_params[]  = 1;
+
+            } elseif ($filters['is_catalog'] === 'no') {
+
+                $where_clauses[] = 'meli_is_catalog = %d';
+                $query_params[]  = 0;
+            }
+        }
+
+        /*
+        * =========================================================
+        * SELLER
+        * =========================================================
+        */
+        if (
+            ! empty($filters['seller_id'])
+            && $filters['seller_id'] !== 'all'
+        ) {
+
             $where_clauses[] = 'meli_user_id = %s';
             $query_params[]  = $filters['seller_id'];
         }
 
-        if (! empty($filters['status']) && $filters['status'] != 'all') {
-            if ($filters['status'] == 'active') {
+        /*
+        * =========================================================
+        * STATUS
+        * =========================================================
+        */
+        if (
+            ! empty($filters['status'])
+            && $filters['status'] !== 'all'
+        ) {
+
+            if ($filters['status'] === 'active') {
+
                 $where_clauses[] = 'meli_status = %s';
                 $query_params[]  = 'active';
             } else {
+
                 $where_clauses[] = 'meli_status != %s';
                 $query_params[]  = 'active';
             }
         }
 
-        $where_sql = '';
+        /*
+        * =========================================================
+        * WHERE
+        * =========================================================
+        */
         if (! empty($where_clauses)) {
-            $where_sql = ' WHERE ' . implode(' AND ', $where_clauses);
+
+            $where_sql = ' WHERE ' . implode(
+                ' AND ',
+                $where_clauses
+            );
+
+            // wpdb::prepare() necesita al menos un placeholder.
+            if (empty($query_params)) {
+                $where_sql .= ' AND 1=%d';
+                $query_params[] = 1;
+            }
         } else {
+
             $where_sql      = ' WHERE 1=%d';
             $query_params[] = 1;
         }
 
-        return array($where_sql, $query_params);
+        /* Helper::logData(
+            array(
+                'filters'       => $filters,
+                'where_sql'     => $where_sql,
+                'query_params'  => $query_params,
+            ),
+            'sql-filters'
+        ); */
+
+        return array(
+            $where_sql,
+            $query_params
+        );
+    }
+
+    public static function get_publication_types()
+    {
+        global $wpdb;
+
+        $table_name = $wpdb->prefix . 'meliconnect_user_listings_to_import';
+
+        $sql = "
+            SELECT DISTINCT
+                JSON_UNQUOTE(
+                    JSON_EXTRACT(meli_response, '$.listing_type_id')
+                ) AS listing_type_id
+            FROM {$table_name}
+            WHERE meli_response IS NOT NULL
+            AND JSON_EXTRACT(meli_response, '$.listing_type_id') IS NOT NULL
+            AND JSON_UNQUOTE(
+                    JSON_EXTRACT(meli_response, '$.listing_type_id')
+            ) != ''
+            ORDER BY listing_type_id ASC
+        ";
+
+        return $wpdb->get_col($sql);
+    }
+
+    public static function get_publication_type_label($type)
+    {
+        $labels = array(
+            'gold_special' => __('Classic', 'meliconnect'),
+            'gold_pro'     => __('Premium', 'meliconnect'),
+            'gold_premium' => __('Premium', 'meliconnect'),
+        );
+
+        return $labels[$type] ?? ucfirst(str_replace('_', ' ', $type));
+    }
+
+    public static function get_current_filters()
+    {
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
+
+        return array(
+            'search' => isset($_REQUEST['search'])
+                ? sanitize_text_field(wp_unslash($_REQUEST['search']))
+                : '',
+
+            'vinculation' => isset($_REQUEST['vinculation_filter'])
+                ? sanitize_key(wp_unslash($_REQUEST['vinculation_filter']))
+                : '',
+
+            'listing_type' => isset($_REQUEST['listing_type_filter'])
+                ? sanitize_key(wp_unslash($_REQUEST['listing_type_filter']))
+                : '',
+
+            'publication_type' => isset($_REQUEST['publication_type_filter'])
+                ? sanitize_key(wp_unslash($_REQUEST['publication_type_filter']))
+                : '',
+            'is_catalog' => isset($_REQUEST['is_catalog_filter'])
+                ? sanitize_key(wp_unslash($_REQUEST['is_catalog_filter']))
+                : '',
+
+            'seller_id' => isset($_REQUEST['seller_filter'])
+                ? sanitize_text_field(wp_unslash($_REQUEST['seller_filter']))
+                : '',
+
+            'status' => isset($_REQUEST['listing_status_filter'])
+                ? sanitize_key(wp_unslash($_REQUEST['listing_status_filter']))
+                : '',
+
+
+        );
+
+        // phpcs:enable
     }
 
 
@@ -168,24 +474,74 @@ class UserListingsTable extends \WP_List_Table
     {
         global $wpdb;
 
-        // Nombre de la tabla seguro
-        $table_name = esc_sql($wpdb->prefix . 'meliconnect_user_listings_to_import');
+        $table_name = esc_sql(
+            $wpdb->prefix . 'meliconnect_user_listings_to_import'
+        );
 
-        // Construir cláusulas WHERE y parámetros
+        /*
+        * Construir filtros.
+        *
+        * build_filters_query() ya contempla:
+        *
+        * - ID padre
+        * - ID variación
+        * - SKU padre
+        * - SKU variación
+        * - título padre
+        * - título variación
+        * - family_id padre/variación
+        * - user_product_id padre/variación
+        * - vinculated_product_id padre/variación
+        */
         list($where_sql, $query_params) = self::build_filters_query($filters);
 
-        $sql = "
-        SELECT COUNT(*)
-        FROM {$table_name}
-        {$where_sql}
-        AND " . self::get_family_visibility_condition();
+        /*
+        * Mantener únicamente los padres/familias principales.
+        *
+        * La búsqueda puede haber encontrado una variación,
+        * pero el COUNT cuenta el padre que será mostrado.
+        */
+        $family_condition = self::get_family_visibility_condition();
 
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.NotPrepared
-        if (! empty($query_params)) {
-            return (int) $wpdb->get_var($wpdb->prepare($sql, ...$query_params));
+        if (empty($where_sql)) {
+            $where_sql = "WHERE {$family_condition}";
+        } else {
+            $where_sql .= " AND {$family_condition}";
         }
 
-        return (int) $wpdb->get_var($sql);
+        $sql = "
+            SELECT COUNT(*)
+            FROM {$table_name} p
+            {$where_sql}
+        ";
+
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.Placeholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.NotPrepared
+        $prepared_sql = $wpdb->prepare(
+            $sql,
+            ...$query_params
+        );
+
+        /* Helper::logData(
+            array(
+                'sql'          => $prepared_sql,
+                'query_params' => $query_params,
+                'wpdb_error'   => $wpdb->last_error,
+            ),
+            'sql-count'
+        ); */
+
+        $result = $wpdb->get_var($prepared_sql);
+
+        /* Helper::logData(
+            array(
+                'count'      => $result,
+                'wpdb_error' => $wpdb->last_error,
+            ),
+            'sql-count-result'
+        ); */
+
+        return (int) $result;
+
         // phpcs:enable
     }
 
@@ -248,6 +604,10 @@ class UserListingsTable extends \WP_List_Table
 
     public function column_has_product_vinculation($item)
     {
+        /*         echo PHP_EOL . '-------------------- item --------------------' . PHP_EOL;
+        echo '<pre>' . var_export( $item, true) . '</pre>';
+        echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL; */
+
         $product_exists = false;
         $vinculated_product_id = absint($item['vinculated_product_id'] ?? 0);
 
@@ -260,18 +620,18 @@ class UserListingsTable extends \WP_List_Table
         }
 
         $text = $product_exists
-        ? Helper::meliconnectPrintTag(
-            esc_html__('To update', 'meliconnect'),
-            'meliconnect-is-warning'
-        )
-        : Helper::meliconnectPrintTag(
-            esc_html__('To create', 'meliconnect'),
-            'meliconnect-is-danger'
-        );
+            ? Helper::meliconnectPrintTag(
+                esc_html__('To update', 'meliconnect'),
+                'meliconnect-is-warning'
+            )
+            : Helper::meliconnectPrintTag(
+                esc_html__('To create', 'meliconnect'),
+                'meliconnect-is-danger'
+            );
 
         $subText = '';
 
-        
+
 
         if ($product_exists) {
             $matchMessages = array(
@@ -289,8 +649,8 @@ class UserListingsTable extends \WP_List_Table
 
         $hasMatch = (
             ($item['is_product_match_by_name'] == 1 ||
-            $item['is_product_match_by_sku'] == 1 ||
-            $item['is_product_match_manually'] == 1)
+                $item['is_product_match_by_sku'] == 1 ||
+                $item['is_product_match_manually'] == 1)
             && $product_exists
         );
 
@@ -364,6 +724,11 @@ class UserListingsTable extends \WP_List_Table
 
         $product_type_class = isset($item['meli_product_type']) && $item['meli_product_type'] === 'simple' ? 'has-text-link' : 'has-text-success';
         $status_class       = isset($item['meli_status']) && $item['meli_status'] === 'active' ? 'has-text-success' : 'has-text-danger';
+
+
+        /* echo PHP_EOL . '-------------------- item --------------------' . PHP_EOL;
+        echo '<pre>' . var_export($item , true) . '</pre>';
+        echo PHP_EOL . '-------------------  FINISHED  ---------------------' . PHP_EOL; */
 ?>
         <div class="meliconnect-columns meliconnect-is-multiline">
             <!-- Primera Columna -->
@@ -372,12 +737,32 @@ class UserListingsTable extends \WP_List_Table
                 <strong><?php esc_html_e('User ID', 'meliconnect'); ?>:</strong> <?php echo isset($item['meli_user_id']) ? esc_html($item['meli_user_id']) : ''; ?><br>
                 <?php if (! empty($item['meli_sku'])) : ?>
                     <strong><?php esc_html_e('SKU', 'meliconnect'); ?>:</strong> <?php echo esc_html($item['meli_sku']); ?>
+                    <br>
+                <?php endif; ?>
+                <?php if (! empty($item['meli_gtin'])) : ?>
+                    <strong><?php esc_html_e('GTIN', 'meliconnect'); ?>:</strong> <?php echo esc_html($item['meli_gtin']); ?>
+                    <br>
+                <?php endif; ?>
+                <?php if (! empty($item['meli_seller_custom_field'])) : ?>
+                    <strong><?php esc_html_e('Seller Custom Field', 'meliconnect'); ?>:</strong> <?php echo esc_html($item['meli_seller_custom_field']); ?>
+                    <br>
                 <?php endif; ?>
                 <strong><?php esc_html_e('Status', 'meliconnect'); ?>:</strong>
                 <span class="meliconnect-color-text <?php echo esc_attr($status_class); ?>"> <?php echo isset($item['meli_status']) ? esc_html($item['meli_status']) : ''; ?></span>
                 <br>
                 <strong><?php esc_html_e('Product Type', 'meliconnect'); ?>:</strong>
                 <span class="meliconnect-color-text <?php echo esc_attr($product_type_class); ?>"> <?php echo isset($item['meli_product_type']) ? esc_html($item['meli_product_type']) : ''; ?></span>
+                <br>
+                <strong><?php esc_html_e('Listing Type', 'meliconnect'); ?>:</strong>
+                <?php
+                echo esc_html(UserListingsTable::get_publication_type_label($item['meli_listing_type_id'] ?? ''));
+                ?>
+                <br>
+                <strong><?php esc_html_e('Is catalog', 'meliconnect'); ?>:</strong>
+                <?php echo !empty($item['meli_is_catalog'])
+                    ? esc_html__('YES', 'meliconnect')
+                    : esc_html__('NO', 'meliconnect');
+                ?>
 
             </div>
 
@@ -389,6 +774,19 @@ class UserListingsTable extends \WP_List_Table
                 <br>
                 <strong><?php esc_html_e('Family ID', 'meliconnect'); ?>:</strong>
                 <?php isset($item['meli_family_id']) ?  esc_html_e($item['meli_family_id'])  : ''; ?>
+                <br>
+                <strong><?php esc_html_e('User Product ID', 'meliconnect'); ?>:</strong>
+                <?php isset($item['meli_user_product_id']) ?  esc_html_e($item['meli_user_product_id'])  : ''; ?>
+                <br>
+                <strong><?php esc_html_e('Family name', 'meliconnect'); ?>:</strong>
+                <?php isset($item['meli_family_name']) ?  esc_html_e($item['meli_family_name'])  : ''; ?>
+                <br>
+                <strong><?php esc_html_e('Deduped Listing IDs', 'meliconnect'); ?>:</strong>
+                <?php
+                echo isset($meli_response['meli_deduped_listing_ids'])
+                    ? esc_html(implode(', ', $meli_response['meli_deduped_listing_ids']))
+                    : '';
+                ?>
                 <!-- <br>
             <strong><?php esc_html_e('Is parent', 'meliconnect'); ?>:</strong> 
             <?php !empty($item['meli_family_is_parent']) ? esc_html_e('Yes', 'meliconnect') : esc_html_e('No', 'meliconnect'); ?> -->
@@ -508,12 +906,10 @@ class UserListingsTable extends \WP_List_Table
         $current_page = $this->get_pagenum();
 
         // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Solo lectura de filtros de búsqueda.
-        $filters = array(
-            'search'       => isset($_REQUEST['search']) ? sanitize_text_field(wp_unslash($_REQUEST['search'])) : '',
-            'vinculation'  => isset($_REQUEST['vinculation_filter']) ? sanitize_key(wp_unslash($_REQUEST['vinculation_filter'])) : '',
-            'listing_type' => isset($_REQUEST['listing_type_filter']) ? sanitize_key(wp_unslash($_REQUEST['listing_type_filter'])) : '',
-            'seller_id'    => isset($_REQUEST['seller_filter']) ? sanitize_text_field(wp_unslash($_REQUEST['seller_filter'])) : '',
-        );
+        $filters = self::get_current_filters();
+
+
+
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
         // Obtener el conteo total basado en los filtros

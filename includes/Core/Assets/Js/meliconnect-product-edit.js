@@ -550,7 +550,7 @@ jQuery(document).ready(function ($) {
         $('#meliconnect-box').fadeIn();
     }, 2000);
 
-    $('#meli_sync_options').select2({
+    $('#meli_sync_options').selectWoo({
         placeholder: "Select fields to sync",
         allowClear: true,
         closeOnSelect: false,

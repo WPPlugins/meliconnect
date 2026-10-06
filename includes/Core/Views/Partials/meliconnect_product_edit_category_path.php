@@ -63,7 +63,7 @@ if (!defined('ABSPATH')) {
 
                         <li>
                             <a href="#" class="meliconnect-category-link meliconnect-use-category" data-category-id="0" data-category-path="0">
-                                <i class="fa fa-times" aria-hidden="true"></i>
+                                <i class="fas fa-times" aria-hidden="true"></i>
                             </a>
                         </li>
 

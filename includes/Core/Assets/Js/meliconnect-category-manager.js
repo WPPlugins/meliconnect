@@ -77,12 +77,12 @@ jQuery(function ($) {
             $('#meliconnect_general_category_id');
 
         if ($select.hasClass('select2-hidden-accessible')) {
-            $select.select2('destroy');
+            $select.selectWoo('destroy');
         }
 
         $select.html(response.data.options || '');
 
-        $select.select2({
+        $select.selectWoo({
             width: '50%',
             placeholder: 'Search category...',
             allowClear: true

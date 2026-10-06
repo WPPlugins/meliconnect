@@ -498,7 +498,9 @@ class SettingController implements ControllerInterface
 
             'meliconnect_import_dedupe_variations',
             'meliconnect_import_dedupe_strategy',
-            'meliconnect_import_variable_update_strategy'
+            'meliconnect_import_variable_update_strategy',
+            'meliconnect_import_stock_source',
+            'meliconnect_import_grouping_method',
         ];
 
         foreach ($fields as $field) {
@@ -542,6 +544,8 @@ class SettingController implements ControllerInterface
             'meliconnect_import_state_closed',
             'meliconnect_import_by_sku',
             'meliconnect_import_attrs',
+            'meliconnect_import_grouping_separate_catalog',
+            'meliconnect_import_grouping_separate_listing_type'
         ];
 
         foreach ($checkbox_fields as $checkbox) {

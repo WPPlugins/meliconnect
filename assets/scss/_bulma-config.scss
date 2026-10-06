@@ -1,0 +1,13 @@
+// Configuración compartida de Bulma para todos los builds del plugin.
+@forward "bulma/sass/utilities" with (
+  $class-prefix: "meliconnect-",
+  $family-primary:  "'Montserrat', 'Inter', 'SF Pro', 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif",
+  $family-secondary : "'Roboto', 'Inter', 'SF Pro', 'Segoe UI', 'Oxygen', 'Ubuntu', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif",
+  $primary: #2d3276,
+  $link: #eddc7d,
+  $info: #eddc7d,
+  $success: #2d3276,
+  $warning: #ffe500,
+  $danger: #EE526D,
+  $text: #121108,
+);

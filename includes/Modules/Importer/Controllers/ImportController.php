@@ -378,127 +378,715 @@ class ImportController implements ControllerInterface
 
     public static function handleGetMeliUserListings()
     {
-        // Verifica el nonce
-        $nonce = isset($_POST['nonce']) ? sanitize_text_field(wp_unslash($_POST['nonce'])) : null;
+        /*
+        * ============================================================
+        * NONCE
+        * ============================================================
+        */
 
-        if (! $nonce || ! wp_verify_nonce($nonce, 'get_meli_user_listings_nonce')) {
-            wp_send_json_error(esc_html__('Invalid nonce', 'meliconnect'));
+        $nonce = isset($_POST['nonce'])
+            ? sanitize_text_field(
+                wp_unslash($_POST['nonce'])
+            )
+            : null;
+
+
+        if (
+            ! $nonce ||
+            ! wp_verify_nonce(
+                $nonce,
+                'get_meli_user_listings_nonce'
+            )
+        ) {
+
+            wp_send_json_error(
+                esc_html__(
+                    'Invalid nonce',
+                    'meliconnect'
+                )
+            );
+
             return;
         }
 
-        // Verifica permisos
-        if (! current_user_can('meliconnect_manage_plugin')) {
-            wp_send_json_error(esc_html__('You do not have permission to perform this action', 'meliconnect'));
+
+        /*
+        * ============================================================
+        * PERMISOS
+        * ============================================================
+        */
+
+        if (
+            ! current_user_can(
+                'meliconnect_manage_plugin'
+            )
+        ) {
+
+            wp_send_json_error(
+                esc_html__(
+                    'You do not have permission to perform this action',
+                    'meliconnect'
+                )
+            );
+
             return;
         }
 
-        // Sanitiza y valida user_id
-        $user_id = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT);
-        if (! $user_id || $user_id <= 0) {
-            wp_send_json_error(esc_html__('Invalid user ID. Please select one.', 'meliconnect'));
+
+        /*
+        * ============================================================
+        * USER
+        * ============================================================
+        */
+
+        $user_id =
+            filter_input(
+                INPUT_POST,
+                'user_id',
+                FILTER_VALIDATE_INT
+            );
+
+
+        if (
+            ! $user_id ||
+            $user_id <= 0
+        ) {
+
+            wp_send_json_error(
+                esc_html__(
+                    'Invalid user ID. Please select one.',
+                    'meliconnect'
+                )
+            );
+
             return;
         }
 
-        $meli_user = UserConnection::getUser($user_id);
+
+        $meli_user =
+            UserConnection::getUser(
+                $user_id
+            );
+
+
         if (! $meli_user) {
-            wp_send_json_error(esc_html__('User not found', 'meliconnect'));
+
+            wp_send_json_error(
+                esc_html__(
+                    'User not found',
+                    'meliconnect'
+                )
+            );
+
             return;
         }
 
-        $only_active_listings = ! empty($_POST['only_active_listings']);
 
-        $clean_existing = ! empty($_POST['replace_existing']);
+        /*
+        * ============================================================
+        * PARÁMETROS
+        * ============================================================
+        */
 
-        if ($clean_existing) {
+        $only_active_listings =
+            ! empty($_POST['only_active_listings']);
+
+
+        $replace_existing =
+            ! empty($_POST['replace_existing']);
+
+
+        $phase =
+            isset($_POST['import_phase'])
+            ? sanitize_key(
+                wp_unslash(
+                    $_POST['import_phase']
+                )
+            )
+            : 'start';
+
+
+        $process_id =
+            isset($_POST['process_id'])
+            ? sanitize_text_field(
+                wp_unslash(
+                    $_POST['process_id']
+                )
+            )
+            : '';
+
+
+        /*
+        * ============================================================
+        * FASE 1: START
+        * ============================================================
+        */
+
+        if ($phase === 'start') {
+
+            /*
+            * IDs manuales enviados por el formulario.
+            */
+            $manual_listing_ids =
+                UserListingToImport::getValidatedManualListingIds();
+
+
+            /*
+            * Si hay IDs manuales, utilizamos esos.
+            */
+            if (! empty($manual_listing_ids)) {
+
+                $listing_ids =
+                    $manual_listing_ids;
+
+                $source =
+                    'manual';
+            } else {
+
+                /*
+                * Si no hay IDs manuales,
+                * obtenemos las publicaciones del seller.
+                */
+                $listing_ids =
+                    self::getMeliUserLisntingIds(
+                        $meli_user,
+                        $only_active_listings
+                    );
+
+                $source =
+                    'seller';
+            }
+
+
+            if ($listing_ids === false) {
+
+                Helper::logData(
+                    'Error getting user listings',
+                    'import-actions'
+                );
+
+
+                wp_send_json_error(
+                    [
+                        'message' =>
+                        __(
+                            'There was an error getting the user listings. Check connections page.',
+                            'meliconnect'
+                        )
+                    ]
+                );
+
+                return;
+            }
+
+
+            $listing_ids =
+                array_values(
+                    array_unique(
+                        array_filter(
+                            $listing_ids
+                        )
+                    )
+                );
+
+
+            /*
+            * ========================================================
+            * CREAR PROCESS ID
+            * ========================================================
+            */
+
+            $process_id =
+                wp_generate_uuid4();
+
+
+            /*
+            * ========================================================
+            * REEMPLAZAR IMPORTACIÓN ANTERIOR
+            *
+            * MUY IMPORTANTE:
+            *
+            * Esto ocurre SOLO acá.
+            * Nunca durante un batch.
+            * ========================================================
+            */
+
+            if ($replace_existing) {
+
+                Helper::logData(
+                    'Cleaning pre-imported listings before import',
+                    'import-actions'
+                );
+
+
+                UserListingToImport::reset_meli_user_listings();
+            }
+
+
+            /*
+            * ========================================================
+            * GUARDAR ESTADO DEL PROCESO
+            * ========================================================
+            */
+
+            $process_data = [
+
+                'process_id' =>
+                $process_id,
+
+                'meli_user_id' =>
+                $meli_user->user_id,
+
+                'source' =>
+                $source,
+
+                'only_active' =>
+                $only_active_listings
+                    ? 1
+                    : 0,
+
+                'replace_existing' =>
+                $replace_existing
+                    ? 1
+                    : 0,
+
+                'listing_ids' =>
+                $listing_ids,
+
+                'total' =>
+                count($listing_ids),
+
+                'processed' =>
+                0,
+
+                'created_at' =>
+                time(),
+            ];
+
+
+            /*
+            * 2 horas.
+            *
+            * Si una importación tarda más de 2 horas,
+            * probablemente ya haya un problema más importante.
+            */
+            set_transient(
+                'meliconnect_import_' . $process_id,
+                $process_data,
+                2 * HOUR_IN_SECONDS
+            );
+
+
             Helper::logData(
-                'Cleaning pre-imported listings before import',
+                [
+                    'phase' =>
+                    'start',
+
+                    'process_id' =>
+                    $process_id,
+
+                    'source' =>
+                    $source,
+
+                    'total' =>
+                    count($listing_ids),
+                ],
                 'import-actions'
             );
 
-            UserListingToImport::reset_meli_user_listings();
-        }
 
-        $manual_listing_ids = UserListingToImport::getValidatedManualListingIds();
+            wp_send_json_success(
+                [
 
-        if (! empty($raw_listing_ids) && empty($manual_listing_ids)) {
-            Helper::logData('No valid Mercado Libre listing IDs were found in list : ' . wp_json_encode($raw_listing_ids), 'import-actions');
-            wp_send_json_error(
-                esc_html__(
-                    'No valid Mercado Libre listing IDs were found.',
-                    'meliconnect'
-                )
+                    'phase' =>
+                    'start',
+
+                    'process_id' =>
+                    $process_id,
+
+                    'source' =>
+                    $source,
+
+                    'total' =>
+                    count($listing_ids),
+                ]
             );
 
-            return;
-        }
-
-        if (! empty($manual_listing_ids)) {
-            $listing_ids = $manual_listing_ids;
-            $source = 'manual';
-        } else {
-            $listing_ids = self::getMeliUserLisntingIds($meli_user, $only_active_listings);
-            $source = 'seller';
-        }
-
-        //Helper::logData('Listings to import: ' . wp_json_encode($listing_ids), 'import-actions');
-        Helper::logData('Source: ' . $source, 'import-actions');
-
-        if ($listing_ids === false) {
-            Helper::logData('Error getting user listings', 'import-actions');
-            wp_send_json_error(
-                esc_html__(
-                    'There was an error getting the user listings. Check connections page.',
-                    'meliconnect'
-                )
-            );
 
             return;
         }
 
 
+        /*
+        * ============================================================
+        * PROCESS
+        * ============================================================
+        */
 
-        $listings = self::multiGetListingsData(
-            $meli_user,
-            $listing_ids
+        if ($phase === 'process') {
+
+            if (empty($process_id)) {
+
+                wp_send_json_error(
+                    [
+                        'message' =>
+                        __(
+                            'Invalid import process.',
+                            'meliconnect'
+                        )
+                    ]
+                );
+
+                return;
+            }
+
+
+            $transient_key =
+                'meliconnect_import_' .
+                $process_id;
+
+
+            $process =
+                get_transient(
+                    $transient_key
+                );
+
+
+            if (
+                ! is_array($process)
+            ) {
+
+                wp_send_json_error(
+                    [
+                        'message' =>
+                        __(
+                            'The import process has expired. Please start the import again.',
+                            'meliconnect'
+                        )
+                    ]
+                );
+
+                return;
+            }
+
+
+            /*
+            * ========================================================
+            * OBTENER BATCH
+            * ========================================================
+            */
+
+            $remaining_ids =
+                $process['listing_ids'] ?? [];
+
+
+            $batch_size =
+                50;
+
+
+            $batch_ids =
+                array_slice(
+                    $remaining_ids,
+                    0,
+                    $batch_size
+                );
+
+
+            if (empty($batch_ids)) {
+
+                wp_send_json_success(
+                    [
+                        'phase' =>
+                        'batch',
+
+                        'process_id' =>
+                        $process_id,
+
+                        'total' =>
+                        $process['total'],
+
+                        'processed' =>
+                        $process['processed'],
+
+                        'finished' =>
+                        true,
+                    ]
+                );
+
+                return;
+            }
+
+
+            /*
+            * ========================================================
+            * DATOS DE MELI
+            * ========================================================
+            *
+            * Solamente pedimos 50 publicaciones.
+            */
+
+            $listings =
+                self::multiGetListingsData(
+                    $meli_user,
+                    $batch_ids
+                );
+
+
+            if ($listings === false) {
+
+                wp_send_json_error(
+                    [
+                        'message' =>
+                        __(
+                            'There was an error getting listing data from Mercado Libre.',
+                            'meliconnect'
+                        )
+                    ]
+                );
+
+                return;
+            }
+
+
+            /*
+            * ========================================================
+            * IMPORTANTE
+            *
+            * Acá NO hacemos:
+            *
+            * groupListings()
+            * dedupeFamilies()
+            * calculateFamilyParents()
+            *
+            * porque una familia puede estar repartida entre
+            * distintos batches.
+            *
+            * Guardamos primero los datos crudos.
+            * ========================================================
+            */
+
+            UserListingToImport::persistListings(
+                $meli_user,
+                $listings,
+                $process_id
+            );
+
+
+            /*
+            * ========================================================
+            * ACTUALIZAR ESTADO
+            * ========================================================
+            */
+
+            $processed_count =
+                count($batch_ids);
+
+
+            $process['listing_ids'] =
+                array_slice(
+                    $remaining_ids,
+                    $processed_count
+                );
+
+
+            $process['processed'] =
+                ($process['processed'] ?? 0)
+                + $processed_count;
+
+
+            /*
+            * Renovamos el transient.
+            */
+            set_transient(
+                $transient_key,
+                $process,
+                2 * HOUR_IN_SECONDS
+            );
+
+
+            $finished =
+                empty($process['listing_ids']);
+
+
+            Helper::logData(
+                [
+                    'phase' =>
+                    'batch',
+
+                    'process_id' =>
+                    $process_id,
+
+                    'batch_count' =>
+                    count($batch_ids),
+
+                    'processed' =>
+                    $process['processed'],
+
+                    'total' =>
+                    $process['total'],
+
+                    'finished' =>
+                    $finished,
+                ],
+                'import-actions'
+            );
+
+
+            wp_send_json_success(
+                [
+
+                    'phase' =>
+                    'batch',
+
+                    'process_id' =>
+                    $process_id,
+
+                    'processed' =>
+                    $process['processed'],
+
+                    'total' =>
+                    $process['total'],
+
+                    'finished' =>
+                    $finished,
+                ]
+            );
+
+
+            return;
+        }
+
+
+        /*
+        * ============================================================
+        * FINALIZE
+        * ============================================================
+        */
+
+        if ($phase === 'finalize') {
+
+            if (empty($process_id)) {
+
+                wp_send_json_error(
+                    [
+                        'message' =>
+                        __(
+                            'Invalid import process.',
+                            'meliconnect'
+                        )
+                    ]
+                );
+
+                return;
+            }
+
+
+            $transient_key =
+                'meliconnect_import_' .
+                $process_id;
+
+
+            $process =
+                get_transient(
+                    $transient_key
+                );
+
+
+            if (
+                ! is_array($process)
+            ) {
+
+                wp_send_json_error(
+                    [
+                        'message' =>
+                        __(
+                            'The import process has expired. Please start the import again.',
+                            'meliconnect'
+                        )
+                    ]
+                );
+
+                return;
+            }
+
+
+            /*
+            * ========================================================
+            * RESOLVER TODO EL PROCESO
+            * ========================================================
+            */
+
+            $result =
+                UserListingToImport::finalizeImportProcess(
+                    $meli_user,
+                    $process_id
+                );
+
+
+            if ($result === false) {
+
+                wp_send_json_error(
+                    [
+                        'message' =>
+                        __(
+                            'There was an error finalizing the import.',
+                            'meliconnect'
+                        )
+                    ]
+                );
+
+                return;
+            }
+
+
+            delete_transient(
+                $transient_key
+            );
+
+
+            wp_send_json_success(
+                [
+
+                    'phase' =>
+                    'finalize',
+
+                    'process_id' =>
+                    $process_id,
+
+                    'count' =>
+                    $result['count'],
+
+                    'message' =>
+                    sprintf(
+                        __(
+                            '%d listings loaded successfully',
+                            'meliconnect'
+                        ),
+                        $result['count']
+                    ),
+                ]
+            );
+
+
+            return;
+        }
+
+
+        /*
+        * ============================================================
+        * FASE DESCONOCIDA
+        * ============================================================
+        */
+
+        wp_send_json_error(
+            [
+                'message' =>
+                __(
+                    'Invalid import phase.',
+                    'meliconnect'
+                )
+            ]
         );
-
-        $families = UserListingToImport::groupListingsByFamily(
-            $listings
-        );
-
-        $families = UserListingToImport::dedupeFamilies($families);
-
-        /* $listings = UserListingToImport::dedupeListings(
-            $listings
-        ); */
-
-        $family_parents = UserListingToImport::calculateFamilyParents(
-            $families
-        );
-
-        $listings = UserListingToImport::flattenFamilies(
-            $families
-        );
-
-        $listings = UserListingToImport::enrichListings(
-            $listings,
-            $families,
-            $family_parents
-        );
-
-        UserListingToImport::persistListings(
-            $meli_user,
-            $listings
-        );
-
-        wp_send_json_success([
-            'source' => $source,
-            'count' => count($listings),
-            'message' => sprintf(
-                __('%d listings loaded successfully', 'meliconnect'),
-                count($listings)
-            )
-        ]);
     }
 
     public static function handleResetMeliUserListings()
@@ -516,7 +1104,7 @@ class ImportController implements ControllerInterface
 
         $result = UserListingToImport::reset_meli_user_listings();
 
-                // Verificación del resultado
+        // Verificación del resultado
         if ($result) {
             wp_send_json_success(esc_html__('User listings reset successfully', 'meliconnect'));
             return;
@@ -524,7 +1112,6 @@ class ImportController implements ControllerInterface
 
         wp_send_json_error(esc_html__('There was an error resetting the user listings', 'meliconnect'));
         return;
-
     }
 
     public static function handleInitImportProcess()
@@ -889,49 +1476,203 @@ class ImportController implements ControllerInterface
 
     public static function multiGetListingsData($seller_data, $meli_user_listings_ids)
     {
-        $meli_user_listings_ids_chunk = array_chunk($meli_user_listings_ids, 20);
+        $import_settings = Helper::getMeliconnectOptions('import');
 
-        Helper::logData('Getting imported products extra data from seller: ' . $seller_data->user_id, 'import-actions');
+        $get_sale_price_mode = $import_settings['meliconnect_import_promotional_price'] ?? 'no';
+
+        $get_sale_price =
+            in_array(
+                $get_sale_price_mode,
+                ['always', 'on_create'],
+                true
+            );
+
+        $meli_user_listings_ids_chunk = array_chunk(
+            $meli_user_listings_ids,
+            20
+        );
+
+        Helper::logData(
+            [
+                'phase' => 'multiGetListingsData_start',
+                'requested_count' => count($meli_user_listings_ids),
+                'requested_ids' => array_values($meli_user_listings_ids),
+                'seller_id' => $seller_data->user_id,
+                'get_sale_price_mode' => $get_sale_price_mode,
+                'get_sale_price' => $get_sale_price,
+            ],
+            'import-actions'
+        );
 
         $base_url = 'items?ids=';
 
-        $meli_user_listings_with_data = array();
-        $listings_with_errors         = array();
+        $meli_user_listings_with_data = [];
+        $listings_with_errors = [];
 
         foreach ($meli_user_listings_ids_chunk as $chunk) {
 
-            $current_url = $base_url . implode(',', $chunk) . '&attributes=id,site_id,title,seller_id,category_id,price,initial_quantity,available_quantity,sold_quantity,listing_type_id,condition,permalink,variations,domain_id,channels,status,sub_status,family_id,family_name,user_product_id,seller_custom_field';
+            $current_url =
+                $base_url .
+                implode(',', $chunk) .
+                '&attributes=id,site_id,title,seller_id,category_id,price,initial_quantity,available_quantity,sold_quantity,listing_type_id,condition,permalink,variations,domain_id,channels,status,sub_status,family_id,family_name,user_product_id,seller_custom_field,attributes,catalog_product_id,catalog_listing';
 
-            $listingsWithExtraData = MeliconMeli::getWithHeader($current_url, $seller_data->access_token);
+            Helper::logData(
+                [
+                    'phase' => 'multiGetListingsData_chunk',
+                    'requested_ids' => array_values($chunk),
+                ],
+                'import-actions'
+            );
 
-            if (! isset($listingsWithExtraData['body']) || $listingsWithExtraData['httpCode'] !== 200) {
-                Helper::logData('Error getting chunk extra data in listings: ' . implode(',', $chunk), 'import-actions');
+            $listingsWithExtraData =
+                MeliconMeli::getWithHeader(
+                    $current_url,
+                    $seller_data->access_token
+                );
 
-                Helper::logData('ListingsWithExtraData: ' . wp_json_encode($listingsWithExtraData, JSON_PRETTY_PRINT), 'import-actions');
+            if (
+                !isset($listingsWithExtraData['body']) ||
+                $listingsWithExtraData['httpCode'] !== 200
+            ) {
 
-                Helper::logData('Access Token: ' . $seller_data->access_token, 'import-actions');
-                Helper::logData('current_url: ' . $current_url, 'import-actions');
+                Helper::logData(
+                    [
+                        'phase' => 'multiGetListingsData_chunk_error',
+                        'requested_ids' => array_values($chunk),
+                        'http_code' =>
+                        $listingsWithExtraData['httpCode'] ?? null,
+                        'response' =>
+                        $listingsWithExtraData,
+                    ],
+                    'import-actions'
+                );
 
                 continue;
             }
 
             foreach ($listingsWithExtraData['body'] as $listing) {
 
-                if (! isset($listing->body) || $listing->code !== 200) {
-                    $listings_with_errors[] = $listing;
+                if (
+                    !isset($listing->body) ||
+                    ($listing->code ?? null) !== 200
+                ) {
+
+                    $error_id =
+                        $listing->body->id
+                        ?? $listing->id
+                        ?? null;
+
+                    $listings_with_errors[] = [
+                        'id' => $error_id,
+                        'code' => $listing->code ?? null,
+                        'body' => isset($listing->body)
+                            ? (array) $listing->body
+                            : null,
+                    ];
+
                     continue;
                 }
 
-                $meli_user_listings_with_data[$listing->body->id] = (array) $listing->body;
+                $listing_data = (array) $listing->body;
+
+                $listing_id =
+                    $listing_data['id']
+                    ?? null;
+
+                if (!$listing_id) {
+                    continue;
+                }
+
+                /*
+                * ========================================================
+                * SALE PRICE
+                *
+                * Solo consultamos /sale_price si el setting está activo.
+                * ========================================================
+                */
+
+                if ($get_sale_price) {
+
+                    $sale_price_url =
+                        'items/' . $listing_id . '/sale_price';
+
+                    $sale_price_response =
+                        MeliconMeli::getWithHeader(
+                            $sale_price_url,
+                            $seller_data->access_token
+                        );
+
+                    if (
+                        isset($sale_price_response['body']->amount)
+                        && is_numeric(
+                            $sale_price_response['body']->amount
+                        )
+                    ) {
+
+                        $listing_data['price'] =
+                            (float) $sale_price_response['body']->amount;
+
+                        Helper::logData(
+                            [
+                                'listing_id' =>
+                                $listing_id,
+
+                                'regular_price' =>
+                                $listing_data['price'],
+
+                                'sale_price' =>
+                                $sale_price_response['body']->amount,
+
+                                'mode' =>
+                                $get_sale_price_mode,
+                            ],
+                            'import-actions'
+                        );
+                    }
+                }
+
+                $meli_user_listings_with_data[$listing_id] =
+                    $listing_data;
             }
         }
 
-        if (! empty($listings_with_errors)) {
-            Helper::logData('Listings with errors: ' . wp_json_encode($listings_with_errors, JSON_PRETTY_PRINT), 'import-actions');
-        }
+        /*
+     * IDs solicitados que NO fueron devueltos correctamente.
+     */
+        $obtained_ids =
+            array_keys($meli_user_listings_with_data);
 
-        Helper::logData('Obteined extra data from:' . count($meli_user_listings_with_data) . ' listings', 'import-actions');
-        //Helper::logData('Meli user listings with data:' . var_export($meli_user_listings_with_data, true) , 'import-actions');
+        $missing_ids =
+            array_values(
+                array_diff(
+                    $meli_user_listings_ids,
+                    $obtained_ids
+                )
+            );
+
+        Helper::logData(
+            [
+                'phase' => 'multiGetListingsData_result',
+                'requested_count' =>
+                count($meli_user_listings_ids),
+
+                'obtained_count' =>
+                count($obtained_ids),
+
+                'obtained_ids' =>
+                $obtained_ids,
+
+                'missing_count' =>
+                count($missing_ids),
+
+                'missing_ids' =>
+                $missing_ids,
+
+                'errors' =>
+                $listings_with_errors,
+            ],
+            'import-actions'
+        );
 
         return $meli_user_listings_with_data;
     }

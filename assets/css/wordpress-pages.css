@@ -22,7 +22,7 @@
     font-size: 16px;
 }
 
-.mercadolibre_tab a, .meliconnect_logs_tab a {
+.mercadolibre_tab a, .meliconnect_logs_tab a, .meliconnect_product_sync_tab a {
     color: #848404;
 }
 

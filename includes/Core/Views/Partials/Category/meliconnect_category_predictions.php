@@ -82,7 +82,7 @@
 
 
                     <div class="meliconnect-category-card__action">
-                        <i class="fa fa-chevron-right"></i>
+                        <i class="fas fa-chevron-right"></i>
                     </div>
 
                 </a>

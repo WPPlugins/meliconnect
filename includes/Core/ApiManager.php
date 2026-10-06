@@ -61,6 +61,64 @@ class ApiManager
         );
     }
 
+    private function findProductByDedupedListingId($meli_listing_id)
+    {
+        global $wpdb;
+
+        $meta_key = 'meliconnect_meli_deduped_listing_ids';
+
+        $meta_rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "
+            SELECT post_id, meta_value
+            FROM {$wpdb->postmeta}
+            WHERE meta_key = %s
+            ",
+                $meta_key
+            )
+        );
+
+        foreach ($meta_rows as $row) {
+
+            $deduped_ids = maybe_unserialize($row->meta_value);
+
+            if (!is_array($deduped_ids)) {
+                $deduped_ids = json_decode($row->meta_value, true);
+            }
+
+            if (!is_array($deduped_ids)) {
+                continue;
+            }
+
+            if (in_array($meli_listing_id, $deduped_ids, true)) {
+                return (int) $row->post_id;
+            }
+        }
+
+        return 0;
+    }
+
+    private function getDedupedListingContext($meli_listing_id)
+    {
+        $woo_product_id = $this->findProductByDedupedListingId($meli_listing_id);
+
+        if (!$woo_product_id) {
+            return null;
+        }
+
+        $deduped_ids = get_post_meta(
+            $woo_product_id,
+            'meliconnect_meli_deduped_listing_ids',
+            true
+        );
+
+        return [
+            'woo_product_id' => $woo_product_id,
+            'deduped_ids'    => is_array($deduped_ids) ? $deduped_ids : [],
+            'is_deduped'    => true,
+        ];
+    }
+
     public static function meliconnect_sync_stock_callback($request, $meli_payload = null)
     {
         $meli_listing_id = sanitize_text_field($request->get_param('meli_listing_id'));
@@ -140,6 +198,7 @@ class ApiManager
         $meli_payload    = $request->get_param('meli_payload');
         $meli_payload    = is_array($meli_payload) ? $meli_payload : null;
 
+        $dedupedContext = (new self())->getDedupedListingContext($meli_listing_id);
 
 
         if (empty($meli_listing_id) || empty($seller_id)) {
@@ -150,7 +209,7 @@ class ApiManager
             );
         }
 
-       
+
 
         // ===============================
         // SETTINGS
@@ -171,7 +230,7 @@ class ApiManager
         } else {
 
             Helper::logData('------ START SYNC PRODUCT CALLBACK ------', 'sync_product_callback');
-            
+
             Helper::logData(
                 "Sync enabled: topic={$topic}",
                 'sync_product_callback'
@@ -182,6 +241,69 @@ class ApiManager
             "Webhook received: listing={$meli_listing_id} seller={$seller_id} topic={$topic}",
             'sync_product_callback'
         );
+
+        // ===============================
+        // DEDUPE DETECTION
+        // ===============================
+
+        if ($dedupedContext) {
+
+            Helper::logData(
+                "Deduped listing detected: {$meli_listing_id} " .
+                    "woo_product={$dedupedContext['woo_product_id']}",
+                'sync_product_callback'
+            );
+
+            // PRICE
+            if (in_array($topic, ['items_prices', 'prices'], true)) {
+
+                Helper::logData(
+                    "Ignoring PRICE callback for deduped listing {$meli_listing_id}",
+                    'sync_product_callback'
+                );
+
+                return rest_ensure_response([
+                    'success' => true,
+                    'skipped' => true,
+                    'reason'  => 'deduped_listing'
+                ]);
+            }
+
+            // STOCK
+            if (in_array($topic, [
+                'items_stock',
+                'stock_locations',
+                'stock-locations',
+                'inventory'
+            ], true)) {
+
+                Helper::logData(
+                    "Ignoring STOCK callback for deduped listing {$meli_listing_id}",
+                    'sync_product_callback'
+                );
+
+                return rest_ensure_response([
+                    'success' => true,
+                    'skipped' => true,
+                    'reason'  => 'deduped_listing'
+                ]);
+            }
+
+            // STATUS
+            if ($topic === 'status') {
+
+                Helper::logData(
+                    "Ignoring STATUS callback for deduped listing {$meli_listing_id}",
+                    'sync_product_callback'
+                );
+
+                return rest_ensure_response([
+                    'success' => true,
+                    'skipped' => true,
+                    'reason'  => 'deduped_listing'
+                ]);
+            }
+        }
 
         // ===============================
         // ROUTING POR TOPIC
@@ -207,7 +329,8 @@ class ApiManager
         }
 
         // PRODUCT
-        $productTopics = ['items', 'user-products-families'];
+        //$productTopics = ['items', 'user-products-families'];
+        $productTopics = ['items', ];
 
         if (!in_array($topic, $productTopics, true)) {
             Helper::logData(
@@ -254,6 +377,16 @@ class ApiManager
 
                 Helper::logData(
                     "AUTO CREATE DETECTED listing={$meli_listing_id}",
+                    'sync_product_callback'
+                );
+
+                Helper::logData(
+                    'AUTO CREATE CONTEXT: ' . wp_json_encode([
+                        'meli_listing_id' => $meli_listing_id,
+                        'seller_id'       => $seller_id,
+                        'woo_product_id'  => $woo_product_id,
+                        'template_id'     => $template_id,
+                    ]),
                     'sync_product_callback'
                 );
             }
@@ -380,6 +513,28 @@ class ApiManager
 
         $table = $wpdb->prefix . 'meliconnect_sync_state';
 
+        $woo_product_id = Helper::meliconnect_find_product_by_listing_id(
+            $meli_listing_id
+        );
+
+        $syncOptions = Helper::getProductSyncOptions($woo_product_id);
+
+        $fields = $this->filterSyncFields(
+            $fields,
+            $syncOptions
+        );
+
+        // No hay nada que sincronizar
+        if (empty($fields)) {
+
+            Helper::logData(
+                "Sync skipped by product options: listing={$meli_listing_id} fields=" . json_encode($fields) . " options=" . json_encode($syncOptions),
+                'sync_product_callback'
+            );
+
+            return;
+        }
+
         // ===============================
         // Ensure sync_state exists
         // ===============================
@@ -469,6 +624,44 @@ class ApiManager
             '------ END SYNC PRODUCT CALLBACK ------',
             'sync_product_callback'
         );
+    }
+
+    private function filterSyncFields($fields, $syncOptions)
+    {
+        // Sincronización completamente desactivada
+        if (!empty($syncOptions['disabled'])) {
+            return [];
+        }
+
+        $filtered = [];
+
+        foreach ($fields as $field) {
+
+            if (
+                $field === 'price' &&
+                !empty($syncOptions['price'])
+            ) {
+                continue;
+            }
+
+            if (
+                $field === 'stock' &&
+                !empty($syncOptions['stock'])
+            ) {
+                continue;
+            }
+
+            if (
+                $field === 'status' &&
+                !empty($syncOptions['status'])
+            ) {
+                continue;
+            }
+
+            $filtered[] = $field;
+        }
+
+        return $filtered;
     }
 
 

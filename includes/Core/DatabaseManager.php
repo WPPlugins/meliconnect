@@ -529,6 +529,8 @@ class DatabaseManager
             `meli_response` LONGTEXT DEFAULT NULL,
             `meli_sku` VARCHAR(50) DEFAULT NULL,
             `meli_gtin` VARCHAR(50) DEFAULT NULL,
+            `meli_listing_type_id` VARCHAR(100) DEFAULT NULL,
+            `meli_is_catalog` TINYINT(1) NOT NULL DEFAULT 0,
             `meli_status` VARCHAR(50) NOT NULL,
             `meli_sub_status` VARCHAR(50) NOT NULL,
             `meli_product_type` enum('variable','simple') DEFAULT NULL,
@@ -634,6 +636,8 @@ class DatabaseManager
                     'meli_seller_custom_field' => 'varchar(50) DEFAULT NULL',
                     'meli_family_is_parent'    => 'tinyint(1) DEFAULT 0',
                     'meli_parent_listing_id'   => 'varchar(50) DEFAULT NULL',
+                    'meli_listing_type_id'     => 'varchar(100) DEFAULT NULL',
+                    'meli_is_catalog'          => 'tinyint(1) DEFAULT 0',
                 ),
                 'update' => array(
                     'meli_sub_status' => 'TEXT DEFAULT NULL',

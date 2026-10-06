@@ -275,7 +275,7 @@ body[class*="meliconnect"] [class*="has-background"] {
     padding-right: 15px !important;
 }
 
-.progress::-webkit-progress-value {
+#meliconnect-process-progress-bar::-webkit-progress-value {
     transition: width 10s ease;
 }
 
@@ -285,7 +285,23 @@ body[class*="meliconnect"] [class*="has-background"] {
     border: none !important;
 }
 
-input[type=color], input[type=date], input[type=datetime-local], input[type=datetime], input[type=email], input[type=month], input[type=number], input[type=password], input[type=search], input[type=tel], input[type=text], input[type=time], input[type=url], input[type=week], select, textarea {
+/* :where() acota al contenido de la página sin sumar especificidad */
+:where(#wpbody-content) input[type=color],
+:where(#wpbody-content) input[type=date],
+:where(#wpbody-content) input[type=datetime-local],
+:where(#wpbody-content) input[type=datetime],
+:where(#wpbody-content) input[type=email],
+:where(#wpbody-content) input[type=month],
+:where(#wpbody-content) input[type=number],
+:where(#wpbody-content) input[type=password],
+:where(#wpbody-content) input[type=search],
+:where(#wpbody-content) input[type=tel],
+:where(#wpbody-content) input[type=text],
+:where(#wpbody-content) input[type=time],
+:where(#wpbody-content) input[type=url],
+:where(#wpbody-content) input[type=week],
+:where(#wpbody-content) select,
+:where(#wpbody-content) textarea {
     border: 1px solid #c8cbcd;
 }
 

@@ -6,6 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
 
+use Meliconnect\Meliconnect\Core\Helpers\Helper;
 use Meliconnect\Meliconnect\Modules\ModuleInterface;
 use Meliconnect\Meliconnect\Core\Helpers\HelperJSTranslations;
 
@@ -37,10 +38,18 @@ class Exporter implements ModuleInterface {
 	}
 
 	public function registerModuleStyles( $hook ) {
+		if ( ! Helper::isPluginPage() ) {
+			return;
+		}
+
 		wp_enqueue_style( 'meliconnect-exporter', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Css/meliconnect-exporter.css', array(), MELICONNECT_VERSION );
 	}
 
 	public function registerModuleScripts( $hook ) {
+		if ( ! Helper::isPluginPage() ) {
+			return;
+		}
+
 		wp_register_script( 'meliconnect-exporter-js', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Js/meliconnect-exporter.js', array( 'jquery' ), MELICONNECT_VERSION, true );
 
 		HelperJSTranslations::localizeScript( 'meliconnect-exporter-js' );

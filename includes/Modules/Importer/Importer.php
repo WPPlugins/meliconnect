@@ -34,11 +34,20 @@ class Importer implements ModuleInterface {
 	}
 
 	public function registerModuleStyles( $hook ) {
-		wp_enqueue_style( 'meliconnect-importer', MELICONNECT_PLUGIN_URL . 'includes/Modules/Importer/Assets/Css/meliconnect-importer.css', array(), MELICONNECT_VERSION );
+		if ( ! Helper::isPluginPage() ) {
+			return;
+		}
+
+		wp_enqueue_style( 'meliconnect-importer', MELICONNECT_PLUGIN_URL . 'includes/Modules/Importer/Assets/Css/meliconnect-importer.css', array(), time() );
 	}
 
 	public function registerModuleScripts( $hook ) {
-		wp_register_script( 'meliconnect-importer-js', MELICONNECT_PLUGIN_URL . 'includes/Modules/Importer/Assets/Js/meliconnect-importer.js', array( 'jquery' ), MELICONNECT_VERSION, true );
+		// El exporter también usa este script (p. ej. .meliconnect-clear-product-match).
+		if ( ! Helper::isPluginPage() ) {
+			return;
+		}
+
+		wp_register_script( 'meliconnect-importer-js', MELICONNECT_PLUGIN_URL . 'includes/Modules/Importer/Assets/Js/meliconnect-importer.js', array( 'jquery' ), time() , true );
 		HelperJSTranslations::localizeScript( 'meliconnect-importer-js' );
 		wp_enqueue_script( 'meliconnect-importer-js' );
 	}

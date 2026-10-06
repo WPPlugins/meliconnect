@@ -10,15 +10,18 @@ use Meliconnect\Meliconnect\Core\Helpers\Helper;
 use Meliconnect\Meliconnect\Core\Helpers\MeliconMeli;
 use Meliconnect\Meliconnect\Core\Helpers\SyncHashHelper;
 use Meliconnect\Meliconnect\Core\Services\SyncContextResolver;
+use Meliconnect\Meliconnect\Core\Services\SyncCalculationService;
 
 class SyncService
 {
     private $log_channel = 'sync-cron';
     private $settings;
+    private SyncCalculationService $calculator;
 
     public function __construct()
     {
         $this->settings = Helper::getMeliconnectOptions('sync');
+        $this->calculator = new SyncCalculationService();
     }
 
 
@@ -37,7 +40,7 @@ class SyncService
         // ===============================
         // CONTEXTO
         // ===============================
-    
+
         $context = SyncContextResolver::build(
             $item,
             $this->log_channel
@@ -143,7 +146,7 @@ class SyncService
 
                 $before = $this->captureWooState($woo);
 
-                $this->pullFromMeli($woo, $meli, $syncType, $changes);
+                $this->pullFromMeli($woo, $meli, $meliVariation, $syncType, $changes);
 
                 $after = $this->captureWooState($woo);
 
@@ -404,7 +407,7 @@ class SyncService
     /**
      * PULL Meli → Woo
      */
-    private function pullFromMeli($woo, $meli, $syncType, $changes = [])
+    private function pullFromMeli($woo, $meli, $meliVariation, $syncType, $changes = [])
     {
         // ===============================
         // NORMALIZAR SETTINGS
@@ -432,22 +435,78 @@ class SyncService
         // ===============================
         // PRICE
         // ===============================
+        // ===============================
+        // PRICE
+        // ===============================
         if (!$applyPrice) {
-            Helper::logData("Price skipped (not in changes)", $this->log_channel);
-        } elseif (!$priceEnabled) {
-            Helper::logData("Price skipped (disabled in settings)", $this->log_channel);
-        } else {
-            $oldPrice = (float) $woo->get_price();
-            $newPrice = (float) ($meli['price'] ?? 0);
 
-            if ($oldPrice !== $newPrice) {
-                $woo->set_regular_price($newPrice);
-                $woo->set_price($newPrice);
+            Helper::logData(
+                "Price skipped (not in changes)",
+                $this->log_channel
+            );
+        } elseif (!$priceEnabled) {
+
+            Helper::logData(
+                "Price skipped (disabled in settings)",
+                $this->log_channel
+            );
+        } else {
+
+            $prices = $this->calculator->calculateImportPrices(
+                $meli,
+                $meliVariation
+            );
+
+            $newRegularPrice     = $prices['regular_price'];
+            $newPromotionalPrice = $prices['promotional_price'];
+
+            Helper::logData(
+                "Prices calculated: " . var_export($prices ?? [], true),
+                $this->log_channel
+            );
+
+            $oldRegularPrice = (float) $woo->get_regular_price();
+            $oldSalePrice    = $woo->get_sale_price();
+
+            $oldSalePrice = $oldSalePrice !== ''
+                ? (float) $oldSalePrice
+                : null;
+
+            // ===============================
+            // REGULAR PRICE
+            // ===============================
+            if ($oldRegularPrice !== $newRegularPrice) {
+
+                $woo->set_regular_price($newRegularPrice);
+
                 $updated = true;
 
-                Helper::logData("Price changed {$oldPrice} → {$newPrice}", $this->log_channel);
-            } else {
-                //Helper::logData("Price unchanged ({$oldPrice})", $this->log_channel);
+                Helper::logData(
+                    "Regular price changed {$oldRegularPrice} → {$newRegularPrice}",
+                    $this->log_channel
+                );
+            }
+
+            // ===============================
+            // PROMOTIONAL PRICE
+            // ===============================
+            if ($oldSalePrice !== $newPromotionalPrice) {
+
+                if ($newPromotionalPrice !== null) {
+                    $woo->set_sale_price($newPromotionalPrice);
+                } else {
+                    $woo->set_sale_price('');
+                }
+
+                $updated = true;
+
+                Helper::logData(
+                    "Sale price changed " .
+                        var_export($oldSalePrice, true) .
+                        " → " .
+                        var_export($newPromotionalPrice, true),
+                    $this->log_channel
+                );
             }
         }
 
@@ -460,7 +519,11 @@ class SyncService
             Helper::logData("Stock skipped (disabled in settings)", $this->log_channel);
         } else {
             $oldStock = (int) $woo->get_stock_quantity();
-            $newStock = (int) ($meli['available_quantity'] ?? 0);
+            $meliStock = (int) ($meli['available_quantity'] ?? 0);
+
+            $newStock = $this->calculator->calculateImportStock(
+                $meliStock
+            );
 
             if ($oldStock !== $newStock) {
                 $woo->set_stock_quantity($newStock);

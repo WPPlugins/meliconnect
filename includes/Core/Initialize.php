@@ -140,10 +140,13 @@ class Initialize
             'meliconnect_import_state_closed'            => false,
             'meliconnect_import_by_sku'                  => false,
             'meliconnect_import_attrs'                   => false,
-
             'meliconnect_import_dedupe_variations'       => false,
             'meliconnect_import_dedupe_strategy'         => 'lowest_price',
+            'meliconnect_import_grouping_method'         =>  'family',
+            'meliconnect_import_grouping_separate_listing_type' => false,
+            'meliconnect_import_grouping_separate_catalog' => false,
             'meliconnect_import_variable_update_strategy' => 'recreate',
+            'meliconnect_import_stock_source'            => 'meli_item',
 
             /* =========================
             * NEW SYNC SYSTEM
@@ -326,6 +329,8 @@ class Initialize
             wp_enqueue_style(self::$css_pre . 'bulma-divider-css', MELICONNECT_PLUGIN_URL . 'assets/css/bulma/bulma-divider.min.css', array(), '1.0.1');
             wp_enqueue_style(self::$css_pre . 'plugin-pages', MELICONNECT_PLUGIN_URL . 'assets/css/plugin-pages.css', array(), MELICONNECT_VERSION);
             wp_enqueue_style(self::$css_pre . 'meliconnect-custom', MELICONNECT_PLUGIN_URL . 'assets/css/meliconnect-custom.css', array(), MELICONNECT_VERSION);
+            // En la edición de producto se usa el selectWoo de WooCommerce (ver registerScripts).
+            wp_enqueue_style(self::$css_pre . 'select2', MELICONNECT_PLUGIN_URL . 'assets/css/select2/select2.min.css', array(), '4.1.0');
 
             /* Connection page */
             wp_enqueue_style('meliconnect-connection', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Css/meliconnect-connection.css', array(), MELICONNECT_VERSION);
@@ -339,19 +344,16 @@ class Initialize
 
         // Si estás en páginas de WordPress que usa tu plugin
         if ($this->is_wordpress_page_used_by_plugin()) {
-            wp_enqueue_style(self::$css_pre . 'meliconnect-custom-no-dark', MELICONNECT_PLUGIN_URL . 'assets/css/meliconnect-no-dark.css', array(), '1.0.0');
+            wp_enqueue_style(self::$css_pre . 'meliconnect-custom-no-dark', MELICONNECT_PLUGIN_URL . 'assets/css/meliconnect-no-dark.css', array(), MELICONNECT_VERSION);
 
-            wp_enqueue_style(self::$css_pre . 'wordpress-pages', MELICONNECT_PLUGIN_URL . 'assets/css/wordpress-pages.css', array(), MELICONNECT_VERSION);
+            wp_enqueue_style(self::$css_pre . 'wordpress-pages', MELICONNECT_PLUGIN_URL . 'assets/css/wordpress-pages.css', array(), time());
         }
 
         // En común para plugin + páginas WP relacionadas
         if ($this->is_plugin_page() || $this->is_wordpress_page_used_by_plugin()) {
-            wp_enqueue_style(self::$css_pre . 'font-awesome-5', MELICONNECT_PLUGIN_URL . 'assets/css/font-awesome/css/all.min.css', array(), '5');
-            wp_enqueue_style(self::$css_pre . 'font-awesome-brands', MELICONNECT_PLUGIN_URL . 'assets/css/font-awesome/css/brands.min.css', array(), '5');
-            wp_enqueue_style(self::$css_pre . 'font-awesome-solid', MELICONNECT_PLUGIN_URL . 'assets/css/font-awesome/css/solid.min.css', array(), '5');
-            wp_enqueue_style(self::$css_pre . 'font-awesome-duotone', MELICONNECT_PLUGIN_URL . 'assets/css/font-awesome/css/duotone.min.css', array(), '5');
+            // Font Awesome 5 Free (solo sólidos); se compila con "npm run build-icons".
+            wp_enqueue_style(self::$css_pre . 'icons', MELICONNECT_PLUGIN_URL . 'assets/css/meliconnect-icons.css', array(), '5.15.4');
             wp_enqueue_style(self::$css_pre . 'bulma-switch-css', MELICONNECT_PLUGIN_URL . 'assets/css/bulma/bulma-switch.min.css', array(), '1.0.1');
-            wp_enqueue_style(self::$css_pre . 'select2', MELICONNECT_PLUGIN_URL . 'assets/css/select2/select2.min.css', array(), '4.1.0');
             wp_enqueue_style(self::$css_pre . 'swal-css', MELICONNECT_PLUGIN_URL . 'assets/css/sweetalert/sweetalert2.min.css', array(), '11.4.8', false);
         }
     }
@@ -383,15 +385,7 @@ class Initialize
 
     protected function is_plugin_page()
     {
-        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Solo lectura de parámetros de URL.
-        if (! isset($_GET['page'])) {
-            return false;
-        }
-
-        $page = sanitize_text_field(wp_unslash($_GET['page']));
-        // phpcs:enable WordPress.Security.NonceVerification.Recommended
-
-        return strpos($page, 'meliconnect') !== false;
+        return Helper::isPluginPage();
     }
 
     public function registerScripts($hook)
@@ -409,13 +403,17 @@ class Initialize
             true
         );
 
-        wp_enqueue_script(
-            self::$js_pre . 'select-2',
-            MELICONNECT_PLUGIN_URL . 'assets/js/select2/select2.min.js',
-            array('jquery'),
-            '1.0.0',
-            true
-        );
+        // En la edición de producto WooCommerce ya carga selectWoo (su fork de Select2);
+        // cargar otro Select2 ahí reemplaza $.fn.select2 y pisa sus estilos .select2-*.
+        if ($this->is_plugin_page()) {
+            wp_enqueue_script(
+                self::$js_pre . 'select-2',
+                MELICONNECT_PLUGIN_URL . 'assets/js/select2/select2.min.js',
+                array('jquery'),
+                '1.0.0',
+                true
+            );
+        }
 
         wp_register_script(
             self::$js_pre . 'general-script',
@@ -445,8 +443,8 @@ class Initialize
 
             // Verifica que el tipo de post sea 'product'
             if (get_post_type($post_id) === 'product') {
-                wp_enqueue_script('meliconnect-product-edit-js', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-product-edit.js', array('jquery'), MELICONNECT_VERSION, true);
-                wp_enqueue_script('meliconnect-category-manager-js', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-category-manager.js', array('jquery'), MELICONNECT_VERSION, true);
+                wp_enqueue_script('meliconnect-product-edit-js', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-product-edit.js', array('jquery', 'selectWoo'), MELICONNECT_VERSION, true);
+                wp_enqueue_script('meliconnect-category-manager-js', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-category-manager.js', array('jquery', 'selectWoo'), MELICONNECT_VERSION, true);
                 wp_enqueue_script('meliconnect-size-guide-js', MELICONNECT_PLUGIN_URL . 'includes/Core/Assets/Js/meliconnect-size-guide.js', array('jquery'), MELICONNECT_VERSION, true);
             }
         }

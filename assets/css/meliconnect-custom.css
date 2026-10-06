@@ -2815,283 +2815,6 @@
   --bulma-shadow: 0 0.5em 1em -0.125em hsla(var(--bulma-shadow-h), var(--bulma-shadow-s), var(--bulma-shadow-l), 0.1), 0 0px 0 1px hsla(var(--bulma-shadow-h), var(--bulma-shadow-s), var(--bulma-shadow-l), 0.02);
 }
 
-/* Bulma Base */
-/*! minireset.css v0.0.6 | MIT License | github.com/jgthms/minireset.css */
-html,
-body,
-p,
-ol,
-ul,
-li,
-dl,
-dt,
-dd,
-blockquote,
-figure,
-fieldset,
-legend,
-textarea,
-pre,
-iframe,
-hr,
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  margin: 0;
-  padding: 0;
-}
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-size: 100%;
-  font-weight: normal;
-}
-
-ul {
-  list-style: none;
-}
-
-button,
-input,
-select,
-textarea {
-  margin: 0;
-}
-
-html {
-  box-sizing: border-box;
-}
-
-*, *::before, *::after {
-  box-sizing: inherit;
-}
-
-img,
-video {
-  height: auto;
-  max-width: 100%;
-}
-
-iframe {
-  border: 0;
-}
-
-table {
-  border-collapse: collapse;
-  border-spacing: 0;
-}
-
-td,
-th {
-  padding: 0;
-}
-td:not([align]),
-th:not([align]) {
-  text-align: inherit;
-}
-
-:root {
-  --bulma-body-background-color: var(--bulma-scheme-main);
-  --bulma-body-size: 1em;
-  --bulma-body-min-width: 300px;
-  --bulma-body-rendering: optimizeLegibility;
-  --bulma-body-family: var(--bulma-family-primary);
-  --bulma-body-overflow-x: hidden;
-  --bulma-body-overflow-y: scroll;
-  --bulma-body-color: var(--bulma-text);
-  --bulma-body-font-size: 1em;
-  --bulma-body-weight: var(--bulma-weight-normal);
-  --bulma-body-line-height: 1.5;
-  --bulma-code-family: var(--bulma-family-code);
-  --bulma-code-padding: 0.25em 0.5em 0.25em;
-  --bulma-code-weight: normal;
-  --bulma-code-size: 0.875em;
-  --bulma-small-font-size: 0.875em;
-  --bulma-hr-background-color: var(--bulma-background);
-  --bulma-hr-height: 2px;
-  --bulma-hr-margin: 1.5rem 0;
-  --bulma-strong-color: var(--bulma-text-strong);
-  --bulma-strong-weight: var(--bulma-weight-semibold);
-  --bulma-pre-font-size: 0.875em;
-  --bulma-pre-padding: 1.25rem 1.5rem;
-  --bulma-pre-code-font-size: 1em;
-}
-
-html {
-  background-color: var(--bulma-body-background-color);
-  font-size: var(--bulma-body-size);
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-font-smoothing: antialiased;
-  min-width: var(--bulma-body-min-width);
-  overflow-x: var(--bulma-body-overflow-x);
-  overflow-y: var(--bulma-body-overflow-y);
-  text-rendering: var(--bulma-body-rendering);
-  text-size-adjust: 100%;
-}
-
-article,
-aside,
-figure,
-footer,
-header,
-hgroup,
-section {
-  display: block;
-}
-
-body,
-button,
-input,
-optgroup,
-select,
-textarea {
-  font-family: var(--bulma-body-family);
-}
-
-code,
-pre {
-  -moz-osx-font-smoothing: auto;
-  -webkit-font-smoothing: auto;
-  font-family: var(--bulma-code-family);
-}
-
-body {
-  color: var(--bulma-body-color);
-  font-size: var(--bulma-body-font-size);
-  font-weight: var(--bulma-body-weight);
-  line-height: var(--bulma-body-line-height);
-}
-
-a,
-button {
-  cursor: pointer;
-}
-a:focus-visible,
-button:focus-visible {
-  outline-color: hsl(var(--bulma-focus-h), var(--bulma-focus-s), var(--bulma-focus-l));
-  outline-offset: var(--bulma-focus-offset);
-  outline-style: var(--bulma-focus-style);
-  outline-width: var(--bulma-focus-width);
-}
-a:focus-visible:active,
-button:focus-visible:active {
-  outline-width: 1px;
-}
-a:active,
-button:active {
-  outline-width: 1px;
-}
-
-a {
-  color: var(--bulma-link-text);
-  cursor: pointer;
-  text-decoration: none;
-  transition-duration: var(--bulma-duration);
-  transition-property: background-color, border-color, color;
-}
-a strong {
-  color: currentColor;
-}
-
-button {
-  appearance: none;
-  background: none;
-  border: none;
-  color: inherit;
-  font-family: inherit;
-  font-size: 1em;
-  margin: 0;
-  padding: 0;
-  transition-duration: var(--bulma-duration);
-  transition-property: background-color, border-color, color;
-}
-
-code {
-  background-color: var(--bulma-code-background);
-  border-radius: 0.5em;
-  color: var(--bulma-code);
-  font-size: var(--bulma-code-size);
-  font-weight: var(--bulma-code-weight);
-  padding: var(--bulma-code-padding);
-}
-
-hr {
-  background-color: var(--bulma-hr-background-color);
-  border: none;
-  display: block;
-  height: var(--bulma-hr-height);
-  margin: var(--bulma-hr-margin);
-}
-
-img {
-  height: auto;
-  max-width: 100%;
-}
-
-input[type=checkbox],
-input[type=radio] {
-  vertical-align: baseline;
-}
-
-small {
-  font-size: var(--bulma-small-font-size);
-}
-
-span {
-  font-style: inherit;
-  font-weight: inherit;
-}
-
-strong {
-  color: var(--bulma-strong-color);
-  font-weight: var(--bulma-strong-weight);
-}
-
-svg {
-  height: auto;
-  width: auto;
-}
-
-fieldset {
-  border: none;
-}
-
-pre {
-  -webkit-overflow-scrolling: touch;
-  background-color: var(--bulma-pre-background);
-  color: var(--bulma-pre);
-  font-size: var(--bulma-pre-font-size);
-  overflow-x: auto;
-  padding: var(--bulma-pre-padding);
-  white-space: pre;
-  word-wrap: normal;
-}
-pre code {
-  background-color: transparent;
-  color: currentColor;
-  font-size: var(--bulma-pre-code-font-size);
-  padding: 0;
-}
-
-table td,
-table th {
-  vertical-align: top;
-}
-table td:not([align]),
-table th:not([align]) {
-  text-align: inherit;
-}
-table th {
-  color: var(--bulma-text-strong);
-}
-
 @keyframes spinAround {
   from {
     transform: rotate(0deg);
@@ -21555,15 +21278,295 @@ meliconnect-has-background-danger.is-hoverable:active {
   pointer-events: all !important;
 }
 
-/* $text: #121108;
-$background: #fcfcf8;
-$primary: #2d3276;
-$secondary: #eddc7d;
-$accent: #ffe500; */
-/* $text: #47174c;
-$background: #fef5ff;
-$primary: #7B51AD;
-$secondary: #d4bcf0;
-$accent: #F1C92E; */
+:root {
+  --bulma-body-background-color: var(--bulma-scheme-main);
+  --bulma-body-size: 1em;
+  --bulma-body-min-width: 300px;
+  --bulma-body-rendering: optimizeLegibility;
+  --bulma-body-family: var(--bulma-family-primary);
+  --bulma-body-overflow-x: hidden;
+  --bulma-body-overflow-y: scroll;
+  --bulma-body-color: var(--bulma-text);
+  --bulma-body-font-size: 1em;
+  --bulma-body-weight: var(--bulma-weight-normal);
+  --bulma-body-line-height: 1.5;
+  --bulma-code-family: var(--bulma-family-code);
+  --bulma-code-padding: 0.25em 0.5em 0.25em;
+  --bulma-code-weight: normal;
+  --bulma-code-size: 0.875em;
+  --bulma-small-font-size: 0.875em;
+  --bulma-hr-background-color: var(--bulma-background);
+  --bulma-hr-height: 2px;
+  --bulma-hr-margin: 1.5rem 0;
+  --bulma-strong-color: var(--bulma-text-strong);
+  --bulma-strong-weight: var(--bulma-weight-semibold);
+  --bulma-pre-font-size: 0.875em;
+  --bulma-pre-padding: 1.25rem 1.5rem;
+  --bulma-pre-code-font-size: 1em;
+}
+
+:where(#wpbody-content) {
+  box-sizing: border-box;
+}
+
+:where(#wpbody-content) {
+  /*! minireset.css v0.0.6 | MIT License | github.com/jgthms/minireset.css */
+}
+:where(#wpbody-content) html,
+:where(#wpbody-content) body,
+:where(#wpbody-content) p,
+:where(#wpbody-content) ol,
+:where(#wpbody-content) ul,
+:where(#wpbody-content) li,
+:where(#wpbody-content) dl,
+:where(#wpbody-content) dt,
+:where(#wpbody-content) dd,
+:where(#wpbody-content) blockquote,
+:where(#wpbody-content) figure,
+:where(#wpbody-content) fieldset,
+:where(#wpbody-content) legend,
+:where(#wpbody-content) textarea,
+:where(#wpbody-content) pre,
+:where(#wpbody-content) iframe,
+:where(#wpbody-content) hr,
+:where(#wpbody-content) h1,
+:where(#wpbody-content) h2,
+:where(#wpbody-content) h3,
+:where(#wpbody-content) h4,
+:where(#wpbody-content) h5,
+:where(#wpbody-content) h6 {
+  margin: 0;
+  padding: 0;
+}
+:where(#wpbody-content) h1,
+:where(#wpbody-content) h2,
+:where(#wpbody-content) h3,
+:where(#wpbody-content) h4,
+:where(#wpbody-content) h5,
+:where(#wpbody-content) h6 {
+  font-size: 100%;
+  font-weight: normal;
+}
+:where(#wpbody-content) ul {
+  list-style: none;
+}
+:where(#wpbody-content) button,
+:where(#wpbody-content) input,
+:where(#wpbody-content) select,
+:where(#wpbody-content) textarea {
+  margin: 0;
+}
+:where(#wpbody-content) html {
+  box-sizing: border-box;
+}
+:where(#wpbody-content) *, :where(#wpbody-content) *::before, :where(#wpbody-content) *::after {
+  box-sizing: inherit;
+}
+:where(#wpbody-content) img,
+:where(#wpbody-content) video {
+  height: auto;
+  max-width: 100%;
+}
+:where(#wpbody-content) iframe {
+  border: 0;
+}
+:where(#wpbody-content) table {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+:where(#wpbody-content) td,
+:where(#wpbody-content) th {
+  padding: 0;
+}
+:where(#wpbody-content) td:not([align]),
+:where(#wpbody-content) th:not([align]) {
+  text-align: inherit;
+}
+:where(#wpbody-content) :root {
+  --bulma-body-background-color: var(--bulma-scheme-main);
+  --bulma-body-size: 1em;
+  --bulma-body-min-width: 300px;
+  --bulma-body-rendering: optimizeLegibility;
+  --bulma-body-family: var(--bulma-family-primary);
+  --bulma-body-overflow-x: hidden;
+  --bulma-body-overflow-y: scroll;
+  --bulma-body-color: var(--bulma-text);
+  --bulma-body-font-size: 1em;
+  --bulma-body-weight: var(--bulma-weight-normal);
+  --bulma-body-line-height: 1.5;
+  --bulma-code-family: var(--bulma-family-code);
+  --bulma-code-padding: 0.25em 0.5em 0.25em;
+  --bulma-code-weight: normal;
+  --bulma-code-size: 0.875em;
+  --bulma-small-font-size: 0.875em;
+  --bulma-hr-background-color: var(--bulma-background);
+  --bulma-hr-height: 2px;
+  --bulma-hr-margin: 1.5rem 0;
+  --bulma-strong-color: var(--bulma-text-strong);
+  --bulma-strong-weight: var(--bulma-weight-semibold);
+  --bulma-pre-font-size: 0.875em;
+  --bulma-pre-padding: 1.25rem 1.5rem;
+  --bulma-pre-code-font-size: 1em;
+}
+:where(#wpbody-content) html {
+  background-color: var(--bulma-body-background-color);
+  font-size: var(--bulma-body-size);
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+  min-width: var(--bulma-body-min-width);
+  overflow-x: var(--bulma-body-overflow-x);
+  overflow-y: var(--bulma-body-overflow-y);
+  text-rendering: var(--bulma-body-rendering);
+  text-size-adjust: 100%;
+}
+:where(#wpbody-content) article,
+:where(#wpbody-content) aside,
+:where(#wpbody-content) figure,
+:where(#wpbody-content) footer,
+:where(#wpbody-content) header,
+:where(#wpbody-content) hgroup,
+:where(#wpbody-content) section {
+  display: block;
+}
+:where(#wpbody-content) body,
+:where(#wpbody-content) button,
+:where(#wpbody-content) input,
+:where(#wpbody-content) optgroup,
+:where(#wpbody-content) select,
+:where(#wpbody-content) textarea {
+  font-family: var(--bulma-body-family);
+}
+:where(#wpbody-content) code,
+:where(#wpbody-content) pre {
+  -moz-osx-font-smoothing: auto;
+  -webkit-font-smoothing: auto;
+  font-family: var(--bulma-code-family);
+}
+:where(#wpbody-content) body {
+  color: var(--bulma-body-color);
+  font-size: var(--bulma-body-font-size);
+  font-weight: var(--bulma-body-weight);
+  line-height: var(--bulma-body-line-height);
+}
+:where(#wpbody-content) a,
+:where(#wpbody-content) button {
+  cursor: pointer;
+}
+:where(#wpbody-content) a:focus-visible,
+:where(#wpbody-content) button:focus-visible {
+  outline-color: hsl(var(--bulma-focus-h), var(--bulma-focus-s), var(--bulma-focus-l));
+  outline-offset: var(--bulma-focus-offset);
+  outline-style: var(--bulma-focus-style);
+  outline-width: var(--bulma-focus-width);
+}
+:where(#wpbody-content) a:focus-visible:active,
+:where(#wpbody-content) button:focus-visible:active {
+  outline-width: 1px;
+}
+:where(#wpbody-content) a:active,
+:where(#wpbody-content) button:active {
+  outline-width: 1px;
+}
+:where(#wpbody-content) a {
+  color: var(--bulma-link-text);
+  cursor: pointer;
+  text-decoration: none;
+  transition-duration: var(--bulma-duration);
+  transition-property: background-color, border-color, color;
+}
+:where(#wpbody-content) a strong {
+  color: currentColor;
+}
+:where(#wpbody-content) button {
+  appearance: none;
+  background: none;
+  border: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 1em;
+  margin: 0;
+  padding: 0;
+  transition-duration: var(--bulma-duration);
+  transition-property: background-color, border-color, color;
+}
+:where(#wpbody-content) code {
+  background-color: var(--bulma-code-background);
+  border-radius: 0.5em;
+  color: var(--bulma-code);
+  font-size: var(--bulma-code-size);
+  font-weight: var(--bulma-code-weight);
+  padding: var(--bulma-code-padding);
+}
+:where(#wpbody-content) hr {
+  background-color: var(--bulma-hr-background-color);
+  border: none;
+  display: block;
+  height: var(--bulma-hr-height);
+  margin: var(--bulma-hr-margin);
+}
+:where(#wpbody-content) img {
+  height: auto;
+  max-width: 100%;
+}
+:where(#wpbody-content) input[type=checkbox],
+:where(#wpbody-content) input[type=radio] {
+  vertical-align: baseline;
+}
+:where(#wpbody-content) small {
+  font-size: var(--bulma-small-font-size);
+}
+:where(#wpbody-content) span {
+  font-style: inherit;
+  font-weight: inherit;
+}
+:where(#wpbody-content) strong {
+  color: var(--bulma-strong-color);
+  font-weight: var(--bulma-strong-weight);
+}
+:where(#wpbody-content) svg {
+  height: auto;
+  width: auto;
+}
+:where(#wpbody-content) fieldset {
+  border: none;
+}
+:where(#wpbody-content) pre {
+  -webkit-overflow-scrolling: touch;
+  background-color: var(--bulma-pre-background);
+  color: var(--bulma-pre);
+  font-size: var(--bulma-pre-font-size);
+  overflow-x: auto;
+  padding: var(--bulma-pre-padding);
+  white-space: pre;
+  word-wrap: normal;
+}
+:where(#wpbody-content) pre code {
+  background-color: transparent;
+  color: currentColor;
+  font-size: var(--bulma-pre-code-font-size);
+  padding: 0;
+}
+:where(#wpbody-content) table td,
+:where(#wpbody-content) table th {
+  vertical-align: top;
+}
+:where(#wpbody-content) table td:not([align]),
+:where(#wpbody-content) table th:not([align]) {
+  text-align: inherit;
+}
+:where(#wpbody-content) table th {
+  color: var(--bulma-text-strong);
+}
+
+#wpbody-content {
+  color: var(--bulma-body-color);
+  font-family: var(--bulma-body-family);
+  font-size: 1rem;
+  font-weight: var(--bulma-body-weight);
+  line-height: var(--bulma-body-line-height);
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: var(--bulma-body-rendering);
+}
 
 /*# sourceMappingURL=meliconnect-custom.css.map */

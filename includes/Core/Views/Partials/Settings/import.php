@@ -5,7 +5,7 @@ if (! defined('ABSPATH')) {
 ?>
 <form id="meliconnect-import-settings-form">
 
-    <input type="hidden" name="checkbox_fields" id="checkbox_fields" value="meliconnect_import_is_disabled,meliconnect_import_state_paused, meliconnect_import_state_closed, meliconnect_import_by_sku, meliconnect_import_attrs, meliconnect_import_dedupe_variations, meliconnect_import_dedupe_strategy, meliconnect_import_variable_update_strategy">
+    <input type="hidden" name="checkbox_fields" id="checkbox_fields" value="meliconnect_import_is_disabled,meliconnect_import_state_paused, meliconnect_import_state_closed, meliconnect_import_by_sku, meliconnect_import_attrs, meliconnect_import_dedupe_variations, meliconnect_import_dedupe_strategy, meliconnect_import_variable_update_strategy, meliconnect_import_stock_source, meliconnect_import_grouping_separate_catalog, meliconnect_import_grouping_separate_listing_type">
 
     <section class="meliconnect-section">
         <div class="meliconnect-container">
@@ -262,6 +262,7 @@ if (! defined('ABSPATH')) {
                                         <h3 class="meliconnect-title meliconnect-is-6"><?php esc_html_e('On variable products', 'meliconnect'); ?></h3>
                                     </div>
                                 </div>
+
                                 <?php
                                 self::print_setting_checkbox(
                                     'meliconnect_import_dedupe_variations',
@@ -302,9 +303,53 @@ if (! defined('ABSPATH')) {
                                 );
                                 ?>
 
+                                <hr>
 
+                                <div class="meliconnect-columns">
+                                    <div class="meliconnect-column meliconnect-is-12">
+                                        <h3 class="meliconnect-title meliconnect-is-6">
+                                            <?php esc_html_e('Pre-import Publication Grouping', 'meliconnect'); ?>
+                                        </h3>
+                                    </div>
+                                </div>
+
+                                <?php
+                                self::print_setting_select(
+                                    'meliconnect_import_grouping_method',
+                                    esc_html__('Grouping Method:', 'meliconnect'),
+                                    $import_data['meliconnect_import_grouping_method'] ?? 'sku',
+                                    array(
+                                        'sku'    => esc_html__('SKU', 'meliconnect'),
+                                        'gtin'   => esc_html__('GTIN', 'meliconnect'),
+                                        'family' => esc_html__('Family ID + User Product ID', 'meliconnect'),
+                                        'none'   => esc_html__('Do not group', 'meliconnect'),
+                                    )
+                                );
+                                ?>
+
+                                
+                                <?php 
+                                self::print_setting_checkbox('meliconnect_import_grouping_separate_listing_type', esc_html__('Separate publications by listing type', 'meliconnect'), $import_data['meliconnect_import_grouping_separate_listing_type'], 'true'); 
+                                ?>
+
+                                <?php 
+                                self::print_setting_checkbox('meliconnect_import_grouping_separate_catalog', esc_html__('Separate catalog publications from non-catalog publications', 'meliconnect'), $import_data['meliconnect_import_grouping_separate_catalog'], 'true'); 
+                                ?>
 
                                 <hr>
+
+                                <?php
+                                self::print_setting_select(
+                                    'meliconnect_import_stock_source',
+                                    esc_html__('Stock Source:', 'meliconnect'),
+                                    $import_data['meliconnect_import_stock_source'] ?? 'meli_item',
+                                    array(
+                                        'meli_item'       => esc_html__('MercadoLibre Item (available_quantity)', 'meliconnect'),
+                                        'selling_address' => esc_html__('Selling Address (user-product stock)', 'meliconnect'),
+                                    ),
+                                    true
+                                );
+                                ?>
 
 
 

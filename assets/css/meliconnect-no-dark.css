@@ -1,5 +1,4 @@
 @charset "UTF-8";
-/*! bulma.io v1.0.4 | MIT License | github.com/jgthms/bulma */
 /* Bulma Utilities */
 :root {
   --bulma-control-radius: var(--bulma-radius);
@@ -11,283 +10,6 @@
   --bulma-control-padding-horizontal: calc(0.75em - 1px);
   --bulma-control-size: var(--bulma-size-normal);
   --bulma-control-focus-shadow-l: 50%;
-}
-
-/* Bulma Base */
-/*! minireset.css v0.0.6 | MIT License | github.com/jgthms/minireset.css */
-html,
-body,
-p,
-ol,
-ul,
-li,
-dl,
-dt,
-dd,
-blockquote,
-figure,
-fieldset,
-legend,
-textarea,
-pre,
-iframe,
-hr,
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  margin: 0;
-  padding: 0;
-}
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-size: 100%;
-  font-weight: normal;
-}
-
-ul {
-  list-style: none;
-}
-
-button,
-input,
-select,
-textarea {
-  margin: 0;
-}
-
-html {
-  box-sizing: border-box;
-}
-
-*, *::before, *::after {
-  box-sizing: inherit;
-}
-
-img,
-video {
-  height: auto;
-  max-width: 100%;
-}
-
-iframe {
-  border: 0;
-}
-
-table {
-  border-collapse: collapse;
-  border-spacing: 0;
-}
-
-td,
-th {
-  padding: 0;
-}
-td:not([align]),
-th:not([align]) {
-  text-align: inherit;
-}
-
-:root {
-  --bulma-body-background-color: var(--bulma-scheme-main);
-  --bulma-body-size: 1em;
-  --bulma-body-min-width: 300px;
-  --bulma-body-rendering: optimizeLegibility;
-  --bulma-body-family: var(--bulma-family-primary);
-  --bulma-body-overflow-x: hidden;
-  --bulma-body-overflow-y: scroll;
-  --bulma-body-color: var(--bulma-text);
-  --bulma-body-font-size: 1em;
-  --bulma-body-weight: var(--bulma-weight-normal);
-  --bulma-body-line-height: 1.5;
-  --bulma-code-family: var(--bulma-family-code);
-  --bulma-code-padding: 0.25em 0.5em 0.25em;
-  --bulma-code-weight: normal;
-  --bulma-code-size: 0.875em;
-  --bulma-small-font-size: 0.875em;
-  --bulma-hr-background-color: var(--bulma-background);
-  --bulma-hr-height: 2px;
-  --bulma-hr-margin: 1.5rem 0;
-  --bulma-strong-color: var(--bulma-text-strong);
-  --bulma-strong-weight: var(--bulma-weight-semibold);
-  --bulma-pre-font-size: 0.875em;
-  --bulma-pre-padding: 1.25rem 1.5rem;
-  --bulma-pre-code-font-size: 1em;
-}
-
-html {
-  background-color: var(--bulma-body-background-color);
-  font-size: var(--bulma-body-size);
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-font-smoothing: antialiased;
-  min-width: var(--bulma-body-min-width);
-  overflow-x: var(--bulma-body-overflow-x);
-  overflow-y: var(--bulma-body-overflow-y);
-  text-rendering: var(--bulma-body-rendering);
-  text-size-adjust: 100%;
-}
-
-article,
-aside,
-figure,
-footer,
-header,
-hgroup,
-section {
-  display: block;
-}
-
-body,
-button,
-input,
-optgroup,
-select,
-textarea {
-  font-family: var(--bulma-body-family);
-}
-
-code,
-pre {
-  -moz-osx-font-smoothing: auto;
-  -webkit-font-smoothing: auto;
-  font-family: var(--bulma-code-family);
-}
-
-body {
-  color: var(--bulma-body-color);
-  font-size: var(--bulma-body-font-size);
-  font-weight: var(--bulma-body-weight);
-  line-height: var(--bulma-body-line-height);
-}
-
-a,
-button {
-  cursor: pointer;
-}
-a:focus-visible,
-button:focus-visible {
-  outline-color: hsl(var(--bulma-focus-h), var(--bulma-focus-s), var(--bulma-focus-l));
-  outline-offset: var(--bulma-focus-offset);
-  outline-style: var(--bulma-focus-style);
-  outline-width: var(--bulma-focus-width);
-}
-a:focus-visible:active,
-button:focus-visible:active {
-  outline-width: 1px;
-}
-a:active,
-button:active {
-  outline-width: 1px;
-}
-
-a {
-  color: var(--bulma-link-text);
-  cursor: pointer;
-  text-decoration: none;
-  transition-duration: var(--bulma-duration);
-  transition-property: background-color, border-color, color;
-}
-a strong {
-  color: currentColor;
-}
-
-button {
-  appearance: none;
-  background: none;
-  border: none;
-  color: inherit;
-  font-family: inherit;
-  font-size: 1em;
-  margin: 0;
-  padding: 0;
-  transition-duration: var(--bulma-duration);
-  transition-property: background-color, border-color, color;
-}
-
-code {
-  background-color: var(--bulma-code-background);
-  border-radius: 0.5em;
-  color: var(--bulma-code);
-  font-size: var(--bulma-code-size);
-  font-weight: var(--bulma-code-weight);
-  padding: var(--bulma-code-padding);
-}
-
-hr {
-  background-color: var(--bulma-hr-background-color);
-  border: none;
-  display: block;
-  height: var(--bulma-hr-height);
-  margin: var(--bulma-hr-margin);
-}
-
-img {
-  height: auto;
-  max-width: 100%;
-}
-
-input[type=checkbox],
-input[type=radio] {
-  vertical-align: baseline;
-}
-
-small {
-  font-size: var(--bulma-small-font-size);
-}
-
-span {
-  font-style: inherit;
-  font-weight: inherit;
-}
-
-strong {
-  color: var(--bulma-strong-color);
-  font-weight: var(--bulma-strong-weight);
-}
-
-svg {
-  height: auto;
-  width: auto;
-}
-
-fieldset {
-  border: none;
-}
-
-pre {
-  -webkit-overflow-scrolling: touch;
-  background-color: var(--bulma-pre-background);
-  color: var(--bulma-pre);
-  font-size: var(--bulma-pre-font-size);
-  overflow-x: auto;
-  padding: var(--bulma-pre-padding);
-  white-space: pre;
-  word-wrap: normal;
-}
-pre code {
-  background-color: transparent;
-  color: currentColor;
-  font-size: var(--bulma-pre-code-font-size);
-  padding: 0;
-}
-
-table td,
-table th {
-  vertical-align: top;
-}
-table td:not([align]),
-table th:not([align]) {
-  text-align: inherit;
-}
-table th {
-  color: var(--bulma-text-strong);
 }
 
 @keyframes spinAround {
@@ -973,7 +695,6 @@ a.meliconnect-box:active {
 }
 .meliconnect-button.meliconnect-is-outlined {
   --bulma-button-border-width: max(1px, 0.0625em);
-  --bulma-loading-color: hsl(var(--bulma-button-h), var(--bulma-button-s), var(--bulma-button-l));
   background-color: transparent;
   border-color: hsl(var(--bulma-button-h), var(--bulma-button-s), var(--bulma-button-l));
   color: hsl(var(--bulma-button-h), var(--bulma-button-s), var(--bulma-button-l));
@@ -18238,10 +17959,6 @@ meliconnect-has-background-danger.is-hoverable:active {
   font-weight: 700 !important;
 }
 
-.meliconnect-has-text-weight-extrabold {
-  font-weight: 800 !important;
-}
-
 .meliconnect-is-family-primary {
   font-family: "'Montserrat', 'Inter', 'SF Pro', 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif" !important;
 }
@@ -19657,3 +19374,296 @@ meliconnect-has-background-danger.is-hoverable:active {
   --bulma-pre-background: var(--bulma-background);
   --bulma-shadow: 0 0.5em 1em -0.125em hsla(var(--bulma-shadow-h), var(--bulma-shadow-s), var(--bulma-shadow-l), 0.1), 0 0px 0 1px hsla(var(--bulma-shadow-h), var(--bulma-shadow-s), var(--bulma-shadow-l), 0.02);
 }
+
+:root {
+  --bulma-body-background-color: var(--bulma-scheme-main);
+  --bulma-body-size: 1em;
+  --bulma-body-min-width: 300px;
+  --bulma-body-rendering: optimizeLegibility;
+  --bulma-body-family: var(--bulma-family-primary);
+  --bulma-body-overflow-x: hidden;
+  --bulma-body-overflow-y: scroll;
+  --bulma-body-color: var(--bulma-text);
+  --bulma-body-font-size: 1em;
+  --bulma-body-weight: var(--bulma-weight-normal);
+  --bulma-body-line-height: 1.5;
+  --bulma-code-family: var(--bulma-family-code);
+  --bulma-code-padding: 0.25em 0.5em 0.25em;
+  --bulma-code-weight: normal;
+  --bulma-code-size: 0.875em;
+  --bulma-small-font-size: 0.875em;
+  --bulma-hr-background-color: var(--bulma-background);
+  --bulma-hr-height: 2px;
+  --bulma-hr-margin: 1.5rem 0;
+  --bulma-strong-color: var(--bulma-text-strong);
+  --bulma-strong-weight: var(--bulma-weight-semibold);
+  --bulma-pre-font-size: 0.875em;
+  --bulma-pre-padding: 1.25rem 1.5rem;
+  --bulma-pre-code-font-size: 1em;
+}
+
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) {
+  box-sizing: border-box;
+}
+
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) {
+  /*! minireset.css v0.0.6 | MIT License | github.com/jgthms/minireset.css */
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) html,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) body,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) p,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) ol,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) ul,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) li,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) dl,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) dt,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) dd,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) blockquote,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) figure,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) fieldset,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) legend,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) textarea,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) pre,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) iframe,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) hr,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h1,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h2,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h3,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h4,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h5,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h6 {
+  margin: 0;
+  padding: 0;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h1,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h2,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h3,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h4,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h5,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) h6 {
+  font-size: 100%;
+  font-weight: normal;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) ul {
+  list-style: none;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) button,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) input,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) select,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) textarea {
+  margin: 0;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) html {
+  box-sizing: border-box;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) *, :where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) *::before, :where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) *::after {
+  box-sizing: inherit;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) img,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) video {
+  height: auto;
+  max-width: 100%;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) iframe {
+  border: 0;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) table {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) td,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) th {
+  padding: 0;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) td:not([align]),
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) th:not([align]) {
+  text-align: inherit;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) :root {
+  --bulma-body-background-color: var(--bulma-scheme-main);
+  --bulma-body-size: 1em;
+  --bulma-body-min-width: 300px;
+  --bulma-body-rendering: optimizeLegibility;
+  --bulma-body-family: var(--bulma-family-primary);
+  --bulma-body-overflow-x: hidden;
+  --bulma-body-overflow-y: scroll;
+  --bulma-body-color: var(--bulma-text);
+  --bulma-body-font-size: 1em;
+  --bulma-body-weight: var(--bulma-weight-normal);
+  --bulma-body-line-height: 1.5;
+  --bulma-code-family: var(--bulma-family-code);
+  --bulma-code-padding: 0.25em 0.5em 0.25em;
+  --bulma-code-weight: normal;
+  --bulma-code-size: 0.875em;
+  --bulma-small-font-size: 0.875em;
+  --bulma-hr-background-color: var(--bulma-background);
+  --bulma-hr-height: 2px;
+  --bulma-hr-margin: 1.5rem 0;
+  --bulma-strong-color: var(--bulma-text-strong);
+  --bulma-strong-weight: var(--bulma-weight-semibold);
+  --bulma-pre-font-size: 0.875em;
+  --bulma-pre-padding: 1.25rem 1.5rem;
+  --bulma-pre-code-font-size: 1em;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) html {
+  background-color: var(--bulma-body-background-color);
+  font-size: var(--bulma-body-size);
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+  min-width: var(--bulma-body-min-width);
+  overflow-x: var(--bulma-body-overflow-x);
+  overflow-y: var(--bulma-body-overflow-y);
+  text-rendering: var(--bulma-body-rendering);
+  text-size-adjust: 100%;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) article,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) aside,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) figure,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) footer,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) header,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) hgroup,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) section {
+  display: block;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) body,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) button,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) input,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) optgroup,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) select,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) textarea {
+  font-family: var(--bulma-body-family);
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) code,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) pre {
+  -moz-osx-font-smoothing: auto;
+  -webkit-font-smoothing: auto;
+  font-family: var(--bulma-code-family);
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) body {
+  color: var(--bulma-body-color);
+  font-size: var(--bulma-body-font-size);
+  font-weight: var(--bulma-body-weight);
+  line-height: var(--bulma-body-line-height);
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) a,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) button {
+  cursor: pointer;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) a:focus-visible,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) button:focus-visible {
+  outline-color: hsl(var(--bulma-focus-h), var(--bulma-focus-s), var(--bulma-focus-l));
+  outline-offset: var(--bulma-focus-offset);
+  outline-style: var(--bulma-focus-style);
+  outline-width: var(--bulma-focus-width);
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) a:focus-visible:active,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) button:focus-visible:active {
+  outline-width: 1px;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) a:active,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) button:active {
+  outline-width: 1px;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) a {
+  color: var(--bulma-link-text);
+  cursor: pointer;
+  text-decoration: none;
+  transition-duration: var(--bulma-duration);
+  transition-property: background-color, border-color, color;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) a strong {
+  color: currentColor;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) button {
+  appearance: none;
+  background: none;
+  border: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 1em;
+  margin: 0;
+  padding: 0;
+  transition-duration: var(--bulma-duration);
+  transition-property: background-color, border-color, color;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) code {
+  background-color: var(--bulma-code-background);
+  border-radius: 0.5em;
+  color: var(--bulma-code);
+  font-size: var(--bulma-code-size);
+  font-weight: var(--bulma-code-weight);
+  padding: var(--bulma-code-padding);
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) hr {
+  background-color: var(--bulma-hr-background-color);
+  border: none;
+  display: block;
+  height: var(--bulma-hr-height);
+  margin: var(--bulma-hr-margin);
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) img {
+  height: auto;
+  max-width: 100%;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) input[type=checkbox],
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) input[type=radio] {
+  vertical-align: baseline;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) small {
+  font-size: var(--bulma-small-font-size);
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) span {
+  font-style: inherit;
+  font-weight: inherit;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) strong {
+  color: var(--bulma-strong-color);
+  font-weight: var(--bulma-strong-weight);
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) svg {
+  height: auto;
+  width: auto;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) fieldset {
+  border: none;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) pre {
+  -webkit-overflow-scrolling: touch;
+  background-color: var(--bulma-pre-background);
+  color: var(--bulma-pre);
+  font-size: var(--bulma-pre-font-size);
+  overflow-x: auto;
+  padding: var(--bulma-pre-padding);
+  white-space: pre;
+  word-wrap: normal;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) pre code {
+  background-color: transparent;
+  color: currentColor;
+  font-size: var(--bulma-pre-code-font-size);
+  padding: 0;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) table td,
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) table th {
+  vertical-align: top;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) table td:not([align]),
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) table th:not([align]) {
+  text-align: inherit;
+}
+:where([class*=meliconnect-], [id^=meliconnect], #mercadolibre_product_data) table th {
+  color: var(--bulma-text-strong);
+}
+
+:where(#mercadolibre_product_data, #meliconnect_product_sync_data, #meliconnect_logs_product_data, #meliconnect_product_edit_mercadolibre_size_guide_tab, #meliconnect_meta_box_data .inside, #meliconnect_meta_box .inside) {
+  color: var(--bulma-body-color);
+  font-family: var(--bulma-body-family);
+  font-size: var(--bulma-body-font-size);
+  font-weight: var(--bulma-body-weight);
+  line-height: var(--bulma-body-line-height);
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: var(--bulma-body-rendering);
+}
+
+/*# sourceMappingURL=meliconnect-no-dark.css.map */

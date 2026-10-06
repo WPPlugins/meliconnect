@@ -14,6 +14,7 @@ $children = $data['children'] ?? array();
                 <th><?php esc_html_e('Listing ID', 'meliconnect'); ?></th>
                 <th><?php esc_html_e('Title', 'meliconnect'); ?></th>
                 <th><?php esc_html_e('User Product ID', 'meliconnect'); ?></th>
+                <th><?php esc_html_e('Family ID', 'meliconnect'); ?></th>
                 <th><?php esc_html_e('Price', 'meliconnect'); ?></th>
                 <th><?php esc_html_e('Stock', 'meliconnect'); ?></th>
                 <th><?php esc_html_e('Status', 'meliconnect'); ?></th>
@@ -29,6 +30,7 @@ $children = $data['children'] ?? array();
                     $child['meli_response'] ?? '',
                     true
                 );
+
                 ?>
 
                 <tr>
@@ -76,6 +78,12 @@ $children = $data['children'] ?? array();
                     <td>
                         <?php echo esc_html(
                             $child['meli_user_product_id']
+                        ); ?>
+                    </td>
+
+                    <td>
+                        <?php echo esc_html(
+                            $response['family_id']
                         ); ?>
                     </td>
 

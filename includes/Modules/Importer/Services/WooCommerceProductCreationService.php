@@ -126,6 +126,11 @@ class WooCommerceProductCreationService
                 $meliListingData
             );
 
+            $this->saveDedupeInfoFromUserListing(
+                $woo_product->get_id(),
+                $meliListingData
+            );
+
             /* Import size chart */
             try {
 
@@ -143,7 +148,6 @@ class WooCommerceProductCreationService
                         . $e->getMessage(),
                     'custom-import'
                 );
-
             }
 
             $woo_products_ids[] = $woo_product->get_id();
@@ -154,7 +158,110 @@ class WooCommerceProductCreationService
         return $woo_products_ids;
     }
 
+    private function saveDedupeInfoFromUserListing($product_id, $meliListingData)
+    {
+        global $wpdb;
 
+        if (empty($product_id)) {
+            return false;
+        }
+
+
+        /**
+         * Obtener el MELI item ID.
+         *
+         * Dependiendo de cómo venga $meliListingData,
+         * puede ser directamente ['id'].
+         */
+        $meli_item_id = $meliListingData->id ?? null;
+
+        if (empty($meli_item_id)) {
+            Helper::logData(
+                'Cannot save dedupe info: MELI item ID not found.',
+                'custom-import'
+            );
+
+            return false;
+        }
+
+        $table_name = $wpdb->prefix . 'meliconnect_user_listings_to_import';
+
+        $row = $wpdb->get_row(
+            $wpdb->prepare(
+                "
+            SELECT meli_response
+            FROM {$table_name}
+            WHERE meli_listing_id = %s
+            LIMIT 1
+            ",
+                $meli_item_id
+            ),
+            ARRAY_A
+        );
+
+        if (empty($row['meli_response'])) {
+            Helper::logData(
+                'No meli_response found for MELI item: ' . $meli_item_id,
+                'custom-import'
+            );
+
+            return false;
+        }
+
+        $meli_response = json_decode(
+            $row['meli_response'],
+            true
+        );
+
+        if (
+            ! is_array($meli_response) ||
+            empty($meli_response['meli_deduped_listing_ids'])
+        ) {
+            Helper::logData(
+                'No dedupe information found for MELI item: ' . $meli_item_id,
+                'custom-import'
+            );
+
+            return false;
+        }
+
+        $deduped_listing_ids = array_values(
+            array_unique(
+                array_filter(
+                    $meli_response['meli_deduped_listing_ids']
+                )
+            )
+        );
+
+        update_post_meta(
+            $product_id,
+            'meliconnect_meli_deduped_listing_ids',
+            $deduped_listing_ids
+        );
+
+        Helper::logData(
+            'Dedupe listing IDs saved for WooCommerce product ' .
+                $product_id .
+                ': ' .
+                wp_json_encode($deduped_listing_ids),
+            'custom-import'
+        );
+
+        if (! empty($meli_response['meli_parent_listing_id'])) {
+            update_post_meta(
+                $product_id,
+                'meliconnect_meli_dedupe_info',
+                [
+                    'deduped_listing_ids' => $deduped_listing_ids,
+                    'parent_listing_id'   => $meli_response['meli_parent_listing_id'] ?? '',
+                    'family_id'           => $meli_response['family_id'] ?? '',
+                    'family_is_parent'    => $meli_response['meli_family_is_parent'] ?? 0,
+                ]
+            );
+        }
+
+        return true;
+    }
 
 
     protected function convertProductType($product, $new_type)

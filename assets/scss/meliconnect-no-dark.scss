@@ -1,0 +1,28 @@
+// Bulma para pantallas de WordPress que comparte el plugin (edición de producto).
+// Solo tema claro: el admin de WordPress no tiene modo oscuro.
+// La base de Bulma se acota al markup del plugin (pestañas, metaboxes,
+// campos de variaciones y atributos) para no pisar estilos de WordPress,
+// WooCommerce ni de otros plugins.
+@use "bulma-config";
+@use "scoped-base";
+@use "bulma/sass/themes/light";
+@use "bulma/sass/themes/setup";
+
+@use "bulma/sass/base/animations";
+@use "bulma/sass/elements";
+@use "bulma/sass/form";
+@use "bulma/sass/components";
+@use "bulma/sass/grid";
+@use "bulma/sass/layout";
+@use "bulma/sass/base/skeleton";
+@use "bulma/sass/helpers";
+
+:root {
+  @include light.light-theme;
+  @include setup.setup-theme;
+}
+
+@include scoped-base.scoped-base(
+  $scope: ':where([class*="meliconnect-"], [id^="meliconnect"], #mercadolibre_product_data)',
+  $typography-roots: ":where(#mercadolibre_product_data, #meliconnect_product_sync_data, #meliconnect_logs_product_data, #meliconnect_product_edit_mercadolibre_size_guide_tab, #meliconnect_meta_box_data .inside, #meliconnect_meta_box .inside)"
+);

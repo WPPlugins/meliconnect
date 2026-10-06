@@ -26,6 +26,21 @@ class Helper {
 		return delete_option( self::$optionPrefix . $optionName );
 	}
 
+	/**
+	 * Indica si la pantalla actual del admin es una página propia del plugin (?page=meliconnect*).
+	 */
+	public static function isPluginPage() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Solo lectura de parámetros de URL.
+		if ( ! isset( $_GET['page'] ) ) {
+			return false;
+		}
+
+		$page = sanitize_text_field( wp_unslash( $_GET['page'] ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		return strpos( $page, 'meliconnect' ) !== false;
+	}
+
 	public static function meliconnectPrintTag( $name, $class ) {
 		return '<span class="meliconnect-tag tag ' . $class . '"> ' . $name . '</span>';
 	}
@@ -40,6 +55,21 @@ class Helper {
 
 		return $product_id ? (int) $product_id : null;
 	}
+
+    public static function getProductSyncOptions($product_id)
+    {
+        if (!$product_id) {
+            return [];
+        }
+
+        $options = get_post_meta(
+            $product_id,
+            'meliconnect_product_sync',
+            true
+        );
+
+        return is_array($options) ? $options : [];
+    }
 
 
 	public static function canSetSku( $sku, $variation_id = null ) {
@@ -680,11 +710,17 @@ class Helper {
 
 
 
-    public static function meliconnect_find_product_by_listing_id( string $listingId, $logChannel='sync_product_callback' ): ?int
-    {
+    public static function meliconnect_find_product_by_listing_id(
+        string $listingId,
+        $logChannel = 'sync_product_callback'
+    ): ?int {
+
         global $wpdb;
 
+        // =========================================================
         // 1. Buscar producto padre
+        // =========================================================
+
         $postId = $wpdb->get_var(
             $wpdb->prepare(
                 "
@@ -698,22 +734,26 @@ class Helper {
             )
         );
 
-        if ( $postId ) {
+        if ($postId) {
             return (int) $postId;
         }
+
+        // =========================================================
+        // 2. Buscar variación
+        // =========================================================
 
         Helper::logData(
             'Listing no encontrado como producto. Buscando como variación: ' . $listingId,
             $logChannel
         );
 
-        // 2. Buscar variación
         $variationId = $wpdb->get_var(
             $wpdb->prepare(
                 "
                 SELECT p.ID
                 FROM {$wpdb->posts} p
-                INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+                INNER JOIN {$wpdb->postmeta} pm
+                    ON p.ID = pm.post_id
                 WHERE pm.meta_key = 'meliconnect_meli_asoc_variation_id'
                 AND pm.meta_value = %s
                 AND p.post_type = 'product_variation'
@@ -723,7 +763,7 @@ class Helper {
             )
         );
 
-        if ( $variationId ) {
+        if ($variationId) {
 
             $parentId = $wpdb->get_var(
                 $wpdb->prepare(
@@ -737,7 +777,8 @@ class Helper {
                 )
             );
 
-            if ( $parentId ) {
+            if ($parentId) {
+
                 Helper::logData(
                     'Variación encontrada. Parent product ID: ' . $parentId,
                     $logChannel
@@ -750,12 +791,59 @@ class Helper {
                 'Variación encontrada pero sin parent válido. Variation ID: ' . $variationId,
                 $logChannel
             );
-        } else {
-            Helper::logData(
-                'Variación no encontrada.',
-                $logChannel
-            );
         }
+
+        // =========================================================
+        // 3. Buscar como listing deduplicado
+        // =========================================================
+
+        Helper::logData(
+            'Listing no encontrado como variación. Buscando como deduped listing: ' . $listingId,
+            $logChannel
+        );
+
+        $dedupedRows = $wpdb->get_results(
+            $wpdb->prepare(
+                "
+                SELECT post_id, meta_value
+                FROM {$wpdb->postmeta}
+                WHERE meta_key = 'meliconnect_meli_deduped_listing_ids'
+                ",
+            )
+        );
+
+        foreach ($dedupedRows as $row) {
+
+            $dedupedIds = maybe_unserialize($row->meta_value);
+
+            if (!is_array($dedupedIds)) {
+                $dedupedIds = json_decode($row->meta_value, true);
+            }
+
+            if (!is_array($dedupedIds)) {
+                continue;
+            }
+
+            if (in_array($listingId, $dedupedIds, true)) {
+
+                Helper::logData(
+                    'Deduped listing encontrado. Parent product ID: ' . $row->post_id .
+                    ' listing=' . $listingId,
+                    $logChannel
+                );
+
+                return (int) $row->post_id;
+            }
+        }
+
+        // =========================================================
+        // No encontrado
+        // =========================================================
+
+        Helper::logData(
+            'Listing no encontrado: ' . $listingId,
+            $logChannel
+        );
 
         return null;
     }

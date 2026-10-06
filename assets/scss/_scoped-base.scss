@@ -1,0 +1,68 @@
+// Base de Bulma (minireset + generic) acotada a un contenedor.
+//
+// Bulma trae reglas sobre elementos sueltos (html, body, h1, ul, *, a, input…)
+// que, cargadas globalmente, pisan los estilos del admin de WordPress, de
+// WooCommerce y de otros plugins. Acá se emiten anidadas bajo $scope, que debe
+// ser un :where(...) para no sumar especificidad.
+@use "sass:meta";
+@use "bulma/sass/utilities/css-variables" as cv;
+
+@mixin scoped-base($scope, $typography-roots, $font-size: var(--bulma-body-font-size)) {
+  // generic.scss declara sus variables en :root; al anidarlo queda
+  // "$scope :root", que no matchea nada. Se declaran acá con los mismos
+  // valores por defecto de bulma/sass/base/generic.scss.
+  :root {
+    @include cv.register-vars(
+      (
+        "body-background-color": #{cv.getVar("scheme-main")},
+        "body-size": 1em,
+        "body-min-width": 300px,
+        "body-rendering": optimizeLegibility,
+        "body-family": #{cv.getVar("family-primary")},
+        "body-overflow-x": hidden,
+        "body-overflow-y": scroll,
+        "body-color": #{cv.getVar("text")},
+        "body-font-size": 1em,
+        "body-weight": #{cv.getVar("weight-normal")},
+        "body-line-height": 1.5,
+        "code-family": #{cv.getVar("family-code")},
+        "code-padding": 0.25em 0.5em 0.25em,
+        "code-weight": normal,
+        "code-size": 0.875em,
+        "small-font-size": 0.875em,
+        "hr-background-color": #{cv.getVar("background")},
+        "hr-height": 2px,
+        "hr-margin": 1.5rem 0,
+        "strong-color": #{cv.getVar("text-strong")},
+        "strong-weight": #{cv.getVar("weight-semibold")},
+        "pre-font-size": 0.875em,
+        "pre-padding": 1.25rem 1.5rem,
+        "pre-code-font-size": 1em,
+      )
+    );
+  }
+
+  // minireset pone "html { box-sizing: border-box }" y todo lo hereda con
+  // "* { box-sizing: inherit }"; anidado, esa regla de html no matchea.
+  #{$scope} {
+    box-sizing: border-box;
+  }
+
+  #{$scope} {
+    @include meta.load-css("bulma/sass/base/minireset");
+    @include meta.load-css("bulma/sass/base/generic");
+  }
+
+  // Lo que generic aplicaba a html/body: al anidarse, esas reglas no matchean,
+  // así que la tipografía base se aplica en los contenedores raíz del plugin.
+  #{$typography-roots} {
+    color: var(--bulma-body-color);
+    font-family: var(--bulma-body-family);
+    font-size: $font-size;
+    font-weight: var(--bulma-body-weight);
+    line-height: var(--bulma-body-line-height);
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: var(--bulma-body-rendering);
+  }
+}

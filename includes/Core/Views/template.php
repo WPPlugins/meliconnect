@@ -33,7 +33,7 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 				<div id="sync-hub-settings-spinner" class="meliconnect-card">
 					<div class="meliconnect-columns">
 						<div class="meliconnect-column meliconnect-is-12">
-							<p><i class="fa fa-spinner fa-spin" style="font-size:20px;"></i> <?php esc_html_e( 'Loading settings', 'meliconnect' ); ?> ...</p>
+							<p><i class="fas fa-spinner fa-spin" style="font-size:20px;"></i> <?php esc_html_e( 'Loading settings', 'meliconnect' ); ?> ...</p>
 						</div>
 					</div>
 
