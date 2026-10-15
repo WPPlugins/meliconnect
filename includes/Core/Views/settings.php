@@ -45,6 +45,14 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
                                 <span><?php esc_html_e( 'MercadoLibre Events', 'meliconnect' ); ?></span>
                             </a>
                         </li>
+                        <li data-tab="size_guide">
+                            <a>
+                                <span class="meliconnect-icon meliconnect-is-small">
+                                    <i class="fas fa-ruler-horizontal"></i>
+                                </span>
+                                <span><?php esc_html_e( 'Size Guide', 'meliconnect' ); ?></span>
+                            </a>
+                        </li>
                     </ul>
 				</div>
 				<div id="tab-content" class="meliconnect-box">

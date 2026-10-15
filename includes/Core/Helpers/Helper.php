@@ -434,6 +434,8 @@ class Helper {
             'meliconnect_meli_family_parent_id',
             'meliconnect_meli_user_product_id',
             'meliconnect_meli_variation_user_product_id',
+            'meliconnect_meli_deduped_listing_ids',
+            'meliconnect_meli_dedupe_info',
 
             'meliconnect_meli_image_id',
             'meliconnect_meli_image_url',
@@ -491,9 +493,15 @@ class Helper {
 		return $product_id ? wc_get_product( $product_id ) : null;
 	}
 
-	public static function get_woo_active_products($limit = 500, $offset = 0) {
+	/**
+	 * @param int[] $product_ids opcional: solo esos productos.
+	 */
+	public static function get_woo_active_products($limit = 500, $offset = 0, $product_ids = array()) {
 
         global $wpdb;
+
+        $product_ids = array_values(array_filter(array_map('absint', (array) $product_ids)));
+        $ids_sql     = empty($product_ids) ? '' : 'AND p.ID IN (' . implode(',', $product_ids) . ')';
 
         $sql = "
             SELECT 
@@ -539,6 +547,7 @@ class Helper {
 
             WHERE p.post_type = 'product'
             AND p.post_status = 'publish'
+            {$ids_sql}
 
             LIMIT %d OFFSET %d
             ";

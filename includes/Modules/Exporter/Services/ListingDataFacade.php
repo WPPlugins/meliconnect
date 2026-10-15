@@ -24,6 +24,9 @@ class ListingDataFacade
 
     protected $mercadoLibreListingAdapter;
 
+    /** true mientras se exportan las variaciones de un vendedor "User Products" */
+    protected $user_product_mode = false;
+
     public function __construct(
         MercadoLibreListingAdapter $mercadoLibreListingAdapter,
     ) {
@@ -37,6 +40,18 @@ class ListingDataFacade
         if (! $meli_user_data) {
             Helper::logData('User not found: ' . $meli_user_id, 'custom-export');
             return false;
+        }
+
+        $product = wc_get_product($woo_product_id);
+
+        // Vendedor "User Products": Mercado Libre no acepta title + variations, cada variación es un ítem.
+        if ($product && $product->is_type('variable') && UserConnection::isUserProductSeller($meli_user_data)) {
+            return $this->exportUserProductVariations($meli_user_id, $product, $template_id, $sync_options);
+        }
+
+        // Una variación sola (una publicación por variación): si ya se publicó, actualizar esa publicación.
+        if (empty($meliListingId) && $product && $product->is_type('variation')) {
+            $meliListingId = self::getVariationListingId($woo_product_id);
         }
 
         // Obtener datos transformados desde el servidor usando el adaptador
@@ -95,6 +110,154 @@ class ListingDataFacade
         $this->processExportedResponse($exportedResponse, $woo_product_id);
 
         return $exportedResponse;
+    }
+
+    /**
+     * Exporta cada variación como un ítem de Mercado Libre (modelo User
+     * Products). Devuelve la respuesta de todas juntas con la forma de una
+     * sola exportación; los ítems con error van primero.
+     */
+    private function exportUserProductVariations($meli_user_id, \WC_Product $product, $template_id, $sync_options = null)
+    {
+        $variation_ids = $product->get_children();
+
+        if (empty($variation_ids)) {
+            return false;
+        }
+
+        Helper::logData('User Products seller: exporting ' . count($variation_ids) . ' variations of product ' . $product->get_id() . ' as separate items', 'custom-export');
+
+        $responses = [];
+
+        $this->user_product_mode = true;
+
+        try {
+            foreach ($variation_ids as $variation_id) {
+                $responses[$variation_id] = $this->getAndExportListing(
+                    $meli_user_id,
+                    $variation_id,
+                    $template_id,
+                    self::getVariationListingId($variation_id),
+                    $sync_options
+                );
+            }
+        } finally {
+            $this->user_product_mode = false;
+        }
+
+        $failed    = [];
+        $succeeded = [];
+        $items     = []; // variation_id => body del ítem publicado
+
+        foreach ($responses as $variation_id => $response) {
+            if (!isset($response['status']) || (int) $response['status'] !== 200 || empty($response['data'])) {
+                continue;
+            }
+
+            foreach ($response['data'] as $listing) {
+                if (!empty($listing['item']['success'])) {
+                    $succeeded[]           = $listing;
+                    $items[$variation_id]  = $listing['item']['body'] ?? [];
+                } else {
+                    $failed[] = $listing;
+                }
+            }
+        }
+
+        if (empty($failed) && empty($succeeded)) {
+            // Ninguna respuesta válida del hub: devolver la primera (ya se guardó el error).
+            return reset($responses);
+        }
+
+        if (!empty($items)) {
+            $this->linkUserProductFamily($product, $items, empty($failed));
+        }
+
+        return [
+            'status' => 200,
+            'data'   => array_merge($failed, $succeeded),
+        ];
+    }
+
+    /**
+     * Publicación de ML de una variación exportada como ítem propio. Las
+     * familias importadas de ML guardan el ítem en meliconnect_meli_asoc_variation_id.
+     */
+    public static function getVariationListingId($variation_id): ?string
+    {
+        $listing_id = (string) get_post_meta($variation_id, 'meliconnect_meli_listing_id', true);
+
+        if ($listing_id !== '') {
+            return $listing_id;
+        }
+
+        $asoc = (string) get_post_meta($variation_id, 'meliconnect_meli_asoc_variation_id', true);
+
+        // Un id de ítem (MLA123…), no un id de variación clásica (numérico).
+        return preg_match('/^[A-Z]{3}\d+$/', $asoc) ? $asoc : null;
+    }
+
+    /**
+     * Vincula el producto con la familia de ítems de ML, igual que cuando se
+     * importa una familia (User Products): cada variación con su ítem y el
+     * padre con el ítem de la primera variación y la lista de todos.
+     *
+     * @param array $items variation_id => body del ítem publicado
+     */
+    private function linkUserProductFamily(\WC_Product $product, array $items, bool $all_succeeded)
+    {
+        $product_id = $product->get_id();
+
+        foreach ($items as $variation_id => $body) {
+            if (empty($body['id'])) {
+                continue;
+            }
+
+            update_post_meta($variation_id, 'meliconnect_meli_asoc_variation_id', $body['id']);
+
+            // Como en las familias importadas: el ítem va en asoc_variation_id; con listing_id la
+            // búsqueda por publicación (Helper::meliconnect_find_product_by_listing_id) daría la variación.
+            delete_post_meta($variation_id, 'meliconnect_meli_listing_id');
+
+            if (!empty($body['user_product_id'])) {
+                update_post_meta($variation_id, 'meliconnect_meli_variation_user_product_id', $body['user_product_id']);
+            }
+
+            if (!empty($body['family_id'])) {
+                update_post_meta($variation_id, 'meliconnect_meli_family_id', $body['family_id']);
+            }
+        }
+
+        // Todos los ítems de la familia (los ya publicados en exportaciones anteriores también).
+        $listing_ids = [];
+
+        foreach ($product->get_children() as $variation_id) {
+            $listing_id = self::getVariationListingId($variation_id);
+
+            if ($listing_id) {
+                $listing_ids[] = $listing_id;
+            }
+        }
+
+        $first = reset($items);
+
+        $this->updateProductMetas($product_id, ['body' => $first]);
+
+        update_post_meta($product_id, 'meliconnect_meli_family_id', $first['family_id'] ?? '');
+        update_post_meta($product_id, 'meliconnect_meli_family_name', $first['family_name'] ?? '');
+        update_post_meta($product_id, 'meliconnect_meli_deduped_listing_ids', array_values(array_unique($listing_ids)));
+
+        // En la tabla del exportador queda vinculado al ítem de la primera variación.
+        if ($all_succeeded) {
+            ProductToExport::mark_as_finished_with_listing_data(
+                $product_id,
+                $first['id'] ?? null,
+                $first['permalink'] ?? null,
+                $first['seller_id'] ?? null
+            );
+        }
+
+        Helper::logData('User Products family linked to product ' . $product_id . ': ' . wp_json_encode($listing_ids), 'custom-export');
     }
 
     private function retryExportWithGeneratedGtin(
@@ -263,7 +426,7 @@ class ListingDataFacade
 
         $split_enabled = Helper::getOption('export_invalid_variations_mode', 'fail');
 
-        $is_split_mode = $product && $product->is_type('variable') && $split_enabled === 'split';
+        $is_split_mode = $product && $product->is_type('variable') && ($split_enabled === 'split' || $this->user_product_mode);
 
         $current_report = get_post_meta(
             $storage_product_id,
@@ -296,6 +459,11 @@ class ListingDataFacade
             $current_report,
             $defaults
         );
+
+        // El reporte guardado era de una exportación "single": empezar uno nuevo por variación.
+        if ($is_split_mode && ($report['mode'] ?? '') !== 'split') {
+            $report = $defaults;
+        }
 
         if (!isset($report['variations']) || !is_array($report['variations'])) {
 

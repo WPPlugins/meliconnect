@@ -215,7 +215,21 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
                                                 $selected_product_vinculation = isset($_GET['product_vinculation_filter']) ? sanitize_text_field(wp_unslash($_GET['product_vinculation_filter'])) : '';
                                                 $selected_product_type        = isset($_GET['product_type_filter']) ? sanitize_text_field(wp_unslash($_GET['product_type_filter'])) : '';
                                                 $per_page                     = isset($_REQUEST['export_products_per_page']) ? absint(wp_unslash($_REQUEST['export_products_per_page'])) : 10;
+                                                $selected_category_template   = isset($_GET['meli_category_filter']) ? absint(wp_unslash($_GET['meli_category_filter'])) : 0;
                                                 // phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+                                                $category_templates = Meliconnect\Meliconnect\Core\Models\SharedTemplate::all();
+                                                $category_sellers   = array_unique(array_column($category_templates, 'seller_meli_id'));
+                                                $category_nicknames = array();
+
+                                                foreach ((array) Meliconnect\Meliconnect\Core\Models\UserConnection::getConnectedUsers() as $category_seller) {
+                                                    $category_nicknames[$category_seller->user_id] = $category_seller->nickname;
+                                                }
+
+                                                // Los productos de la categoría que falten en la tabla del exportador.
+                                                if ($selected_category_template) {
+                                                    Meliconnect\Meliconnect\Modules\Exporter\Services\ExportProductsTable::sync_category_filter_products($selected_category_template);
+                                                }
                                                 ?>
 
                                                 <div class="meliconnect-field meliconnect-has-addons">
@@ -245,6 +259,28 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
                                                             </select>
                                                         </div>
                                                     </div>
+
+                                                    <?php if (! empty($category_templates)) : ?>
+                                                        <div class="meliconnect-control meliconnect-is-expanded">
+                                                            <div class="meliconnect-select meliconnect-is-fullwidth">
+                                                                <select class="meliconnect-select" name="meli_category_filter" title="<?php esc_attr_e('Mercado Libre category of the template', 'meliconnect'); ?>">
+                                                                    <option value=""><?php esc_html_e('All ML Categories', 'meliconnect'); ?></option>
+                                                                    <?php foreach ($category_templates as $category_template) : ?>
+                                                                        <?php
+                                                                        $category_label = ($category_template['category_name'] ?: $category_template['name']) . ' (' . $category_template['category_id'] . ')';
+
+                                                                        if (count($category_sellers) > 1) {
+                                                                            $category_label .= ' - ' . ($category_nicknames[$category_template['seller_meli_id']] ?? $category_template['seller_meli_id']);
+                                                                        }
+                                                                        ?>
+                                                                        <option value="<?php echo esc_attr($category_template['id']); ?>" title="<?php echo esc_attr($category_template['category_path']); ?>" <?php selected($selected_category_template, (int) $category_template['id']); ?>>
+                                                                            <?php echo esc_html($category_label); ?>
+                                                                        </option>
+                                                                    <?php endforeach; ?>
+                                                                </select>
+                                                            </div>
+                                                        </div>
+                                                    <?php endif; ?>
 
                                                     <div class="meliconnect-control meliconnect-is-expanded">
                                                         <div class="meliconnect-select meliconnect-is-fullwidth">
@@ -290,6 +326,7 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
                                                 <select name="action-to-do" id="action-to-do">
                                                     <option value="-1"><?php esc_html_e('Bulk Actions', 'meliconnect'); ?></option>
                                                     <option value="export-selected"><?php esc_html_e('Export Selected', 'meliconnect'); ?></option>
+                                                    <option value="create-templates"><?php esc_html_e('Create template (category by product name)', 'meliconnect'); ?></option>
                                                     <!-- <option value="match-items-products-by-name"><?php esc_html_e('Match selected with listings by name', 'meliconnect'); ?></option>
 													<option value="match-items-products-by-sku"><?php esc_html_e('Match selected with listings by sku', 'meliconnect'); ?></option>
 													<option value="match-items-products-by-sku"><?php esc_html_e('Unmatch selected', 'meliconnect'); ?></option>
@@ -303,6 +340,13 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
 
                                             <div class="meliconnect-column meliconnect-is-2">
                                                 <input type="submit" name="meliconnect-export-bulk-actions" id="meliconnect-export-bulk-actions" class=" meliconnect-button  meliconnect-is-primary" value="<?php esc_html_e('Apply', 'meliconnect'); ?>">
+                                            </div>
+                                            <div class="meliconnect-column meliconnect-is-narrow">
+                                                <?php $total_filtered_products = (int) Meliconnect\Meliconnect\Modules\Exporter\Services\ExportProductsTable::record_count(); ?>
+                                                <button type="button" id="meliconnect-select-all-filtered" class="meliconnect-button meliconnect-is-link meliconnect-is-light" data-total="<?php echo esc_attr($total_filtered_products); ?>" <?php disabled($total_filtered_products, 0); ?>>
+                                                    <span class="meliconnect-icon meliconnect-is-small"><i class="fas fa-check-double"></i></span>
+                                                    <span><?php esc_html_e('Select all', 'meliconnect'); ?> (<?php echo esc_html($total_filtered_products); ?>)</span>
+                                                </button>
                                             </div>
                                             <div class="meliconnect-column meliconnect-export-selected-items-tag-column" style="display:none">
                                                 <span class="tag meliconnect-is-success meliconnect-is-light meliconnect-is-large">

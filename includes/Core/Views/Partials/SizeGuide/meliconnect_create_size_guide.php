@@ -100,6 +100,16 @@ if (!defined('ABSPATH')) {
 
                 </div>
 
+                <?php if (!empty($auto_error)) : ?>
+
+                    <div class="meliconnect-notification meliconnect-is-warning meliconnect-is-light meliconnect-mt-4">
+
+                        <?php echo wp_kses_post($auto_error); ?>
+
+                    </div>
+
+                <?php endif; ?>
+
                 <div
                     id="meliconnect-size-guide-response"
                     class="meliconnect-mt-4">

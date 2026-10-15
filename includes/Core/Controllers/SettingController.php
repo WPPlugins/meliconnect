@@ -10,6 +10,7 @@ use Meliconnect\Meliconnect\Core\Helpers\FormHelper;
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
 use Meliconnect\Meliconnect\Core\Interfaces\ControllerInterface;
 use Meliconnect\Meliconnect\Core\Models\UserConnection;
+use Meliconnect\Meliconnect\Core\Services\SizeChartSources\BodyReferenceSource;
 
 class SettingController implements ControllerInterface
 {
@@ -115,6 +116,77 @@ class SettingController implements ControllerInterface
         die();
     }
 
+
+    public static function handleSettingsGetSizeGuideHtml()
+    {
+        if (! isset($_GET['nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['nonce'])), 'ajax_settings_nonce')) {
+            wp_send_json_error(array('message' => 'Nonce verification failed.'));
+            wp_die();
+        }
+
+        header('Content-Type: text/html');
+
+        include MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/Settings/size-guide.php';
+
+        die();
+    }
+
+    public static function handleSaveSizeGuideSettings()
+    {
+        if (
+            ! isset($_POST['nonce']) ||
+            ! wp_verify_nonce(
+                sanitize_text_field(wp_unslash($_POST['nonce'])),
+                'ajax_settings_nonce'
+            )
+        ) {
+            wp_send_json_error(array('message' => 'Nonce verification failed.'));
+            wp_die();
+        }
+
+        if (! current_user_can('meliconnect_manage_plugin')) {
+            wp_send_json_error(
+                esc_html__('You do not have permission to perform this action', 'meliconnect')
+            );
+            wp_die();
+        }
+
+        if (isset($_POST['reset']) && $_POST['reset'] === 'true') {
+
+            delete_option(BodyReferenceSource::OPTION_TABLE);
+
+            wp_send_json_success(['message' => 'Default values restored.']);
+        }
+
+        update_option(
+            BodyReferenceSource::OPTION_ENABLED,
+            (isset($_POST[BodyReferenceSource::OPTION_ENABLED]) && $_POST[BodyReferenceSource::OPTION_ENABLED] === 'true') ? 'true' : 'false'
+        );
+
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- se sanitiza abajo valor por valor.
+        $posted = isset($_POST[BodyReferenceSource::OPTION_TABLE]) ? wp_unslash($_POST[BodyReferenceSource::OPTION_TABLE]) : [];
+        $table = [];
+
+        foreach (BodyReferenceSource::GENDERS as $gender) {
+            foreach (BodyReferenceSource::SIZES as $size) {
+                foreach (BodyReferenceSource::MEASURES as $measure) {
+
+                    $from = $posted[$gender][$size][$measure][0] ?? '';
+                    $to   = $posted[$gender][$size][$measure][1] ?? '';
+
+                    if (!is_numeric($from) || !is_numeric($to) || (float) $from <= 0 || (float) $from > (float) $to) {
+                        continue;
+                    }
+
+                    $table[$gender][$size][$measure] = [(float) $from, (float) $to];
+                }
+            }
+        }
+
+        update_option(BodyReferenceSource::OPTION_TABLE, $table);
+
+        wp_send_json_success(['message' => 'Settings saved successfully.']);
+    }
 
     public static function handleSaveGeneralSettings()
     {

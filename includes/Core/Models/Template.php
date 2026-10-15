@@ -196,7 +196,11 @@ class Template
         );
     }
 
-    public static function generateTemplateRulesSnapshot($template_id, $meli_category_id, $seller_id)
+    /**
+     * @param array|null $attributes atributos de la categoría ya consultados
+     *                               (para no pedirlos a ML de nuevo en procesos masivos).
+     */
+    public static function generateTemplateRulesSnapshot($template_id, $meli_category_id, $seller_id, $attributes = null)
     {
         if (empty($meli_category_id)) {
             throw new \Exception('Category ID is required');
@@ -211,10 +215,12 @@ class Template
         }
 
         // Crear instancia de MeliconMeli
-        $attributes = CategoryService::getCategoryAttributes(
-            $meli_category_id,
-            $seller_id
-        );
+        if ($attributes === null) {
+            $attributes = CategoryService::getCategoryAttributes(
+                $meli_category_id,
+                $seller_id
+            );
+        }
 
         //Helper::logData("Attributes: " . var_export($attributes, true));
 
@@ -1166,6 +1172,22 @@ class Template
     }
 
     public static function createUpdateTemplate($data)
+    {
+        $template_id = self::createUpdateTemplateRow($data);
+
+        // Plantilla de la categoría (Plantillas): se crea vacía si no existe.
+        if ($template_id && ($data['used_by'] ?? '') === 'product') {
+            try {
+                SharedTemplate::createIfMissing($data);
+            } catch (\Throwable $e) {
+                Helper::logData('Error creating shared template: ' . $e->getMessage());
+            }
+        }
+
+        return $template_id;
+    }
+
+    protected static function createUpdateTemplateRow($data)
     {
         if (! isset($data['used_by']) || empty($data['used_by'])) {
             Helper::logData('Error creating template: used_by is required');

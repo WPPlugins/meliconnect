@@ -42,7 +42,7 @@ class Exporter implements ModuleInterface {
 			return;
 		}
 
-		wp_enqueue_style( 'meliconnect-exporter', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Css/meliconnect-exporter.css', array(), MELICONNECT_VERSION );
+		wp_enqueue_style( 'meliconnect-exporter', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Css/meliconnect-exporter.css', array(), time() /* TEMP: volver a MELICONNECT_VERSION antes del release */ );
 	}
 
 	public function registerModuleScripts( $hook ) {
@@ -50,7 +50,7 @@ class Exporter implements ModuleInterface {
 			return;
 		}
 
-		wp_register_script( 'meliconnect-exporter-js', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Js/meliconnect-exporter.js', array( 'jquery' ), MELICONNECT_VERSION, true );
+		wp_register_script( 'meliconnect-exporter-js', MELICONNECT_PLUGIN_URL . 'includes/Modules/Exporter/Assets/Js/meliconnect-exporter.js', array( 'jquery' ), time() /* TEMP: volver a MELICONNECT_VERSION antes del release */, true );
 
 		HelperJSTranslations::localizeScript( 'meliconnect-exporter-js' );
 		wp_enqueue_script( 'meliconnect-exporter-js' );

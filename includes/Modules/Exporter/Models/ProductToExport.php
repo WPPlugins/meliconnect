@@ -67,6 +67,26 @@ class ProductToExport
         );
     }
 
+    public static function update_vinculated_template_id($woo_product_id, $template_id)
+    {
+        global $wpdb;
+
+        self::init();
+
+        return $wpdb->update(
+            self::$table_name,
+            array(
+                'vinculated_template_id' => $template_id,
+                'updated_at'             => current_time('mysql'),
+            ),
+            array(
+                'woo_product_id' => $woo_product_id,
+            ),
+            array('%d', '%s'),
+            array('%d')
+        );
+    }
+
     public static function mark_as_finished_with_listing_data($woo_product_id, $listing_id, $permalink, $seller_id)
     {
 

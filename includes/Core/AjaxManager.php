@@ -8,6 +8,7 @@ if (! defined('ABSPATH')) {
 
 
 use Meliconnect\Meliconnect\Core\Controllers\SettingController;
+use Meliconnect\Meliconnect\Core\Controllers\TemplateController;
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
 use Meliconnect\Meliconnect\Core\Services\CategoryService;
 use Meliconnect\Meliconnect\Core\Services\ProductEdit;
@@ -33,6 +34,15 @@ class AjaxManager
         add_action('wp_ajax_meliconnect_save_import_settings', array(SettingController::class, 'handleSaveImportSettings')); // ajax_settings_nonce
         add_action('wp_ajax_meliconnect_save_sync_settings', array(SettingController::class, 'handleSaveSyncSettings')); // ajax_settings_nonce
         add_action('wp_ajax_meliconnect_save_mlEvents_settings', [SettingController::class, 'handleSaveMlEventsSettings']); // ajax_settings_nonce
+        add_action('wp_ajax_meliconnect_settings_get_sizeGuide_html', [SettingController::class, 'handleSettingsGetSizeGuideHtml']); // ajax_settings_nonce
+        add_action('wp_ajax_meliconnect_save_sizeGuide_settings', [SettingController::class, 'handleSaveSizeGuideSettings']); // ajax_settings_nonce
+
+        /* Templates page */
+        add_action('wp_ajax_meliconnect_templates_search_categories', [TemplateController::class, 'handleSearchCategories']); // ajax_settings_nonce
+        add_action('wp_ajax_meliconnect_templates_get_attributes_form', [TemplateController::class, 'handleGetAttributesForm']); // ajax_settings_nonce
+        add_action('wp_ajax_meliconnect_templates_save', [TemplateController::class, 'handleSaveTemplate']); // ajax_settings_nonce
+        add_action('wp_ajax_meliconnect_templates_delete', [TemplateController::class, 'handleDeleteTemplate']); // ajax_settings_nonce
+        add_action('wp_ajax_meliconnect_templates_merge', [TemplateController::class, 'handleMergeTemplates']); // ajax_settings_nonce
 
         /* Import Ajax */
         add_action('wp_ajax_meliconnect_get_meli_user_listings', array(ImportController::class, 'handleGetMeliUserListings')); // get_meli_user_listings_nonce
@@ -55,6 +65,8 @@ class AjaxManager
 
         /* Export Ajax */
         add_action('wp_ajax_meliconnect_bulk_export_action', array(ExportController::class, 'handleBulkExportAction')); // export_bulk_action_nonce
+        add_action('wp_ajax_meliconnect_bulk_create_templates', array(ExportController::class, 'handleBulkCreateTemplates')); // export_bulk_action_nonce
+        add_action('wp_ajax_meliconnect_get_filtered_export_product_ids', array(ExportController::class, 'handleGetFilteredExportProductIds')); // export_bulk_action_nonce
         add_action('wp_ajax_meliconnect_cancel_custom_export', array(ExportController::class, 'handleCancelCustomExport')); // cancel_custom_export_nonce
         add_action('wp_ajax_meliconnect_desvinculate_listing', array(ExportController::class, 'handleDesvinculateListing')); // desvinculate_product_nonce
         add_action('wp_ajax_meliconnect_clean_custom_export_process', array(ExportController::class, 'handleCleanCustomExportProcess')); // clean_custom_export_nonce

@@ -13,6 +13,7 @@ use Meliconnect\Meliconnect\Core\Models\ProcessItems;
 use Meliconnect\Meliconnect\Core\Models\UserConnection;
 use Meliconnect\Meliconnect\Modules\Exporter\Models\ProductToExport;
 use Meliconnect\Meliconnect\Modules\Exporter\Services\ExportProductsTable;
+use Meliconnect\Meliconnect\Modules\Exporter\Services\MercadoLibreListingAdapter;
 
 class ExportController implements ControllerInterface
 {
@@ -354,6 +355,127 @@ class ExportController implements ControllerInterface
         wp_send_json_success(array('message' => 'Bulk action processed successfully.'));
     }
 
+
+    /**
+     * "Seleccionar todos": devuelve los IDs de todos los productos que coinciden
+     * con los filtros de la página (no solo los de la página actual).
+     */
+    public static function handleGetFilteredExportProductIds()
+    {
+        if (! isset($_POST['nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['nonce'])), 'export_bulk_action_nonce')) {
+            wp_send_json_error(array('message' => esc_html__('Invalid nonce', 'meliconnect')));
+        }
+
+        if (! current_user_can('meliconnect_manage_plugin')) {
+            wp_send_json_error(array('message' => esc_html__('You do not have permission to perform this action', 'meliconnect')));
+        }
+
+        $filters = array();
+        if (! empty($_POST['filters'])) {
+            // Query string de la página; cada valor se sanitiza en build_filters_query (sanitize_text_field acá rompería los %XX).
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+            parse_str(ltrim(wp_unslash($_POST['filters']), '?'), $filters);
+        }
+
+        $ids = ExportProductsTable::get_filtered_product_ids($filters);
+
+        wp_send_json_success(array('ids' => $ids));
+    }
+
+    /**
+     * Acción masiva "Crear plantilla": busca la categoría de ML por el nombre
+     * del producto y crea su plantilla (o copia la de Plantillas si existe).
+     * El JS manda los productos en tandas chicas para no cortar por timeout.
+     */
+    public static function handleBulkCreateTemplates()
+    {
+        if (! isset($_POST['nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['nonce'])), 'export_bulk_action_nonce')) {
+            wp_send_json_error(array('message' => esc_html__('Invalid nonce', 'meliconnect')));
+        }
+
+        if (! current_user_can('meliconnect_manage_plugin')) {
+            wp_send_json_error(array('message' => esc_html__('You do not have permission to perform this action', 'meliconnect')));
+        }
+
+        $selected_ids = isset($_POST['products_ids']) ? sanitize_text_field(wp_unslash($_POST['products_ids'])) : '';
+        $products_ids = array_values(array_unique(array_filter(array_map('absint', explode(',', $selected_ids)))));
+
+        if (empty($products_ids)) {
+            wp_send_json_error(array('message' => esc_html__('Invalid data', 'meliconnect')));
+        }
+
+        $default_seller_id = get_option('meliconnect_default_seller_id', '');
+        $rows              = array();
+
+        // Con una sola cuenta conectada se usa esa si las demás opciones no sirven.
+        $connected      = UserConnection::getConnectedUsers();
+        $sole_seller_id = (is_array($connected) && count($connected) === 1) ? $connected[0]->user_id : '';
+
+        foreach (ProductToExport::get_products_to_export($products_ids) as $row) {
+            $rows[(int) $row->woo_product_id] = $row;
+        }
+
+        $adapter = new MercadoLibreListingAdapter();
+        $results = array();
+
+        foreach ($products_ids as $woo_product_id) {
+
+            $product = wc_get_product($woo_product_id);
+            $result  = $product ? $adapter->getExistingTemplateResult($woo_product_id) : null;
+
+            if ($result) {
+                $result['woo_product_id'] = $woo_product_id;
+                $result['product_name']   = $product->get_name();
+                $results[]                = $result;
+                continue;
+            }
+
+            // Primer vendedor que siga conectado (los guardados pueden ser de cuentas viejas).
+            $seller     = null;
+            $candidates = array(
+                $rows[$woo_product_id]->meli_seller_id ?? '',
+                get_post_meta($woo_product_id, 'meliconnect_meli_seller_id', true),
+                $default_seller_id,
+                $sole_seller_id,
+            );
+
+            foreach ($candidates as $candidate) {
+                $user = ! empty($candidate) ? UserConnection::getUser($candidate) : null;
+
+                if (is_object($user)) {
+                    $seller = $user;
+                    break;
+                }
+            }
+
+            if (! is_object($seller)) {
+                $result = array(
+                    'status'  => 'error',
+                    'message' => esc_html__('Select a default seller before creating templates.', 'meliconnect'),
+                );
+            } else {
+                try {
+                    $result = $adapter->createTemplateByProductName($woo_product_id, $seller);
+                } catch (\Throwable $e) {
+                    Helper::logData('Error creating template for product ' . $woo_product_id . ': ' . $e->getMessage(), 'bulk-actions-export');
+
+                    $result = array(
+                        'status'  => 'error',
+                        'message' => esc_html__('The template could not be created.', 'meliconnect'),
+                    );
+                }
+            }
+
+            $result['woo_product_id'] = $woo_product_id;
+            $result['product_name']   = $product ? $product->get_name() : (string) $woo_product_id;
+
+            Helper::logData('Create template: ' . wp_json_encode($result), 'bulk-actions-export');
+
+            $results[] = $result;
+        }
+
+        wp_send_json_success(array('results' => $results));
+    }
 
     private static function updateListingStatus($woo_product_id, string $status)
     {

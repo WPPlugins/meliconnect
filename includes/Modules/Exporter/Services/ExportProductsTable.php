@@ -7,6 +7,7 @@ if (! defined('ABSPATH')) {
 }
 
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
+use Meliconnect\Meliconnect\Core\Models\SharedTemplate;
 use Meliconnect\Meliconnect\Modules\Exporter\Models\ProductToExport;
 
 if (! class_exists('WP_List_Table')) {
@@ -515,17 +516,25 @@ class ExportProductsTable extends \WP_List_Table
         ]);
 	} */
 
-    private static function build_filters_query()
+    /**
+     * $source: filtros a usar (mismas claves que la URL de la página). Si es null, usa $_REQUEST.
+     */
+    private static function build_filters_query($source = null)
     {
         global $wpdb;
 
         $where_clauses = array();
         $query_params  = array();
         // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Solo lectura de filtros de búsqueda.
+        if (! is_array($source)) {
+            $source = $_REQUEST;
+        }
+
         $filters = array(
-            'search'       => isset($_REQUEST['search']) ? sanitize_text_field(wp_unslash($_REQUEST['search'])) : '',
-            'vinculation'  => isset($_REQUEST['product_vinculation_filter']) ? sanitize_text_field(wp_unslash($_REQUEST['product_vinculation_filter'])) : '',
-            'listing_type' => isset($_REQUEST['product_type_filter']) ? sanitize_text_field(wp_unslash($_REQUEST['product_type_filter'])) : '',
+            'search'       => isset($source['search']) ? sanitize_text_field(wp_unslash($source['search'])) : '',
+            'vinculation'  => isset($source['product_vinculation_filter']) ? sanitize_text_field(wp_unslash($source['product_vinculation_filter'])) : '',
+            'listing_type' => isset($source['product_type_filter']) ? sanitize_text_field(wp_unslash($source['product_type_filter'])) : '',
+            'template'     => isset($source['meli_category_filter']) ? absint(wp_unslash($source['meli_category_filter'])) : 0,
         );
 
 
@@ -555,6 +564,20 @@ class ExportProductsTable extends \WP_List_Table
             $query_params[]  = $filters['listing_type'];
         }
 
+        // Categoría de ML: productos cuya plantilla actual es de la categoría + vendedor de la plantilla compartida.
+        if (! empty($filters['template'])) {
+            $shared      = SharedTemplate::get($filters['template']);
+            $product_ids = $shared ? SharedTemplate::productIds($shared) : array();
+
+            if (empty($product_ids)) {
+                $where_clauses[] = '1=%d';
+                $query_params[]  = 0;
+            } else {
+                $where_clauses[] = 'woo_product_id IN (' . implode(',', array_fill(0, count($product_ids), '%d')) . ')';
+                array_push($query_params, ...$product_ids);
+            }
+        }
+
         $where_sql = '';
         if (! empty($where_clauses)) {
             $where_sql = ' WHERE ' . implode(' AND ', $where_clauses);
@@ -564,6 +587,47 @@ class ExportProductsTable extends \WP_List_Table
         }
 
         return array($where_sql, $query_params);
+    }
+
+    /**
+     * Agrega a la tabla del exportador los productos de la categoría filtrada
+     * que todavía no están (la tabla solo se llena con "Refresh Table").
+     */
+    public static function sync_category_filter_products($shared_template_id)
+    {
+        $shared = SharedTemplate::get(absint($shared_template_id));
+
+        if (! $shared) {
+            return;
+        }
+
+        $product_ids = SharedTemplate::productIds($shared);
+
+        if (empty($product_ids)) {
+            return;
+        }
+
+        ProductToExport::fill_products_table(Helper::get_woo_active_products(count($product_ids), 0, $product_ids));
+    }
+
+    /**
+     * IDs de todos los productos que coinciden con los filtros (sin paginar).
+     * Lo usa "Seleccionar todos" de la página de exportación.
+     */
+    public static function get_filtered_product_ids(array $filters)
+    {
+        global $wpdb;
+
+        $table_name = esc_sql($wpdb->prefix . 'meliconnect_products_to_export');
+
+        list($where_sql, $query_params) = self::build_filters_query($filters);
+
+        $sql = "SELECT woo_product_id FROM {$table_name} {$where_sql} ORDER BY woo_product_name ASC";
+
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where_sql solo tiene placeholders, los valores van en $query_params
+        $ids = $wpdb->get_col($wpdb->prepare($sql, ...$query_params));
+
+        return array_values(array_unique(array_filter(array_map('absint', $ids))));
     }
 
     public static function record_count()

@@ -5,6 +5,7 @@ namespace Meliconnect\Meliconnect\Core\Services;
 use Meliconnect\Meliconnect\Core\Helpers\Helper;
 use Meliconnect\Meliconnect\Core\Helpers\MeliconMeli;
 use Meliconnect\Meliconnect\Core\Models\Template;
+use Meliconnect\Meliconnect\Core\Models\SharedTemplate;
 use Meliconnect\Meliconnect\Core\Models\UserConnection;
 
 if (! defined('ABSPATH')) {
@@ -231,81 +232,17 @@ class SizeChartService
                 || !empty($response['body']['error'])
             ) {
 
-                $message =
-                    $response['body']['message']
-                    ?? __('Mercado Libre rejected the size chart.', 'meliconnect');
-
-                if (!empty($response['body']['errors'])) {
-
-                    $details = [];
-
-                    foreach ($response['body']['errors'] as $error) {
-
-                        if (!empty($error['message'])) {
-                            $details[] = $error['message'];
-                        }
-                    }
-
-                    if (!empty($details)) {
-                        $message .= '<br><br>' . implode('<br>', $details);
-                    }
-                }
-
                 wp_send_json_error([
-                    'message' => $message
+                    'message' => self::getChartErrorMessage($response)
                 ]);
             }
 
-            $chart_id = $response['body']['id'];
-
-            $is_edit = !empty($previous_chart_id) && $previous_chart_id !== $chart_id;
-
-            /*
-            * Crear chart in Woo
-            */
-            update_post_meta(
-                $product_id,
-                '_meliconnect_size_chart_id',
-                $chart_id
-            );
-
-            update_post_meta(
-                $product_id,
-                '_meliconnect_size_chart_response',
-                wp_json_encode($response)
-            );
-
-            $service->markAsActive(
-                $chart_id
-            );
-
-            $service->syncRowsFromResponse($response)
-                ->persistTemplateSizeChartRelations();
-
-            //Deletes old local grids asoociated to product 
-            $service->deleteOldLocalGrids(
-                $chart_id
-            );
-
-            if ($is_edit) {
-                try {
-                    //Deletes old Chart in meli 
-                    $service->deleteChart(
-                        $previous_chart_id
-                    );
-                } catch (\Exception $e) {
-
-                    Helper::logData(
-                        'Unable to delete old chart: '
-                            . $e->getMessage()
-                    );
-                }
-            }
+            $chart_id = $service->persistCreatedChart($response, $previous_chart_id);
 
             //self::syncTemplateAttributesFromSizeGrid($product_id);
 
             wp_send_json_success([
-                'chart_id' => $response['body']['id'],
+                'chart_id' => $chart_id,
                 'message'  => __('Size chart created successfully.', 'meliconnect')
             ]);
         } catch (\Exception $e) {
@@ -314,6 +251,90 @@ class SizeChartService
                 'message' => $e->getMessage()
             ]);
         }
+    }
+
+    public static function getChartErrorMessage($response): string
+    {
+        $message =
+            $response['body']['message']
+            ?? __('Mercado Libre rejected the size chart.', 'meliconnect');
+
+        if (!empty($response['body']['errors'])) {
+
+            $details = [];
+
+            foreach ($response['body']['errors'] as $error) {
+
+                if (!empty($error['message'])) {
+                    $details[] = $error['message'];
+                }
+            }
+
+            if (!empty($details)) {
+                $message .= '<br><br>' . implode('<br>', $details);
+            }
+        }
+
+        return $message;
+    }
+
+    /**
+     * Guarda en Woo una guía recién creada en Mercado Libre: la asocia al
+     * producto, activa la grilla local, vincula filas y variaciones y, si
+     * reemplaza a otra, borra la anterior.
+     */
+    public function persistCreatedChart(array $response, $previous_chart_id = ''): string
+    {
+        $chart_id = $response['body']['id'];
+
+        $is_edit = !empty($previous_chart_id) && $previous_chart_id !== $chart_id;
+
+        /*
+        * Crear chart in Woo
+        */
+        update_post_meta(
+            $this->product_id,
+            '_meliconnect_size_chart_id',
+            $chart_id
+        );
+
+        update_post_meta(
+            $this->product_id,
+            '_meliconnect_size_chart_response',
+            wp_json_encode($response)
+        );
+
+        $this->markAsActive(
+            $chart_id
+        );
+
+        $this->syncRowsFromResponse($response)
+            ->persistTemplateSizeChartRelations();
+
+        //Deletes old local grids asoociated to product
+        $this->deleteOldLocalGrids(
+            $chart_id
+        );
+
+        if ($is_edit) {
+            try {
+                //Deletes old Chart in meli
+                $this->deleteChart(
+                    $previous_chart_id
+                );
+            } catch (\Exception $e) {
+
+                Helper::logData(
+                    'Unable to delete old chart: '
+                        . $e->getMessage()
+                );
+            }
+        }
+
+        delete_post_meta($this->product_id, SizeChartAutoService::META_AUTO_HASH);
+        delete_post_meta($this->product_id, SizeChartAutoService::META_AUTO_ERROR);
+
+        return $chart_id;
     }
 
     public function deleteOldLocalGrids(
@@ -884,9 +905,33 @@ class SizeChartService
         );
 
         $grid_attrs = array_values(array_unique(array_merge(
-            $required,
-            $filters
+            (array) $required,
+            (array) $filters
         )));
+
+        /*
+        * Plantillas guardadas antes de tener las reglas de la categoría:
+        * se generan ahora en lugar de pedir que se actualice el producto.
+        */
+        if (empty($grid_attrs)) {
+
+            $rules = Template::generateTemplateRulesSnapshot(
+                $template_id,
+                $category_id,
+                $seller_id
+            );
+
+            if (is_array($rules)) {
+
+                $required = $rules['grid_template_required'] ?? [];
+                $filters  = $rules['grid_filter'] ?? [];
+
+                $grid_attrs = array_values(array_unique(array_merge(
+                    $required,
+                    $filters
+                )));
+            }
+        }
 
 
         if (empty($grid_attrs) || !is_array($grid_attrs)) {
@@ -906,6 +951,11 @@ class SizeChartService
                 $template_id,
                 $attribute_id
             );
+
+            if (empty($templateAttr->meli_value_id) && empty($templateAttr->meli_value_name)) {
+                $templateAttr = SharedTemplate::getDefaultForProductTemplate($template_id, $attribute_id)
+                    ?: $templateAttr;
+            }
 
             $isValid = !empty($templateAttr)
                 && !empty($templateAttr->meli_attribute_id)
@@ -942,8 +992,9 @@ class SizeChartService
         if (!empty($missing_required)) {
             throw new \Exception(
                 sprintf(
-                    __('Missing required attributes for size guide: %s', 'meliconnect'),
-                    implode(', ', $missing_required)
+                    /* translators: %s: list of Mercado Libre attribute names */
+                    __('Missing required attributes for size guide: %s. Add them as product attributes in WooCommerce and update the product.', 'meliconnect'),
+                    implode(', ', self::getAttributeNames($missing_required, $category_id, $seller_id))
                 )
             );
         }
@@ -968,6 +1019,35 @@ class SizeChartService
         ];
     }
 
+
+    /**
+     * Traduce ids de atributos de ML (ej: GENDER) a su nombre en la categoría
+     * (ej: Género). Si no se encuentra, deja el id.
+     */
+    protected static function getAttributeNames(array $attribute_ids, $category_id, $seller_id): array
+    {
+        $names = [];
+
+        try {
+            foreach ((array) CategoryService::getCategoryAttributes($category_id, $seller_id) as $attribute) {
+
+                $attribute = (array) $attribute;
+
+                if (!empty($attribute['id']) && !empty($attribute['name'])) {
+                    $names[$attribute['id']] = $attribute['name'];
+                }
+            }
+        } catch (\Throwable $e) {
+            // Si falla la consulta se muestran los ids.
+        }
+
+        return array_map(
+            function ($id) use ($names) {
+                return $names[$id] ?? $id;
+            },
+            $attribute_ids
+        );
+    }
 
     public function fetchTechnicalSpecs($attributes = [])
     {
@@ -1562,17 +1642,11 @@ class SizeChartService
 
         /*
      * Fallback para productos que todavía
-     * no tienen guía creada.
+     * no tienen guía creada: se precarga con
+     * las medidas de la tienda (Nova o filtro)
+     * y la tabla de referencia del cuerpo.
      */
-        $size_keys = [
-            'pa_talle',
-            'pa_size',
-            'pa_sizes',
-            'pa_geral',
-            'talle',
-            'size',
-            'sizes',
-        ];
+        $chart_gender = (string) ($this->getDefaultChartValues()['GENDER'] ?? '');
 
         foreach ($product->get_children() as $variation_id) {
 
@@ -1595,22 +1669,22 @@ class SizeChartService
                 /*
              * Si no existe usamos el atributo WooCommerce
              */
-                $size = '';
-
-                foreach ($variation->get_attributes() as $attr_key => $attr_value) {
-
-                    if (
-                        in_array(strtolower($attr_key), $size_keys, true)
-                        && !empty($attr_value)
-                    ) {
-                        $size = $attr_value;
-                        break;
-                    }
-                }
+                $size = SizeChartAutoService::getVariationSizeLabel(
+                    $variation,
+                    $product
+                );
 
                 $rowValues =
                     $prefilled_data['rows'][$size]
-                    ?? [];
+                    ?? SizeChartAutoService::buildPrefillRow(
+                        $size,
+                        SizeChartAutoService::getMeasures(
+                            $product_id,
+                            [$size],
+                            $chart_gender
+                        ),
+                        $this->getRowAttributes()
+                    );
             }
 
             if (empty($size)) {
@@ -1661,6 +1735,11 @@ class SizeChartService
                 $this->template_id,
                 $attribute['id']
             );
+
+            if (empty($template_attribute->meli_value_name)) {
+                $template_attribute = SharedTemplate::getDefaultForProductTemplate($this->template_id, $attribute['id'])
+                    ?: $template_attribute;
+            }
 
 
             if (!$template_attribute) {

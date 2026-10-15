@@ -12,6 +12,9 @@ use Meliconnect\Meliconnect\Core\Models\Template;
 use Meliconnect\Meliconnect\Core\Models\UserConnection;
 use Meliconnect\Meliconnect\Core\Services\CategoryService;
 use Meliconnect\Meliconnect\Core\Services\SizeChartService;
+use Meliconnect\Meliconnect\Core\Services\SizeChartAutoService;
+use Meliconnect\Meliconnect\Core\Models\SharedTemplate;
+use Meliconnect\Meliconnect\Modules\Exporter\Models\ProductToExport;
 
 use Meliconnect\Meliconnect\Core\Services\AttributeMatcherService;
 
@@ -84,8 +87,18 @@ class MercadoLibreListingAdapter
             'sync_options'    => $sync_options,
         );
 
+        // Vendedor "User Products": el hub arma un ítem con family_name (sin title ni variations).
+        if (UserConnection::isUserProductSeller($meli_user_data)) {
+            $rawData['extra_data']['is_user_product'] = true;
+            $rawData['extra_data']['family_name']     = $this->getFamilyName($template_owner_id);
+        }
+
+        // Si la categoría exige guía de talles y el producto no tiene, intenta crearla.
+        // La guía es del producto padre (también cuando se exporta una variación sola).
+        SizeChartAutoService::ensureForProduct((int) $template_owner_id);
+
         $size_chart = SizeChartService::getProductSizeChartData(
-            $woo_product_id
+            $template_owner_id
         );
 
         if ($size_chart) {
@@ -119,6 +132,13 @@ class MercadoLibreListingAdapter
         ], 'custom-export');
 
         update_post_meta($woo_product_id, 'meliconnect_last_export_data_sent_to_meli', $data_sent_to_meli);
+
+        // Variación exportada sola: la pestaña de logs del producto muestra los del padre.
+        if ((int) $template_owner_id !== (int) $woo_product_id) {
+            update_post_meta($template_owner_id, 'meliconnect_last_export_json_sent', $rawData);
+            update_post_meta($template_owner_id, 'meliconnect_last_export_json_received', $server_response);
+            update_post_meta($template_owner_id, 'meliconnect_last_export_data_sent_to_meli', $data_sent_to_meli);
+        }
 
         $log_context = [
             'status'            => $decoded_response['status'] ?? null,
@@ -236,14 +256,35 @@ class MercadoLibreListingAdapter
             return null;
         }
 
-        $template_owner_id = $this->getTemplateOwnerProductId($woo_product_id);
-
         //Helper::logData('Meli user data: ' . var_export($meli_user_data, true), 'custom-export');
 
         $category = $this->resolveCategory(
             $woo_product_id,
             $meli_user_data
         );
+
+        return $this->createTemplateForCategory(
+            $woo_product_id,
+            $meli_user_data,
+            $category
+        );
+    }
+
+    /**
+     * Crea (o actualiza) la plantilla del producto con una categoría ya resuelta.
+     *
+     * @param array $category al menos 'category_id'.
+     * @return int|null id de la plantilla
+     */
+    protected function createTemplateForCategory($woo_product_id, $meli_user_data, array $category)
+    {
+        $product = wc_get_product($woo_product_id);
+
+        if (!$product || empty($category['category_id'])) {
+            return null;
+        }
+
+        $template_owner_id = $this->getTemplateOwnerProductId($woo_product_id);
 
         $categoryInfo = CategoryService::getCategoryInfo(
             $category['category_id'],
@@ -293,6 +334,179 @@ class MercadoLibreListingAdapter
         );
 
         return $template_id;
+    }
+
+    /**
+     * Si el producto ya tiene plantilla propia devuelve el resultado "skipped"
+     * de la acción masiva "Crear plantilla"; si no, null.
+     */
+    public function getExistingTemplateResult($woo_product_id): ?array
+    {
+        $template_owner_id = $this->getTemplateOwnerProductId($woo_product_id);
+
+        // Plantilla asociada a mano en versiones viejas: se respeta.
+        if (!empty(get_post_meta($template_owner_id, 'meliconnect_matched_template_id', true))) {
+            return [
+                'status'  => 'skipped',
+                'message' => esc_html__('The product already has a template.', 'meliconnect'),
+            ];
+        }
+
+        $current_template_id = get_post_meta($template_owner_id, 'meliconnect_asoc_template_id', true);
+
+        if (!empty($current_template_id)) {
+
+            $current = Template::getTemplateData($current_template_id);
+
+            if (!empty($current) && (int) $current['used_asoc_id'] === (int) $template_owner_id) {
+                return [
+                    'status'      => 'skipped',
+                    'message'     => esc_html__('The product already has a template.', 'meliconnect'),
+                    'template_id' => (int) $current_template_id,
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Acción masiva "Crear plantilla" del exportador.
+     *
+     * Busca la categoría de ML por el nombre del producto y le crea la
+     * plantilla. Si en Plantillas ya hay una para esa categoría + vendedor,
+     * copia sus valores por defecto a la plantilla del producto; si no hay,
+     * Template::createUpdateTemplate() la crea vacía.
+     *
+     * No toca productos que ya tienen plantilla.
+     *
+     * @return array [ status: created|copied|skipped|error, message, ... ]
+     */
+    public function createTemplateByProductName($woo_product_id, $meli_user_data): array
+    {
+        $template_owner_id = $this->getTemplateOwnerProductId($woo_product_id);
+        $product           = wc_get_product($template_owner_id);
+
+        if (!$product) {
+            return [
+                'status'  => 'error',
+                'message' => esc_html__('Product not found.', 'meliconnect'),
+            ];
+        }
+
+        $existing = $this->getExistingTemplateResult($template_owner_id);
+
+        if ($existing) {
+            return $existing;
+        }
+
+        // Si ya está publicado en ML, la categoría es la de la publicación.
+        $category    = [];
+        $listing_id  = get_post_meta($template_owner_id, 'meliconnect_meli_listing_id', true);
+        $category_id = get_post_meta($template_owner_id, 'meliconnect_meli_category_id', true);
+
+        if (!empty($listing_id) && !empty($category_id)) {
+            $category = ['category_id' => $category_id];
+        } else {
+            $category = $this->detectBestCategory($template_owner_id, $meli_user_data);
+        }
+
+        if (empty($category['category_id'])) {
+            return [
+                'status'  => 'error',
+                'message' => esc_html__('No Mercado Libre category was found for the product name.', 'meliconnect'),
+            ];
+        }
+
+        $shared = SharedTemplate::findFor($meli_user_data->user_id, $category['category_id']);
+
+        // Igual que al exportar: el editor del producto y la guía de talles leen estos metas.
+        update_post_meta($template_owner_id, 'meliconnect_meli_seller_id', $meli_user_data->user_id);
+        update_post_meta($template_owner_id, 'meliconnect_meli_category_id', $category['category_id']);
+
+        $template_id = $this->createTemplateForCategory(
+            $template_owner_id,
+            $meli_user_data,
+            $category
+        );
+
+        if (!$template_id) {
+            return [
+                'status'  => 'error',
+                'message' => esc_html__('The template could not be created.', 'meliconnect'),
+            ];
+        }
+
+        ProductToExport::update_vinculated_template_id($template_owner_id, $template_id);
+
+        $template = Template::getTemplateData($template_id);
+
+        $result = [
+            'template_id'   => (int) $template_id,
+            'category_id'   => $category['category_id'],
+            'category_name' => $template['category_name'] ?? '',
+            'category_path' => $template['category_path'] ?? '',
+        ];
+
+        // Guía de talles: avisar si la plantilla de la categoría todavía no tiene medidas.
+        $category_template = SharedTemplate::findFor($meli_user_data->user_id, $category['category_id']);
+
+        if (
+            $category_template
+            && SizeChartAutoService::categoryRequiresSizeGrid($category['category_id'], $meli_user_data->user_id)
+        ) {
+            $measures = SharedTemplate::getSizeMeasures($category_template['id']);
+
+            $result['size_guide']     = empty($measures['sizes']) ? 'missing' : 'configured';
+            $result['size_guide_url'] = admin_url('admin.php?page=meliconnect-templates&edit=' . $category_template['id']);
+        }
+
+        if (!$shared) {
+            return $result + [
+                'status'  => 'created',
+                'message' => esc_html__('Template created. The category template was added to Templates.', 'meliconnect'),
+            ];
+        }
+
+        $copied = $this->copySharedDefaultsToProductTemplate(
+            $shared['id'],
+            $template_id,
+            $template_owner_id,
+            $category['category_id'],
+            $meli_user_data->user_id
+        );
+
+        return $result + [
+            'status'  => 'copied',
+            /* translators: %d: number of attribute values copied */
+            'message' => sprintf(esc_html__('Template created from the category template (%d values copied).', 'meliconnect'), $copied),
+        ];
+    }
+
+    /**
+     * Copia los valores por defecto de una plantilla de Plantillas a la
+     * plantilla del producto, solo en los atributos que el producto no tiene.
+     *
+     * @return int cantidad de valores copiados
+     */
+    protected function copySharedDefaultsToProductTemplate($shared_id, $template_id, $template_owner_id, $category_id, $seller_id): int
+    {
+        if (empty(SharedTemplate::getDefaults($shared_id))) {
+            return 0;
+        }
+
+        // Tags de los atributos de la categoría, para guardarlos igual que el resto.
+        $category_attrs = [];
+
+        foreach ((array) CategoryService::getCategoryAttributes($category_id, $seller_id) as $attr) {
+            $attr = json_decode(wp_json_encode($attr), true);
+
+            if (!empty($attr['id'])) {
+                $category_attrs[$attr['id']] = $attr;
+            }
+        }
+
+        return SharedTemplate::copyDefaultsToProductTemplate($shared_id, $template_id, $template_owner_id, $category_attrs);
     }
 
     protected function getDefaultCategoryBySite($site_id)
@@ -457,8 +671,10 @@ class MercadoLibreListingAdapter
                 'custom-export'
             );
 
-            $category = $this->detectMeliCategory(
+            $category = $this->chooseCategory(
+                $woo_product_id,
                 $name,
+                $this->detectMeliCategories($name, $meli_user_data),
                 $meli_user_data
             );
 
@@ -828,11 +1044,216 @@ class MercadoLibreListingAdapter
 
 
 
-    protected function detectMeliCategory($query, $meli_user_data)
+    /**
+     * Elige la categoría entre las predicciones de ML para el nombre,
+     * usando la categoría de WooCommerce del producto cuando el nombre es
+     * corto o las predicciones no coinciden con ella:
+     *
+     * 1. La primera predicción coincide con la categoría de Woo: esa.
+     * 2. Otros productos de la misma categoría de Woo ya tienen plantilla con
+     *    una categoría de ML que coincide y está entre las predicciones: esa.
+     * 3. Otra predicción coincide con la categoría de Woo: esa.
+     * 4. Nombre corto o sin predicciones: la de los otros productos (2) aunque
+     *    no esté entre las predicciones, o buscar "nombre + categoría de Woo".
+     * 5. Si nada de eso resuelve: la primera predicción (comportamiento anterior).
+     *
+     * "Coincide" = comparte alguna palabra (sin acentos ni plural).
+     */
+    protected function chooseCategory($woo_product_id, string $name, array $predictions, $meli_user_data): ?array
+    {
+        $first = $predictions[0] ?? null;
+        $terms = $this->getWooCategoryTerms($woo_product_id);
+
+        if (empty($terms)) {
+            return $first;
+        }
+
+        $woo_words = $this->getCategoryWords(implode(' ', wp_list_pluck($terms, 'name')));
+
+        $matches = function ($text) use ($woo_words) {
+            return (bool) array_intersect($woo_words, $this->getCategoryWords((string) $text));
+        };
+
+        $prediction_text = function ($prediction) {
+            return ($prediction['category_name'] ?? '') . ' ' . ($prediction['domain_name'] ?? '');
+        };
+
+        if ($first && $matches($prediction_text($first))) {
+            return $first;
+        }
+
+        $sibling = $this->getSiblingCategory($woo_product_id, $terms, $meli_user_data, $matches);
+
+        if ($sibling) {
+            foreach ($predictions as $prediction) {
+                if (($prediction['category_id'] ?? '') === $sibling['category_id']) {
+                    Helper::logData('Category chosen from products of the same Woo category: ' . $sibling['category_id'], 'custom-export');
+                    return $prediction;
+                }
+            }
+        }
+
+        foreach ($predictions as $prediction) {
+            if ($matches($prediction_text($prediction))) {
+                Helper::logData('Category chosen by Woo category match: ' . $prediction['category_id'], 'custom-export');
+                return $prediction;
+            }
+        }
+
+        if (!empty($predictions) && !$this->isShortName($name)) {
+            return $first;
+        }
+
+        if ($sibling) {
+            Helper::logData('Short name: category taken from products of the same Woo category: ' . $sibling['category_id'], 'custom-export');
+            return $sibling;
+        }
+
+        $with_category = $this->detectMeliCategories(
+            $name . ' ' . $terms[0]->name,
+            $meli_user_data
+        );
+
+        foreach ($with_category as $prediction) {
+            if ($matches($prediction_text($prediction))) {
+                Helper::logData('Short name: category found searching with Woo category: ' . $prediction['category_id'], 'custom-export');
+                return $prediction;
+            }
+        }
+
+        return $first ?: ($with_category[0] ?? null);
+    }
+
+    /**
+     * Categorías de WooCommerce del producto (la más profunda primero), sin
+     * la categoría por defecto ("Sin categorizar").
+     *
+     * @return \WP_Term[]
+     */
+    protected function getWooCategoryTerms($woo_product_id): array
+    {
+        $terms = get_the_terms($this->getTemplateOwnerProductId($woo_product_id), 'product_cat');
+
+        if (empty($terms) || is_wp_error($terms)) {
+            return [];
+        }
+
+        $default = (int) get_option('default_product_cat', 0);
+
+        $terms = array_values(array_filter($terms, function ($term) use ($default) {
+            return (int) $term->term_id !== $default
+                && !in_array($term->slug, ['uncategorized', 'sin-categorizar', 'sin-categoria'], true);
+        }));
+
+        usort($terms, function ($a, $b) {
+            return count(get_ancestors($b->term_id, 'product_cat')) <=> count(get_ancestors($a->term_id, 'product_cat'));
+        });
+
+        return $terms;
+    }
+
+    /**
+     * Categoría de ML más usada por las plantillas de otros productos de las
+     * mismas categorías de Woo, mismo vendedor, que coincida con la categoría
+     * de Woo (para no propagar una detección equivocada).
+     */
+    protected function getSiblingCategory($woo_product_id, array $terms, $meli_user_data, callable $matches): ?array
+    {
+        global $wpdb;
+
+        $term_taxonomy_ids = array_map('intval', wp_list_pluck($terms, 'term_taxonomy_id'));
+
+        if (empty($term_taxonomy_ids)) {
+            return null;
+        }
+
+        $placeholders = implode(',', array_fill(0, count($term_taxonomy_ids), '%d'));
+        $templates    = $wpdb->prefix . 'meliconnect_templates';
+
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT t.category_id, t.category_name, t.category_path, COUNT(DISTINCT tr.object_id) AS total
+                FROM {$wpdb->term_relationships} tr
+                INNER JOIN {$wpdb->postmeta} pm
+                    ON pm.post_id = tr.object_id AND pm.meta_key = 'meliconnect_asoc_template_id'
+                INNER JOIN {$templates} t
+                    ON t.id = pm.meta_value AND t.used_by = 'product'
+                WHERE tr.term_taxonomy_id IN ({$placeholders})
+                    AND tr.object_id != %d
+                    AND t.seller_meli_id = %s
+                    AND t.category_id != ''
+                GROUP BY t.category_id, t.category_name, t.category_path
+                ORDER BY total DESC",
+                array_merge(
+                    $term_taxonomy_ids,
+                    [(int) $this->getTemplateOwnerProductId($woo_product_id), (string) $meli_user_data->user_id]
+                )
+            ),
+            ARRAY_A
+        );
+        // phpcs:enable
+
+        foreach ((array) $rows as $row) {
+            if ($matches($row['category_name'] . ' ' . $row['category_path'])) {
+                return [
+                    'category_id'   => $row['category_id'],
+                    'category_name' => $row['category_name'],
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * "Pañoleta", "Blusa Siena", "Camisa (Talle M)" => corto (2 palabras o menos,
+     * sin lo que está entre paréntesis).
+     */
+    protected function isShortName(string $name): bool
+    {
+        $name  = preg_replace('/\([^)]*\)/u', ' ', $name);
+        $words = preg_split('/[^\p{L}\p{N}]+/u', $name, -1, PREG_SPLIT_NO_EMPTY);
+
+        return count($words) <= 2;
+    }
+
+    /**
+     * Palabras comparables: minúsculas, sin acentos, sin plural y sin palabras
+     * cortas ("Pañuelos y Pañoletas" => ['panuelo', 'panoleta']).
+     */
+    protected function getCategoryWords(string $text): array
+    {
+        $text  = strtolower(remove_accents($text));
+        $words = preg_split('/[^a-z0-9]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
+        $stop  = ['para', 'como', 'otros', 'otras', 'otro', 'otra', 'with', 'from', 'accesorios'];
+        $out   = [];
+
+        foreach ($words as $word) {
+
+            if (strlen($word) < 4 || in_array($word, $stop, true)) {
+                continue;
+            }
+
+            $word = preg_replace('/(es|s)$/', '', $word);
+
+            if (strlen($word) >= 3) {
+                $out[$word] = $word;
+            }
+        }
+
+        return array_values($out);
+    }
+
+    /**
+     * Predicciones de categoría de ML para un texto (domain_discovery), en el
+     * orden en que las devuelve ML.
+     */
+    protected function detectMeliCategories($query, $meli_user_data): array
     {
         $site_id = $meli_user_data->site_id ?? 'MLA';
 
-        $url = 'https://api.mercadolibre.com/sites/' . $site_id . '/domain_discovery/search?q=' . urlencode($query);
+        $url = 'https://api.mercadolibre.com/sites/' . $site_id . '/domain_discovery/search?limit=8&q=' . urlencode($query);
 
         Helper::logData('Calling ML domain_discovery', 'custom-export');
         Helper::logData(['url' => $url], 'custom-export');
@@ -842,7 +1263,7 @@ class MercadoLibreListingAdapter
         if (is_wp_error($response)) {
             Helper::logData('ML request error', 'custom-export');
             Helper::logData($response->get_error_message(), 'custom-export');
-            return null;
+            return [];
         }
 
         $body = json_decode(wp_remote_retrieve_body($response), true);
@@ -850,11 +1271,13 @@ class MercadoLibreListingAdapter
         //Helper::logData('ML response', 'custom-export');
         //Helper::logData($body, 'custom-export');
 
-        if (!is_array($body) || empty($body[0]['category_id'])) {
-            return null;
+        if (!is_array($body)) {
+            return [];
         }
 
-        return $body[0] ?? null;
+        return array_values(array_filter($body, function ($prediction) {
+            return is_array($prediction) && !empty($prediction['category_id']);
+        }));
     }
 
     public function getMeliconTemplateData($template_id)
@@ -865,6 +1288,38 @@ class MercadoLibreListingAdapter
             return null;
         }
         $template['attributes'] = Template::getTemplateAttributes($template_id);
+
+        /*
+         * Atributos del producto que ML permite en variaciones (ej: COLOR) pero
+         * que ninguna variación usa: el HUB los saltea en la lista principal
+         * y se perdían. Se envían como atributo principal.
+         */
+        $variation_attribute_ids = [];
+
+        foreach ($template['attributes'] as $attribute) {
+            if (($attribute['used_by'] ?? '') === 'variation') {
+                $variation_attribute_ids[$attribute['meli_attribute_id']] = true;
+            }
+        }
+
+        foreach ($template['attributes'] as &$attribute) {
+            if (
+                ($attribute['used_by'] ?? '') === 'product'
+                && (int) ($attribute['allow_variations_tag'] ?? 0) === 1
+                && (int) ($attribute['variation_attribute_tag'] ?? 0) === 0
+                && !isset($variation_attribute_ids[$attribute['meli_attribute_id']])
+            ) {
+                $attribute['allow_variations_tag'] = 0;
+            }
+        }
+        unset($attribute);
+
+        // Completa con los valores por defecto de la plantilla de su categoría (Plantillas).
+        $template['attributes'] = SharedTemplate::applyDefaults(
+            $template['data'],
+            $template['attributes']
+        );
+
         return $template;
     }
 
@@ -883,8 +1338,16 @@ class MercadoLibreListingAdapter
         $image_id   = $product->get_image_id();
         $image_data = $this->getImageData($image_id, $meli_user_data);
 
+        // Una variación sola (una publicación por variación) usa la descripción y la galería del padre.
+        $parent = $product->is_type('variation') ? wc_get_product($product->get_parent_id()) : null;
+
         // Obtener las URLs y los metadatos de la galería de imágenes
         $gallery_image_ids = $product->get_gallery_image_ids();
+
+        if (empty($gallery_image_ids) && $parent) {
+            $gallery_image_ids = array_values(array_diff($parent->get_gallery_image_ids(), [(int) $image_id]));
+        }
+
         $gallery_images    = array();
         foreach ($gallery_image_ids as $gallery_image_id) {
             $gallery_images[] = $this->getImageData($gallery_image_id, $meli_user_data);
@@ -898,8 +1361,8 @@ class MercadoLibreListingAdapter
                 'regular_price'      => $product->get_regular_price(),
                 'sale_price'         => $product->get_sale_price(),
                 'sku'                => $product->get_sku(),
-                'description'        => $this->sanitizeText($product->get_description()),
-                'short_description'  => $this->sanitizeText($product->get_short_description()),
+                'description'        => $this->sanitizeText($product->get_description() ?: ($parent ? $parent->get_description() : '')),
+                'short_description'  => $this->sanitizeText($product->get_short_description() ?: ($parent ? $parent->get_short_description() : '')),
                 'status'             => $product->get_status(),
                 'date_created'       => $product->get_date_created(),
                 'date_modified'      => $product->get_date_modified(),
@@ -958,6 +1421,43 @@ class MercadoLibreListingAdapter
     }
 
 
+    /**
+     * Nombre de la familia de ítems (modelo User Products): el nombre del
+     * producto sin el talle. "Camisa Lipa (Talle S)" y "Camisa Lipa (Talle XL)"
+     * quedan en la misma familia.
+     */
+    public function getFamilyName($product_id): string
+    {
+        $product = wc_get_product($product_id);
+
+        if (!$product) {
+            return '';
+        }
+
+        $name  = $this->sanitizeText($product->get_name());
+        $sizes = '(?:XXS|XS|S|M|L|XL|XXL|XXXL|XXXXL|\d?XL|U|[ÚU]NIC[OA]|\d{2})';
+
+        // "(Talle S)", "(Talle S y M)", "(Talle M, L)", "(3XL)", "(Talle Único" sin cerrar
+        $name = preg_replace('/\s*\((?:\s*talles?\s*)?' . $sizes . '(?:\s*(?:,|y|\/|-)\s*' . $sizes . ')*\s*\)?\s*$/iu', '', $name);
+        // "Talle S" / "XXL" sueltos al final
+        $name = preg_replace('/\s+(?:talles?\s*' . $sizes . '|' . '(?:XXS|XS|XL|XXL|XXXL|XXXXL|\dXL))\s*$/iu', '', $name);
+        $name = trim($name);
+
+        if ($name === '') {
+            $name = $this->sanitizeText($product->get_name());
+        }
+
+        /**
+         * Permite cambiar el family_name con que se publica un producto (modelo User Products).
+         *
+         * @param string $name
+         * @param int    $product_id
+         */
+        $name = (string) apply_filters('meliconnect_export_family_name', $name, (int) $product_id);
+
+        return $this->sanitizeTitle($name);
+    }
+
     private function sanitizeTitle(string $title, int $maxLength = 60): string
     {
         $title = $this->sanitizeText($title);
@@ -1000,8 +1500,9 @@ class MercadoLibreListingAdapter
 
         $text = wp_strip_all_tags($text);
 
-        // Remove emojis (más completo)
-        $text = preg_replace('/[\x{1F000}-\x{1FFFF}]/u', '', $text);
+        // Remove emojis y símbolos gráficos (ML pide texto plano): 🤍 ✨ ⚠️ ✔ ❤ ★, selectores de variación, ZWJ
+        $text = preg_replace('/[\x{1F000}-\x{1FFFF}\x{2300}-\x{23FF}\x{2460}-\x{24FF}\x{25A0}-\x{27BF}\x{2900}-\x{297F}\x{2B00}-\x{2BFF}\x{3030}\x{303D}\x{3297}\x{3299}\x{FE00}-\x{FE0F}\x{200B}-\x{200D}\x{20E3}\x{E0020}-\x{E007F}]/u', '', $text);
+        $text = preg_replace('/^[ \t]+/m', '', $text);
 
         // Replace problematic chars
         $replace = [

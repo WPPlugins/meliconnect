@@ -684,6 +684,11 @@ class CronManager
                         $settings
                     );
 
+                    // Cuentas "User Products": ListingDataFacade publica cada variación y vincula la familia.
+                    if ($export_mode === 'split' && UserConnection::isUserProductSeller(UserConnection::getUser($meli_user_id))) {
+                        $export_mode = 'variations';
+                    }
+
                     Helper::logData(
                         'Resolved export mode: ' . $export_mode,
                         $type . '-export'

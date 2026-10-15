@@ -59,6 +59,25 @@ class UserConnection
 
 
 
+    /**
+     * Vendedor en el modelo "User Products" de Mercado Libre (tag
+     * user_product_seller en /users/{id}): publica un ítem por variación
+     * con family_name en lugar de title + variations.
+     *
+     * @param object|null $user Fila de la tabla (UserConnection::getUser()).
+     */
+    public static function isUserProductSeller($user): bool
+    {
+        if (!is_object($user) || empty($user->meli_user_data)) {
+            return false;
+        }
+
+        $data = maybe_unserialize($user->meli_user_data);
+        $tags = is_array($data) && isset($data['body']->tags) ? $data['body']->tags : [];
+
+        return is_array($tags) && in_array('user_product_seller', $tags, true);
+    }
+
     public static function getConnectedUsers()
     {
         global $wpdb;

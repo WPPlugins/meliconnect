@@ -43,6 +43,9 @@ jQuery(document).ready(function ($) {
             case "ml_events":
                 selectAction = 'meliconnect_settings_get_mlEvents_html';
                 break;
+            case "size_guide":
+                selectAction = 'meliconnect_settings_get_sizeGuide_html';
+                break;
             default:
                 console.error("Unknown Tab ID: ", tabId);
                 break;
@@ -77,6 +80,9 @@ jQuery(document).ready(function ($) {
                         break;
                     case 'ml_events':
                         initMlEventsSettings();
+                        break;
+                    case 'size_guide':
+                        initSizeGuideSettings();
                         break;
                     default:
                         initGeneralSettings();
@@ -467,3 +473,43 @@ function initMlEventsSettings() {
     });
 }
 
+
+
+function initSizeGuideSettings() {
+    jQuery(document).ready(function ($) {
+
+        function saveSizeGuideSettings(formData, $button) {
+            formData.append("action", "meliconnect_save_sizeGuide_settings");
+            formData.append("nonce", meliconnect_translations.ajax_settings_nonce);
+
+            $.ajax({
+                type: "POST",
+                url: meliconnect_translations.admin_ajax_url,
+                data: formData,
+                contentType: false,
+                processData: false,
+                beforeSend: function () {
+                    $button.addClass('meliconnect-is-loading');
+                },
+                success: function () {
+                    location.reload();
+                },
+                error: function (xhr) {
+                    $button.removeClass('meliconnect-is-loading');
+                    console.log(xhr.responseText);
+                }
+            });
+        }
+
+        $('#meliconnect-size-guide-settings-form').off('submit').on('submit', function (e) {
+            e.preventDefault();
+            saveSizeGuideSettings(new FormData(this), $('#save-size-guide-button'));
+        });
+
+        $('#reset-size-guide-button').off('click').on('click', function () {
+            var formData = new FormData();
+            formData.append("reset", "true");
+            saveSizeGuideSettings(formData, $(this));
+        });
+    });
+}

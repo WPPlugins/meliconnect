@@ -1274,7 +1274,13 @@ class ProductEdit
             echo '<div class="meliconnect-message meliconnect-is-info">';
             echo '<div class="meliconnect-message-body">';
             echo '<p id="meliconnect-size-guide-not-required" class="meliconnect-si-size-4">';
-            echo esc_html__('Size guide is not required for category', 'meliconnect');
+
+            if (empty(get_post_meta($this->woo_product_id, 'meliconnect_meli_category_id', true))) {
+                echo esc_html__('Assign a Mercado Libre category to this product to know if it requires a size guide.', 'meliconnect');
+            } else {
+                echo esc_html__('Size guide is not required for category', 'meliconnect');
+            }
+
             echo '</p>';
             echo '</div>';
             echo '</div>';
@@ -1300,6 +1306,9 @@ class ProductEdit
             'edit_mode'           => false,
             'size_chart'          => null,
             'size_chart_table_html' => '',
+            'auto_error'          => empty($size_guide_id)
+                ? SizeChartAutoService::getLastAutoError($this->woo_product_id)
+                : '',
         ];
 
 
