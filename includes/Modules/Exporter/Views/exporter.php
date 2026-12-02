@@ -343,16 +343,23 @@ require MELICONNECT_PLUGIN_ROOT . 'includes/Core/Views/Partials/header.php';
                                             </div>
                                             <div class="meliconnect-column meliconnect-is-narrow">
                                                 <?php $total_filtered_products = (int) Meliconnect\Meliconnect\Modules\Exporter\Services\ExportProductsTable::record_count(); ?>
-                                                <button type="button" id="meliconnect-select-all-filtered" class="meliconnect-button meliconnect-is-link meliconnect-is-light" data-total="<?php echo esc_attr($total_filtered_products); ?>" <?php disabled($total_filtered_products, 0); ?>>
-                                                    <span class="meliconnect-icon meliconnect-is-small"><i class="fas fa-check-double"></i></span>
-                                                    <span><?php esc_html_e('Select all', 'meliconnect'); ?> (<?php echo esc_html($total_filtered_products); ?>)</span>
-                                                </button>
+                                                <div class="meliconnect-buttons meliconnect-has-addons">
+                                                    <button type="button" id="meliconnect-select-all-filtered" class="meliconnect-button" data-total="<?php echo esc_attr($total_filtered_products); ?>" <?php disabled($total_filtered_products, 0); ?>>
+                                                        <span class="meliconnect-icon meliconnect-is-small"><i class="fas fa-check-double"></i></span>
+                                                        <span><?php esc_html_e('Select all', 'meliconnect'); ?> (<?php echo esc_html($total_filtered_products); ?>)</span>
+                                                    </button>
+                                                    <button type="button" id="meliconnect-deselect-all" class="meliconnect-button" disabled>
+                                                        <span class="meliconnect-icon meliconnect-is-small"><i class="fas fa-times"></i></span>
+                                                        <span><?php esc_html_e('Deselect all', 'meliconnect'); ?></span>
+                                                    </button>
+                                                </div>
                                             </div>
-                                            <div class="meliconnect-column meliconnect-export-selected-items-tag-column" style="display:none">
-                                                <span class="tag meliconnect-is-success meliconnect-is-light meliconnect-is-large">
-                                                    <span id="selected-items-count"></span> &nbsp; <?php esc_html_e('Items selected', 'meliconnect'); ?>
-                                                    <button type="button" class="delete" id="meliconnect-clear-selected-items"></button>
-                                                </span>
+                                            <div class="meliconnect-column meliconnect-is-narrow meliconnect-export-selected-items-tag-column" style="display:none">
+                                                <div style="display:flex;align-items:center;height:2.5em;">
+                                                    <span class="meliconnect-tag meliconnect-is-success meliconnect-is-light meliconnect-is-medium">
+                                                        <span id="selected-items-count"></span>&nbsp;<?php esc_html_e('Items selected', 'meliconnect'); ?>
+                                                    </span>
+                                                </div>
                                             </div>
 
                                         </div>

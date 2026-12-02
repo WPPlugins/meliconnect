@@ -925,8 +925,13 @@ jQuery(document).ready(function ($) {
     /* START functions to select items table */
     const storageKey = 'selected-listing-ids'; // Clave para localStorage
 
+    // Este script también se carga en el exportador, que usa los mismos selectores
+    // (.bulk-checkbox, #selected-items-count…) con su propia selección: solo
+    // enganchar la selección en la página del importador.
+    const isImporterSelectionPage = $('#meliconnect-page-importer-main').length > 0;
+
     // Manejar el clic en el checkbox "Seleccionar todos"
-    $('#cb-select-all-1').on('change', function () {
+    isImporterSelectionPage && $('#cb-select-all-1').on('change', function () {
         const isChecked = $(this).is(':checked');
 
         let currentValues = localStorage.getItem(storageKey)
@@ -984,6 +989,8 @@ jQuery(document).ready(function ($) {
 
     // Cargar los IDs seleccionados del localStorage al cargar la página
     function loadSelectedIds() {
+        // El navegador restaura las casillas tildadas al recargar: lo que vale es lo guardado.
+        $('.bulk-checkbox').prop('checked', false);
         let savedIds = localStorage.getItem(storageKey);
         if (savedIds) {
             savedIds.split(',').forEach(function (id) {
@@ -1000,9 +1007,11 @@ jQuery(document).ready(function ($) {
     }
 
     // Inicializar la lista de IDs seleccionados
-    loadSelectedIds();
+    if (isImporterSelectionPage) {
+        loadSelectedIds();
+    }
 
-    $('.bulk-checkbox').on('change', function () {
+    isImporterSelectionPage && $('.bulk-checkbox').on('change', function () {
         let checkboxValue = $(this).val();
         let currentValues = localStorage.getItem(storageKey)
             ? localStorage.getItem(storageKey).split(',')
@@ -1028,7 +1037,7 @@ jQuery(document).ready(function ($) {
         );
     });
 
-    $('#meliconnect-clear-selected-items').on('click', function () {
+    isImporterSelectionPage && $('#meliconnect-clear-selected-items').on('click', function () {
         clearSelectedItems();
     });
 

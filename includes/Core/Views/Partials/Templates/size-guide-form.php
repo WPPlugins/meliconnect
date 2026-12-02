@@ -40,7 +40,7 @@ $render_row = function ( $index, array $row ) use ( $columns, $gender ) {
 	$measures = (array) ( $row['measures'] ?? array() );
 	$token    = SizeChartAutoService::normalizeSizeToken( $size );
 	$body     = ( $token !== '' && $gender !== '' )
-		? BodyReferenceSource::getMeasures( $gender, SizeChartAutoService::getInternationalSize( $token ) )
+		? BodyReferenceSource::getMeasures( $gender, SizeChartAutoService::getReferenceSize( $token ) )
 		: array();
 	$prefix   = 'size_measures[' . $index . ']';
 	?>

@@ -169,7 +169,8 @@ jQuery(document).ready(function ($) {
                 MeliconSwal.fire({
                     icon: 'warning',
                     title: meliconnect_translations.alert_title_apply_bulk_action,
-                    text: meliconnect_translations.alert_body_apply_bulk_action,
+                    text: meliconnect_translations.alert_body_apply_bulk_action + ' ' +
+                        meliconnect_translations.selected_products_count.replace('%d', selectedIds.split(',').filter(Boolean).length),
                     showCancelButton: true,
                     confirmButtonText: meliconnect_translations.confirm,
                     cancelButtonText: meliconnect_translations.cancel,
@@ -192,6 +193,8 @@ jQuery(document).ready(function ($) {
                             success: function (response) {
                                 // Manejar la respuesta
                                 if (response.success) {
+                                    // La selección ya se usó: si queda guardada se suma a la próxima.
+                                    localStorage.removeItem('selected-export-listing-ids');
                                     location.reload();
                                 } else {
                                     // Manejar el error si es necesario
@@ -359,13 +362,17 @@ jQuery(document).ready(function ($) {
     /* START functions to select items table */
     const storageKey = 'selected-export-listing-ids'; // Clave para localStorage
 
+    // El script del importador también se carga acá (y este allá) con los mismos
+    // selectores: solo enganchar esta selección en la página del exportador.
+    const isExporterSelectionPage = $('#meliconnect-export-bulk-actions-form').length > 0;
+
     function getSavedIds() {
         let savedIds = localStorage.getItem(storageKey);
         return savedIds ? savedIds.split(',').filter(Boolean) : [];
     }
 
     // Manejar el clic en el checkbox "Seleccionar todos" (solo la página actual; se suma a lo ya seleccionado en otras páginas)
-    $('#cb-select-all-1, #cb-select-all-2').on('change', function () {
+    isExporterSelectionPage && $('#cb-select-all-1, #cb-select-all-2').on('change', function () {
         const isChecked = $(this).is(':checked');
         let currentValues = getSavedIds();
 
@@ -435,6 +442,7 @@ jQuery(document).ready(function ($) {
         let selectedCount = getSavedIds().length;
         $('#selected-items-count').text(selectedCount);
         $('.meliconnect-export-selected-items-tag-column').toggle(selectedCount > 0);
+        $('#meliconnect-deselect-all').prop('disabled', selectedCount === 0);
 
         // Sincronizar el checkbox del encabezado con la página actual
         const totalCheckboxes = $('.bulk-checkbox').length;
@@ -444,6 +452,8 @@ jQuery(document).ready(function ($) {
 
     // Cargar los IDs seleccionados del localStorage al cargar la página
     function loadSelectedIds() {
+        // El navegador restaura las casillas tildadas al recargar: lo que vale es lo guardado.
+        $('.bulk-checkbox').prop('checked', false);
         getSavedIds().forEach(function (id) {
             $(`.bulk-checkbox[value="${id}"]`).prop('checked', true);
         });
@@ -457,9 +467,11 @@ jQuery(document).ready(function ($) {
     }
 
     // Inicializar la lista de IDs seleccionados
-    loadSelectedIds();
+    if (isExporterSelectionPage) {
+        loadSelectedIds();
+    }
 
-    $('.bulk-checkbox').on('change', function () {
+    isExporterSelectionPage && $('.bulk-checkbox').on('change', function () {
         let checkboxValue = $(this).val();
         let currentValues = getSavedIds();
 
@@ -476,12 +488,13 @@ jQuery(document).ready(function ($) {
         saveSelectedIds(currentValues);
     });
 
-    $('#meliconnect-clear-selected-items').on('click', function () {
+    isExporterSelectionPage && $('#meliconnect-deselect-all').on('click', function () {
         clearSelectedItems();
     });
 
     function clearSelectedItems() {
         $('.bulk-checkbox:checked').prop('checked', false);
+        $('#cb-select-all-1, #cb-select-all-2').prop('checked', false);
         localStorage.removeItem(storageKey);
         updateSelectedCount();
     }

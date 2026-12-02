@@ -66,6 +66,9 @@ class SizeChartAutoService
         ['UNICO', 'UNICA', 'U', 'TU'],
     ];
 
+    /* Talle único: ML no lo tiene en las equivalencias (FILTRABLE_SIZE) ni hay medidas de referencia */
+    protected static $one_size_tokens = ['UNICO', 'UNICA', 'U', 'TU'];
+
     /**
      * "Talle M" => "M", " talle único " => "UNICO", "38/40" => "38/40".
      */
@@ -223,7 +226,7 @@ class SizeChartAutoService
                 continue;
             }
 
-            $body = BodyReferenceSource::getMeasures($gender, self::getInternationalSize($token));
+            $body = BodyReferenceSource::getMeasures($gender, self::getReferenceSize($token));
 
             foreach ($body as $attribute => $range) {
                 if (!isset($measures[$token][$attribute])) {
@@ -247,6 +250,41 @@ class SizeChartAutoService
         }
 
         return $token;
+    }
+
+    public static function isOneSize(string $token): bool
+    {
+        return in_array($token, self::$one_size_tokens, true);
+    }
+
+    /**
+     * Talle internacional que representa a un talle único ("Único", "TU"…)
+     * cuando ML exige un talle real: la equivalencia (FILTRABLE_SIZE) solo
+     * va de 3XS a 10XL. Por defecto "M".
+     */
+    public static function getOneSizeEquivalent(): string
+    {
+        /**
+         * Talle que se usa como equivalencia y medidas de referencia de los talles únicos.
+         *
+         * @param string $size Talle internacional (ej: "M", "L").
+         */
+        $size = self::getInternationalSize(
+            self::normalizeSizeToken((string) apply_filters('meliconnect_size_chart_one_size_equivalent', 'M'))
+        );
+
+        return ($size !== '' && !self::isOneSize($size)) ? $size : 'M';
+    }
+
+    /**
+     * Talle con el que se buscan las medidas de referencia del cuerpo:
+     * el internacional, o la equivalencia si es un talle único.
+     */
+    public static function getReferenceSize(string $token): string
+    {
+        return self::isOneSize($token)
+            ? self::getOneSizeEquivalent()
+            : self::getInternationalSize($token);
     }
 
     /**
@@ -295,6 +333,11 @@ class SizeChartAutoService
                     return $value;
                 }
             }
+        }
+
+        // La lista no tiene talle único (ej: FILTRABLE_SIZE): usa su equivalencia.
+        if (self::isOneSize($token)) {
+            return self::findEquivalentValue(self::getOneSizeEquivalent(), $values);
         }
 
         return null;
@@ -438,6 +481,47 @@ class SizeChartAutoService
         set_transient($cache_key, $requires ? 'yes' : 'no', 12 * HOUR_IN_SECONDS);
 
         return $requires;
+    }
+
+    /**
+     * La categoría tiene el atributo SIZE (lo pida o no con guía de talles).
+     */
+    public static function categoryHasSizeAttribute($category_id, $seller_id): bool
+    {
+        if (empty($category_id) || empty($seller_id)) {
+            return false;
+        }
+
+        $cache_key = 'meliconnect_size_attr_' . sanitize_key($category_id);
+        $cached = get_transient($cache_key);
+
+        if ($cached === 'yes' || $cached === 'no') {
+            return $cached === 'yes';
+        }
+
+        $attributes = CategoryService::getCategoryAttributes($category_id, $seller_id);
+
+        if (empty($attributes)) {
+            return false;
+        }
+
+        $has_size = false;
+
+        foreach ((array) $attributes as $attribute) {
+
+            $attribute_id = is_object($attribute)
+                ? ($attribute->id ?? '')
+                : ($attribute['id'] ?? '');
+
+            if ($attribute_id === 'SIZE') {
+                $has_size = true;
+                break;
+            }
+        }
+
+        set_transient($cache_key, $has_size ? 'yes' : 'no', 12 * HOUR_IN_SECONDS);
+
+        return $has_size;
     }
 
     public static function getLastAutoError(int $product_id): string

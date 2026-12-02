@@ -65,15 +65,28 @@ elseif (
                 <summary style="cursor:pointer;font-weight:600">
 
                     <?php
-                    $wc_variation = wc_get_product(
-                        $variation['variation_id']
-                    );
+                    // La variación puede haber sido borrada después del error guardado.
+                    $variation_id = (int) ($variation['variation_id'] ?? 0);
+                    $wc_variation = $variation_id ? wc_get_product($variation_id) : false;
 
-                    $variation_name = trim(
-                        wp_strip_all_tags(
-                            $wc_variation->get_formatted_name()
-                        )
-                    );
+                    if ($wc_variation instanceof \WC_Product) {
+                        $variation_name = trim(
+                            wp_strip_all_tags(
+                                $wc_variation->get_formatted_name()
+                            )
+                        );
+                    } else {
+                        // Nombre guardado en el reporte al exportar (no está en reportes viejos).
+                        $stored_name = is_string($variation['variation_name'] ?? null)
+                            ? trim(wp_strip_all_tags($variation['variation_name']))
+                            : '';
+
+                        $variation_name = $stored_name !== ''
+                            /* translators: 1: variation name, 2: variation ID */
+                            ? sprintf(__('%1$s (variation #%2$d no longer exists)', 'meliconnect'), $stored_name, $variation_id)
+                            /* translators: %d: variation ID */
+                            : sprintf(__('Variation #%d (no longer exists)', 'meliconnect'), $variation_id);
+                    }
 
                     echo esc_html($variation_name);
                     ?>
@@ -87,7 +100,7 @@ elseif (
                         <a
                             href="#"
                             class="meliconnect-button meliconnect-is-info meliconnect-copy-variation-json"
-                            data-variation-id="<?php echo (int) $variation['variation_id']; ?>">
+                            data-variation-id="<?php echo (int) ($variation['variation_id'] ?? 0); ?>">
                             <?php esc_html_e('Copy JSON Sent', 'meliconnect'); ?>
                         </a>
 

@@ -42,6 +42,8 @@ class HelperJSTranslations {
 			'process_finished'                        => esc_html__( 'Process finished', 'meliconnect' ),
 			'alert_title_apply_bulk_action'           => esc_html__( 'Confirm Bulk Action', 'meliconnect' ),
 			'alert_body_apply_bulk_action'            => esc_html__( 'Are you sure you want to apply this bulk action?', 'meliconnect' ),
+			/* translators: %d: number of selected products */
+			'selected_products_count'                 => esc_html__( 'It will be applied to %d selected products.', 'meliconnect' ),
 			'no_items_selected'                       => esc_html__( 'No items selected', 'meliconnect' ),
 			'select_items_to_apply_action'            => esc_html__( 'Please select items before proceeding', 'meliconnect' ),
 			'import_bulk_action_nonce'                => wp_create_nonce( 'import_bulk_action_nonce' ),

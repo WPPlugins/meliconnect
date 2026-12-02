@@ -582,8 +582,17 @@ class UserListingToImport
             }
 
 
+            /*
+         * Variable si agrupa varias publicaciones o si la
+         * publicación tiene más de una variación propia.
+         */
+            $variations_count =
+                is_array($listing['variations'] ?? null)
+                ? count($listing['variations'])
+                : 0;
+
             $listing['meli_product_type'] =
-                $family_size > 1
+                ($family_size > 1 || $variations_count > 1)
                 ? 'variable'
                 : 'simple';
         }

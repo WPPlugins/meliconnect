@@ -91,6 +91,18 @@ class MercadoLibreListingAdapter
         if (UserConnection::isUserProductSeller($meli_user_data)) {
             $rawData['extra_data']['is_user_product'] = true;
             $rawData['extra_data']['family_name']     = $this->getFamilyName($template_owner_id);
+
+            // El hub lo usa como SIZE cuando no hay guía de talles (categorías que piden talle sin guía).
+            $variation_size = $this->getVariationSize(
+                $woo_product_id,
+                $template_owner_id,
+                $rawData['template']['data']['category_id'] ?? '',
+                $meli_user_data->user_id
+            );
+
+            if ($variation_size !== '') {
+                $rawData['extra_data']['variation_size'] = $variation_size;
+            }
         }
 
         // Si la categoría exige guía de talles y el producto no tiene, intenta crearla.
@@ -235,6 +247,39 @@ class MercadoLibreListingAdapter
             $template_owner_id,
             $meli_user_data
         );
+    }
+
+    /**
+     * Talle de la variación exportada sola, sin el prefijo ("Talle L" => "L"),
+     * si la categoría tiene el atributo SIZE. '' si no corresponde.
+     */
+    protected function getVariationSize($woo_product_id, $template_owner_id, $category_id, $seller_id): string
+    {
+        if ((int) $woo_product_id === (int) $template_owner_id) {
+            return '';
+        }
+
+        $variation = wc_get_product($woo_product_id);
+
+        if (!$variation || !$variation->is_type('variation')) {
+            return '';
+        }
+
+        $size = SizeChartAutoService::getVariationSizeLabel($variation, wc_get_product($template_owner_id));
+
+        if ($size === '') {
+            return '';
+        }
+
+        if (empty($category_id)) {
+            $category_id = get_post_meta($template_owner_id, 'meliconnect_meli_category_id', true);
+        }
+
+        if (!SizeChartAutoService::categoryHasSizeAttribute($category_id, $seller_id)) {
+            return '';
+        }
+
+        return SizeChartAutoService::cleanSizeLabel($size);
     }
 
     protected function getTemplateOwnerProductId($woo_product_id)
